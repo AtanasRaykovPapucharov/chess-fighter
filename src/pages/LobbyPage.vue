@@ -18,7 +18,7 @@
     <transition name="page">
       <section v-if="battle.isPlaying" class="resume glass q-pa-lg q-mb-lg row items-center q-col-gutter-md">
         <div class="col-auto">
-          <BotAvatar :colors="battle.bot.colors" :fstyle="battle.bot.style" :size="64" />
+          <BotAvatar :colors="battle.bot.colors" :fstyle="battle.bot.style" :look="battle.bot.look" :size="64" />
         </div>
         <div class="col">
           <div class="text-caption text-weight-bold text-accent">{{ $t('lobby.waiting') }}</div>
@@ -54,7 +54,7 @@
       >
         <div class="glow" />
         <div class="row items-center no-wrap q-mb-md">
-          <BotAvatar :colors="b.colors" :fstyle="b.style" :size="62" />
+          <BotAvatar :colors="b.colors" :fstyle="b.style" :look="b.look" :size="62" />
           <div class="q-ml-md">
             <div class="font-display name">{{ $t('botNames.' + b.id) }}</div>
             <div class="text-muted">{{ $t('bots.' + b.id)[0] }}</div>

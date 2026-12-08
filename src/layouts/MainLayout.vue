@@ -30,7 +30,7 @@
         </q-btn>
 
         <q-btn flat no-caps class="user-btn q-ml-xs" padding="4px 8px">
-          <BotAvatar :colors="profile.state.colors" :fstyle="profile.state.style" :size="32" />
+          <BotAvatar :colors="profile.state.colors" :fstyle="profile.state.style" :look="profile.state.look" :size="32" />
           <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold">{{ auth.username }}</span>
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
             <q-list style="min-width: 200px" class="q-py-sm">

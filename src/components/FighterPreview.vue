@@ -8,6 +8,7 @@ const props = defineProps({
   colors: { type: Object, required: true },
   moves: { type: Boolean, default: true },
   fstyle: { type: String, default: 'mixed' },
+  look: { type: Object, default: () => ({}) },
 })
 const host = ref(null)
 let renderer, scene, camera, fighter, raf, ro, timer, last
@@ -48,7 +49,7 @@ function init() {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 8, 80), new THREE.MeshBasicMaterial({ color: '#a99cff' }))
   ring.rotation.x = Math.PI / 2
   scene.add(ring)
-  fighter = new Fighter({ colors: props.colors, facing: 1, style: props.fstyle })
+  fighter = new Fighter({ colors: props.colors, facing: 1, style: props.fstyle, look: props.look })
   scene.add(fighter.root)
   fighter.rim = rim
 
@@ -107,6 +108,11 @@ watch(
 watch(
   () => props.fstyle,
   (s) => fighter?.setStyle(s),
+)
+watch(
+  () => props.look,
+  (l) => fighter?.setLook(l),
+  { deep: true },
 )
 
 defineExpose({

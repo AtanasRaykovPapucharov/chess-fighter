@@ -4,10 +4,10 @@
       <template #arena="{ mobile }">
       <!-- 3D АРЕНА -->
       <div class="arena-area">
-        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'">
+        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'" :player-look="profile.state.look" :bot-look="bot.look">
           <BattleHud
-            :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, ...hud.player }"
-            :right="{ name: botName, sub: hudSub('bot'), colors: bot.colors, fstyle: bot.style, thinking, ...hud.bot }"
+            :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
+            :right="{ name: botName, sub: hudSub('bot'), colors: bot.colors, fstyle: bot.style, look: bot.look, thinking, ...hud.bot }"
             :center="a.status === 'playing' ? 'VS' : 'K.O.'"
             :center-sub="a.clock ? $t('battle.minMove', { m: a.minutes, n: moveNo }) : $t('battle.move', { n: moveNo })"
           />
@@ -74,6 +74,7 @@
           :name="botName"
           :colors="bot.colors"
           :fstyle="bot.style"
+          :look="bot.look"
           :side="botColor"
           :thinking="thinking"
         />
@@ -112,6 +113,7 @@
           :name="playerName"
           :colors="profile.state.colors"
           :fstyle="profile.state.style"
+          :look="profile.state.look"
           :side="a.playerColor"
         />
       </div>
@@ -714,6 +716,7 @@ function saveReplay() {
     playerName: playerName.value,
     playerColors: { ...profile.state.colors },
     playerStyle: profile.state.style || 'mixed',
+    playerLook: { ...(profile.state.look || {}) },
     arenaId: A.arenaId,
     playerColor: A.playerColor,
     minutes: A.minutes,

@@ -16,10 +16,12 @@
             :arena-id="rep.arenaId || 'temple'"
             :player-style="rep.playerStyle"
             :bot-style="rep.botStyle"
+            :player-look="rep.playerLook || {}"
+            :bot-look="botLook"
           >
             <BattleHud
-              :left="{ name: rep.playerName, sub: sideLabel(rep.playerColor), colors: rep.playerColors, fstyle: rep.playerStyle, ...hud.player }"
-              :right="{ name: botName, sub: sideLabel(rep.playerColor === 'w' ? 'b' : 'w'), colors: rep.botColors, fstyle: rep.botStyle, ...hud.bot }"
+              :left="{ name: rep.playerName, sub: sideLabel(rep.playerColor), colors: rep.playerColors, fstyle: rep.playerStyle, look: rep.playerLook, ...hud.player }"
+              :right="{ name: botName, sub: sideLabel(rep.playerColor === 'w' ? 'b' : 'w'), colors: rep.botColors, fstyle: rep.botStyle, look: botLook, ...hud.bot }"
               center="REPLAY"
               :center-sub="$t('battle.move', { n: Math.floor(idx / 2) + 1 })"
             />
@@ -101,6 +103,7 @@ import { useProfileStore } from '@/stores/profile'
 import { QUALITY, freshFighterState, tagKey } from '@/engine/combat'
 import { styleMoveName } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
+import { getBot } from '@/engine/bots'
 import { fmtDate } from '@/utils/format'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
@@ -111,6 +114,7 @@ const route = useRoute()
 const replays = useReplaysStore()
 const profile = useProfileStore()
 const rep = computed(() => replays.get(route.params.id))
+const botLook = computed(() => (rep.value ? getBot(rep.value.botId).look || {} : {}))
 const botName = computed(() => (rep.value ? t('botNames.' + rep.value.botId) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
 

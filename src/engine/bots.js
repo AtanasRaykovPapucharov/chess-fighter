@@ -6,6 +6,7 @@
 export const BOTS = [
   {
     id: 'pawnee',
+    look: { hair: 'spiky', brows: 'fierce', build: 'slim', height: 'short' },
     name: 'Pawnee Kid',
     style: 'mixed',
     elo: 600,
@@ -19,6 +20,7 @@ export const BOTS = [
   },
   {
     id: 'bishop',
+    look: { hair: 'buzz', beard: 'goatee', brows: 'fierce', build: 'bulky' },
     name: 'Bishop Brawler',
     style: 'boxing',
     elo: 1100,
@@ -32,6 +34,7 @@ export const BOTS = [
   },
   {
     id: 'siamtiger',
+    look: { hair: 'short', brows: 'fierce', build: 'slim' },
     name: 'Siam Tiger',
     style: 'muaythai',
     elo: 1300,
@@ -45,6 +48,7 @@ export const BOTS = [
   },
   {
     id: 'knightmare',
+    look: { hair: 'mohawk', brows: 'fierce', height: 'tall' },
     name: 'Knightmare',
     style: 'taekwondo',
     elo: 1500,
@@ -58,6 +62,7 @@ export const BOTS = [
   },
   {
     id: 'sensei',
+    look: { hair: 'bun', beard: 'beard', brows: 'calm' },
     name: 'Sensei Kuro',
     style: 'karate',
     elo: 1650,
@@ -71,6 +76,7 @@ export const BOTS = [
   },
   {
     id: 'whiteninja',
+    look: { brows: 'calm', build: 'slim' },
     name: 'White Ninja',
     style: 'ninja',
     elo: 1750,
@@ -84,6 +90,7 @@ export const BOTS = [
   },
   {
     id: 'ironqueen',
+    look: { hair: 'ponytail', brows: 'neutral', build: 'slim', height: 'tall' },
     name: 'Iron Queen',
     style: 'kungfu',
     elo: 1900,
@@ -97,6 +104,7 @@ export const BOTS = [
   },
   {
     id: 'blackninja',
+    look: { brows: 'fierce', build: 'bulky', height: 'tall' },
     name: 'Black Ninja',
     style: 'ninja',
     elo: 2100,

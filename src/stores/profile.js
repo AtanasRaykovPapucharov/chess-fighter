@@ -8,7 +8,7 @@ export const FIGHTER_PALETTE = {
   band: ['#8b7cff', '#ff2d55', '#4fe3c1', '#ffb020', '#2f7dff', '#e04fff', '#1b1733', '#ffffff'],
   secondary: ['#eafff8', '#ffffff', '#ffe0e7', '#fff1d6', '#dfe8ff', '#1b1733'],
   skin: ['#f7d7bd', '#f0c7a3', '#d9a47c', '#b57b55', '#8d5f45', '#5e3d2c'],
-  hair: ['#2b2040', '#5a3a22', '#c9a26a', '#e9e4ff', '#ff6b8b', '#4fe3c1'],
+  hair: ['#2b2040', '#141414', '#5a3a22', '#a8401e', '#e2bb6a', '#9a9aa8', '#e9e4ff', '#ff6b8b', '#4fe3c1', '#4a7dff'],
 }
 
 const defaults = () => ({
@@ -19,6 +19,7 @@ const defaults = () => ({
   defaultMinutes: 3,
   arena: 'random',
   style: 'mixed',
+  look: { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' },
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
 })

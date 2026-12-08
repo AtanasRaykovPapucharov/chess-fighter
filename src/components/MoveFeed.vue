@@ -15,9 +15,19 @@ watch(
   () => props.log.length,
   () => props.active === null && nextTick(() => list.value && (list.value.scrollTop = list.value.scrollHeight)),
 )
+// превъртаме САМО списъка (scrollIntoView мести и страницата/панела -> екранът подскача)
 watch(
   () => props.active,
-  (i) => nextTick(() => list.value?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })),
+  (i) =>
+    nextTick(() => {
+      const box = list.value
+      const el = box?.querySelector(`[data-i="${i}"]`)
+      if (!box || !el) return
+      const top = el.offsetTop // .feed е position: relative -> offsetTop е спрямо списъка
+      const bottom = top + el.offsetHeight
+      if (top < box.scrollTop) box.scrollTo({ top: top - 6, behavior: 'smooth' })
+      else if (bottom > box.scrollTop + box.clientHeight) box.scrollTo({ top: bottom - box.clientHeight + 6, behavior: 'smooth' })
+    }),
 )
 const ICON = {
   jab: 'sports_mma',
@@ -86,8 +96,10 @@ const ICON = {
 
 <style scoped lang="scss">
 .feed {
+  position: relative;
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px 4px 6px 0;
 }
 .empty {

@@ -17,6 +17,16 @@ const EASE = {
 const TAU = Math.PI * 2
 const WRAP = ['fx', 'fy']
 
+export const DEFAULT_LOOK = { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' }
+export const LOOK_OPTIONS = {
+  hair: ['spiky', 'short', 'buzz', 'mohawk', 'afro', 'ponytail', 'bun', 'long', 'braids', 'bald'],
+  beard: ['none', 'beard', 'goatee', 'mustache'],
+  brows: ['fierce', 'neutral', 'calm'],
+  build: ['slim', 'normal', 'bulky'],
+  height: ['short', 'normal', 'tall'],
+  headband: ['auto', 'on', 'off'],
+}
+
 export const DEFAULT_COLORS = { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff' }
 
 /** Облекло на стиловете: кой слот какъв цвят взима */
@@ -36,7 +46,7 @@ function mat(color, opts = {}) {
 }
 
 export class Fighter {
-  constructor({ colors = DEFAULT_COLORS, facing = 1, style = 'mixed' } = {}) {
+  constructor({ colors = DEFAULT_COLORS, facing = 1, style = 'mixed', look = DEFAULT_LOOK } = {}) {
     this.root = new THREE.Group()
     this.body = new THREE.Group()
     this.root.add(this.body)
@@ -57,6 +67,7 @@ export class Fighter {
     this.mats.belt.emissiveIntensity = 0.12
     this.parts = { lapels: [], cuffs: [], hair: [], headband: [], hood: [], armbands: [], gloves: [] }
     this.colors = { ...DEFAULT_COLORS, ...colors }
+    this.look = { ...DEFAULT_LOOK, ...look }
     this._build()
     this.setStyle(style)
 
@@ -140,15 +151,82 @@ export class Fighter {
       J.tails.push(tail)
       this.parts.headband.push(tail)
     }
-    // кичур коса
-    const hair = part(new THREE.SphereGeometry(0.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2.6), M.hair, head, [0, 0.045, -0.02], [1.05, 1.05, 1.07])
-    hair.rotation.x = -0.25
-    this.parts.hair.push(hair)
+    // ---- прически (всички се строят, показва се избраната)
+    const H = (this.hairSets = {})
+    const add = (name, mesh) => (H[name] ||= []).push(mesh)
+    const hcap = (phi = Math.PI / 2.6, r = 0.17, sc = [1.05, 1.05, 1.07]) => {
+      const m = part(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, phi), M.hair, head, [0, 0.045, -0.02], sc)
+      m.rotation.x = -0.25
+      return m
+    }
+    // spiky – шипове (класически аниме боец)
+    add('spiky', hcap())
     for (let i = 0; i < 5; i++) {
       const spike = part(new THREE.ConeGeometry(0.045, 0.12, 8), M.hair, head, [(i - 2) * 0.055, 0.2 - Math.abs(i - 2) * 0.02, -0.04])
       spike.rotation.set(-0.7, 0, (i - 2) * -0.3)
-      this.parts.hair.push(spike)
+      add('spiky', spike)
     }
+    // short – къса
+    add('short', hcap(Math.PI / 2.3))
+    // buzz – съвсем ниска
+    add('buzz', hcap(Math.PI / 2.15, 0.167, [1.02, 1.03, 1.04]))
+    // mohawk – ирокез
+    add('mohawk', hcap(Math.PI / 2.2, 0.166, [1.01, 1.02, 1.03]))
+    for (let i = 0; i < 6; i++) {
+      const z = 0.1 - i * 0.055
+      const sp = part(new THREE.ConeGeometry(0.035, 0.13 - Math.abs(i - 2.5) * 0.012, 6), M.hair, head, [0, 0.2 - Math.abs(i - 2) * 0.012, z])
+      sp.rotation.x = -0.25 - i * 0.18
+      add('mohawk', sp)
+    }
+    // afro
+    add('afro', part(new THREE.IcosahedronGeometry(0.25, 2), M.hair, head, [0, 0.09, -0.05], [1, 0.88, 0.98]))
+    // ponytail – опашка
+    add('ponytail', hcap(Math.PI / 2.3))
+    const tie = new THREE.Group()
+    tie.position.set(0, 0.06, -0.17)
+    head.add(tie)
+    add('ponytail', tie)
+    tie.add(Object.assign(new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.014, 6, 14), M.headband), { castShadow: true }))
+    const tailMesh = part(new THREE.CapsuleGeometry(0.042, 0.2, 6, 10), M.hair, tie, [0, -0.13, -0.04])
+    tailMesh.rotation.x = 0.35
+    this.ponyTail = tie
+    // bun – самурайски кок
+    add('bun', hcap(Math.PI / 2.25))
+    add('bun', part(new THREE.SphereGeometry(0.06, 12, 10), M.hair, head, [0, 0.2, -0.06]))
+    add('bun', part(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 8), M.headband, head, [0, 0.16, -0.055]))
+    // long – дълга коса по гърба
+    add('long', hcap(Math.PI / 2.1, 0.172))
+    add('long', part(new THREE.CapsuleGeometry(0.14, 0.16, 6, 14), M.hair, head, [0, -0.1, -0.075], [1.12, 1, 0.5]))
+    for (const s of [1, -1]) add('long', part(new THREE.CapsuleGeometry(0.035, 0.16, 4, 8), M.hair, head, [0.145 * s, -0.06, 0.02]))
+    // braids – две плитки
+    add('braids', hcap(Math.PI / 2.2))
+    for (const s of [1, -1])
+      for (let k = 0; k < 4; k++) add('braids', part(new THREE.SphereGeometry(0.038 - k * 0.004, 10, 8), M.hair, head, [0.12 * s, -0.04 - k * 0.07, -0.1 - k * 0.012]))
+    // bald – без коса (нищо)
+    H.bald = []
+    this.parts.hair = Object.values(H).flat()
+
+    // ---- брада и мустаци
+    const F = (this.faceSets = {})
+    const addF = (name, mesh) => (F[name] ||= []).push(mesh)
+    addF('beard', part(new THREE.SphereGeometry(0.172, 20, 10, 0, Math.PI * 2, 1.95, Math.PI - 1.95), M.hair, head, [0, -0.005, 0.012], [1.02, 1.1, 1.04]))
+    addF('beard', part(new THREE.CapsuleGeometry(0.014, 0.075, 4, 8), M.hair, head, [0, -0.045, 0.16]))
+    F.beard.at(-1).rotation.z = Math.PI / 2
+    addF('goatee', part(new THREE.SphereGeometry(0.04, 10, 8), M.hair, head, [0, -0.13, 0.12], [1, 1.2, 0.8]))
+    addF('goatee', part(new THREE.CapsuleGeometry(0.012, 0.06, 4, 8), M.hair, head, [0, -0.05, 0.158]))
+    F.goatee.at(-1).rotation.z = Math.PI / 2
+    addF('mustache', part(new THREE.CapsuleGeometry(0.015, 0.08, 4, 8), M.hair, head, [0, -0.045, 0.16]))
+    F.mustache.at(-1).rotation.z = Math.PI / 2
+    F.none = []
+    this.parts.face = Object.values(F).flat()
+
+    // ---- вежди (изражение)
+    this.brows = [1, -1].map((s) => {
+      const b = part(new THREE.BoxGeometry(0.055, 0.013, 0.012), M.hair, head, [0.06 * s, 0.072, 0.152])
+      b.userData.side = s
+      return b
+    })
+
     // нинджа качулка + маска (очите остават открити)
     const hoodTop = part(new THREE.SphereGeometry(0.178, 22, 12, 0, Math.PI * 2, 0, 1.3), M.hood, head, [0, 0.004, -0.004], [1.03, 1.09, 1.05])
     const mask = part(new THREE.SphereGeometry(0.176, 22, 12, 0, Math.PI * 2, 1.68, Math.PI - 1.68), M.hood, head, [0, 0, 0.004], [1.03, 1.09, 1.05])
@@ -222,6 +300,34 @@ export class Fighter {
     this._applyOutfit()
   }
 
+  /** Външен вид: прическа, брада, вежди, телосложение, ръст, лента */
+  setLook(look = {}) {
+    this.look = { ...DEFAULT_LOOK, ...look }
+    this._applyOutfit()
+  }
+
+  _applyLook() {
+    const L = this.look || DEFAULT_LOOK
+    const O = this.outfit || OUTFITS.mixed
+    const hairName = O.hood ? null : L.hair
+    for (const [name, list] of Object.entries(this.hairSets)) list.forEach((m) => (m.visible = name === hairName))
+    for (const [name, list] of Object.entries(this.faceSets)) list.forEach((m) => (m.visible = !O.hood && name === L.beard))
+    const tilt = { neutral: 0, fierce: 0.38, calm: -0.22 }[L.brows] ?? 0
+    for (const b of this.brows) {
+      b.rotation.z = tilt * b.userData.side
+      b.position.y = L.brows === 'calm' ? 0.078 : 0.072
+    }
+    // телосложение и ръст
+    const J = this.joints
+    const [bx, bz, lx] = { slim: [0.9, 0.92, 0.9], normal: [1, 1, 1], bulky: [1.16, 1.12, 1.12] }[L.build] || [1, 1, 1]
+    J.spine.scale.set(bx, 1, bz)
+    J.neck.scale.set(1 / bx, 1, 1 / bz)
+    for (const k of ['lHip', 'rHip']) J[k].scale.set(lx, 1, lx)
+    const h = { short: 0.92, normal: 1, tall: 1.07 }[L.height] || 1
+    J.spinner.scale.setScalar(h)
+    J.spinner.position.y = 0.95 * h
+  }
+
   clipFor(action) {
     return styleClip(this.style, action)
   }
@@ -252,8 +358,9 @@ export class Fighter {
     const show = (list, v) => list.forEach((m) => (m.visible = !!v))
     show(this.parts.lapels, O.lapels)
     show(this.parts.cuffs, O.cuffs)
-    show(this.parts.hair, O.hairOn)
-    show(this.parts.headband, O.headbandOn)
+    this._applyLook()
+    const hb = this.look?.headband || 'auto'
+    show(this.parts.headband, hb === 'auto' ? O.headbandOn : hb === 'on')
     show(this.parts.hood, O.hood)
     show(this.parts.armbands, O.armbands)
     const g = O.gloveScale || 1
@@ -384,6 +491,7 @@ export class Fighter {
     this.body.position.set(c.bx, c.by - bob * 0.035, c.bz)
     this.body.rotation.set(c.brx, c.bry, 0)
     J.spinner.rotation.set(c.fx, c.fy, 0)
+    if (this.ponyTail) this.ponyTail.rotation.set(Math.sin(t * 6) * 0.15 - c.sx * 0.4, Math.sin(t * 4.3) * 0.2, 0)
     for (let i = 0; i < J.tails.length; i++) {
       J.tails[i].rotation.set(-0.5 + Math.sin(t * 7 + i) * 0.18, Math.sin(t * 5 + i * 2) * 0.25, 0)
     }

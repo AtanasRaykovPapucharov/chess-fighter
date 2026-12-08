@@ -207,6 +207,12 @@ export class Arena {
     f.blob = blob
   }
 
+  setLooks({ player, bot }) {
+    if (!this.player) return
+    if (player) this.player.setLook(player)
+    if (bot) this.bot.setLook(bot)
+  }
+
   setStyles({ player, bot }) {
     this._styles = { player, bot }
     if (!this.player) return

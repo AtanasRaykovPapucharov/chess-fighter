@@ -12,6 +12,7 @@ const props = defineProps({
   thinking: Boolean,
   initial: { type: Number, default: 0 },
   fstyle: { type: String, default: 'mixed' },
+  look: { type: Object, default: () => ({}) },
 })
 
 const text = computed(() => {
@@ -26,7 +27,7 @@ const pct = computed(() => (props.initial ? Math.max(0, Math.min(100, (props.ms 
 
 <template>
   <div class="clock row items-center no-wrap" :class="{ active, low: low && active }">
-    <BotAvatar :colors="colors" :fstyle="fstyle" :size="30" />
+    <BotAvatar :colors="colors" :fstyle="fstyle" :look="look" :size="30" />
     <div class="q-ml-sm col ellipsis">
       <div class="name ellipsis">{{ name }}</div>
       <div class="sub">

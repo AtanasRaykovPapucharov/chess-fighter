@@ -4,7 +4,7 @@
       <!-- боец -->
       <section class="fighter-card glass">
         <div class="preview-box">
-          <FighterPreview ref="preview" :colors="p.colors" :fstyle="p.style || 'mixed'" />
+          <FighterPreview ref="preview" :colors="p.colors" :fstyle="p.style || 'mixed'" :look="p.look" />
           <div class="preview-hint text-caption">{{ $t('profile.rotate') }}</div>
         </div>
         <div class="q-pa-lg">
@@ -35,7 +35,28 @@
             </button>
           </div>
 
-          <div v-for="part in parts" :key="part.key" class="q-mb-sm">
+          <div class="row items-center q-mb-xs">
+            <div class="label q-mb-none">{{ $t('look.title') }}</div>
+            <q-space />
+            <q-btn dense flat no-caps size="sm" icon="casino" color="secondary" :label="$t('look.random')" @click="randomLook" />
+          </div>
+          <div v-for="(opts, key) in LOOK_OPTIONS" :key="key" class="look-row">
+            <div class="look-label">{{ $t('look.' + key) }}</div>
+            <div class="look-opts">
+              <button
+                v-for="o in opts"
+                :key="o"
+                type="button"
+                class="look-btn"
+                :class="{ on: (p.look?.[key] || DEFAULT_LOOK[key]) === o }"
+                @click="setLook(key, o)"
+              >
+                {{ $t('look.' + key + 'Opts.' + o) }}
+              </button>
+            </div>
+          </div>
+
+          <div v-for="part in parts" :key="part.key" class="q-mb-sm q-mt-sm">
             <div class="label">{{ $t('profile.parts.' + part.key) }}</div>
             <div class="row q-gutter-xs">
               <button
@@ -84,7 +105,7 @@
           <q-list separator>
             <q-item v-for="g in p.history.slice(0, 12)" :key="g.id" class="q-px-none">
               <q-item-section avatar>
-                <BotAvatar :colors="getBot(g.botId).colors" :fstyle="getBot(g.botId).style" :size="40" />
+                <BotAvatar :colors="getBot(g.botId).colors" :fstyle="getBot(g.botId).style" :look="getBot(g.botId).look" :size="40" />
               </q-item-section>
               <q-item-section>
                 <q-item-label class="text-weight-bold">{{ $t('botNames.' + g.botId) }}</q-item-label>
@@ -147,8 +168,10 @@ import BotAvatar from '@/components/BotAvatar.vue'
 import { t } from '@/i18n'
 import { STYLES, STYLE_IDS } from '@/fighter/styles'
 import { useReplaysStore } from '@/stores/replays'
+import { LOOK_OPTIONS, DEFAULT_LOOK } from '@/fighter/Fighter'
+import { FIGHTER_PALETTE } from '@/stores/profile'
 import { useAuthStore } from '@/stores/auth'
-import { useProfileStore, FIGHTER_PALETTE } from '@/stores/profile'
+import { useProfileStore } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
 import { getBot } from '@/engine/bots'
 import { fmtUsd, fmtDate } from '@/utils/format'
@@ -181,6 +204,16 @@ const stats = computed(() => {
     { label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsd(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
   ]
 })
+
+function setLook(key, value) {
+  p.value.look = { ...DEFAULT_LOOK, ...(p.value.look || {}), [key]: value }
+}
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+function randomLook() {
+  p.value.look = Object.fromEntries(Object.entries(LOOK_OPTIONS).map(([k, opts]) => [k, k === 'headband' ? 'auto' : pick(opts)]))
+  for (const k of Object.keys(FIGHTER_PALETTE)) p.value.colors[k] = pick(FIGHTER_PALETTE[k])
+  setTimeout(() => preview.value?.play('taunt'), 60)
+}
 
 function pickStyle(st) {
   p.value.style = st
@@ -291,6 +324,43 @@ function remove() {
   &.custom .q-icon {
     color: #fff;
     filter: drop-shadow(0 1px 2px #000);
+  }
+}
+.look-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.look-label {
+  width: 82px;
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  padding-top: 5px;
+}
+.look-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.look-btn {
+  all: unset;
+  cursor: pointer;
+  padding: 3px 9px;
+  border-radius: 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid transparent;
+  transition: all 0.15s;
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  &.on {
+    border-color: var(--cf-secondary);
+    background: rgba(79, 227, 193, 0.12);
   }
 }
 .styles {

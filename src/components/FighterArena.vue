@@ -13,6 +13,8 @@ const props = defineProps({
   arenaId: { type: String, default: 'temple' },
   playerStyle: { type: String, default: 'mixed' },
   botStyle: { type: String, default: 'mixed' },
+  playerLook: { type: Object, default: () => ({}) },
+  botLook: { type: Object, default: () => ({}) },
 })
 
 const host = ref(null)
@@ -44,6 +46,7 @@ onMounted(() => {
   const lite = window.matchMedia('(max-width: 700px)').matches
   const a = markRaw(new Arena(host.value, { lite, arena: props.arenaId }))
   a.setStyles({ player: props.playerStyle, bot: props.botStyle })
+  a.setLooks({ player: props.playerLook, bot: props.botLook })
   a.setFighters({ player: props.playerColors, bot: props.botColors })
   a.on('flash', ({ color }) => {
     flash.value = { color, key: ++fid }
@@ -54,6 +57,11 @@ onMounted(() => {
 watch(
   () => [props.playerStyle, props.botStyle],
   ([p, b]) => arena.value?.setStyles({ player: p, bot: b }),
+)
+watch(
+  () => [props.playerLook, props.botLook],
+  ([p, b]) => arena.value?.setLooks({ player: p, bot: b }),
+  { deep: true },
 )
 watch(
   () => props.arenaId,

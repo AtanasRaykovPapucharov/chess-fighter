@@ -81,7 +81,7 @@ function fight() {
         <!-- противник -->
         <div class="preview-col" :style="{ '--c': bot.colors.band }">
           <div class="preview-box">
-            <FighterPreview v-if="showPreview" :colors="bot.colors" :fstyle="bot.style" />
+            <FighterPreview v-if="showPreview" :colors="bot.colors" :fstyle="bot.style" :look="bot.look" />
           </div>
           <div class="bot-info">
             <div class="font-display text-h6 text-weight-bold">{{ $t('botNames.' + bot.id) }}</div>
