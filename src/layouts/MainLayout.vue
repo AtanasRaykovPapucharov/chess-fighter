@@ -21,26 +21,41 @@
           <span>{{ fmtUsd(wallet.totalUsd) }}</span>
         </router-link>
 
+        <LangSwitch v-if="$q.screen.gt.xs" class="q-ml-sm" />
+
         <q-btn flat round dense class="q-ml-sm" :icon="snd.muted ? 'volume_off' : 'volume_up'">
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-            <q-list style="min-width: 230px" class="q-py-sm">
-              <q-item-label header>Звук</q-item-label>
-              <q-item tag="label">
-                <q-item-section avatar><q-icon name="volume_up" /></q-item-section>
-                <q-item-section>Звукови ефекти</q-item-section>
-                <q-item-section side><q-toggle :model-value="!snd.muted" color="secondary" @update:model-value="setSnd('muted', !$event)" /></q-item-section>
-              </q-item>
-              <q-item tag="label" :disable="snd.muted">
-                <q-item-section avatar><q-icon name="music_note" /></q-item-section>
-                <q-item-section>Музика в битка</q-item-section>
-                <q-item-section side><q-toggle :model-value="snd.music" color="secondary" @update:model-value="setSnd('music', $event)" /></q-item-section>
-              </q-item>
-              <q-item tag="label" :disable="snd.muted">
-                <q-item-section avatar><q-icon name="record_voice_over" /></q-item-section>
-                <q-item-section>Диктор</q-item-section>
-                <q-item-section side><q-toggle :model-value="snd.voice" color="secondary" @update:model-value="setSnd('voice', $event)" /></q-item-section>
-              </q-item>
-            </q-list>
+            <div class="q-pa-md sound-menu">
+              <div class="row items-center q-mb-sm">
+                <div class="section-title">{{ $t('sound.title') }}</div>
+                <q-space />
+                <q-toggle :model-value="!snd.muted" color="secondary" :label="$t('sound.on')" left-label @update:model-value="setSnd('muted', !$event)" />
+              </div>
+              <div v-for="k in ['master', 'sfx', 'music', 'voice']" :key="k" class="vol-row row items-center no-wrap" :class="{ off: snd.muted }">
+                <q-icon :name="VOL_ICON[k]" size="18px" class="q-mr-sm" />
+                <div class="vol-label">{{ $t('sound.' + k) }}</div>
+                <q-slider
+                  class="col q-mx-sm"
+                  :model-value="Math.round(snd.vol[k] * 100)"
+                  :min="0"
+                  :max="100"
+                  :step="5"
+                  color="secondary"
+                  :disable="snd.muted"
+                  @update:model-value="setVol(k, $event / 100)"
+                  @change="sfx.ui()"
+                />
+                <q-toggle
+                  v-if="k === 'music' || k === 'voice'"
+                  dense
+                  :model-value="snd[k]"
+                  color="secondary"
+                  :disable="snd.muted"
+                  @update:model-value="setSnd(k, $event)"
+                />
+                <span v-else class="vol-num">{{ Math.round(snd.vol[k] * 100) }}</span>
+              </div>
+            </div>
           </q-menu>
         </q-btn>
 
@@ -49,19 +64,23 @@
           <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold">{{ auth.username }}</span>
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
             <q-list style="min-width: 200px" class="q-py-sm">
-              <q-item-label header>Ниво {{ profile.level }} · {{ profile.winRate }}% победи</q-item-label>
+              <q-item-label header>{{ $t('menu.levelInfo', { level: profile.level, rate: profile.winRate }) }}</q-item-label>
               <q-item v-close-popup clickable to="/profile">
                 <q-item-section avatar><q-icon name="person" /></q-item-section>
-                <q-item-section>Профил</q-item-section>
+                <q-item-section>{{ $t('nav.profile') }}</q-item-section>
               </q-item>
               <q-item v-close-popup clickable to="/wallet">
                 <q-item-section avatar><q-icon name="account_balance_wallet" /></q-item-section>
-                <q-item-section>Портфейл</q-item-section>
+                <q-item-section>{{ $t('nav.wallet') }}</q-item-section>
               </q-item>
               <q-separator spaced />
               <q-item v-close-popup clickable @click="logout">
                 <q-item-section avatar><q-icon name="logout" color="negative" /></q-item-section>
-                <q-item-section>Изход</q-item-section>
+                <q-item-section>{{ $t('nav.logout') }}</q-item-section>
+              </q-item>
+              <q-item v-if="$q.screen.xs">
+                <q-item-section avatar><q-icon name="translate" /></q-item-section>
+                <q-item-section><LangSwitch /></q-item-section>
               </q-item>
             </q-list>
           </q-menu>
@@ -91,6 +110,8 @@
 
 <script setup>
 import { computed, reactive } from 'vue'
+import LangSwitch from '@/components/LangSwitch.vue'
+import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import AppLogo from '@/components/AppLogo.vue'
@@ -111,13 +132,19 @@ const auth = useAuthStore()
 const wallet = useWalletStore()
 const profile = useProfileStore()
 const battle = useBattleStore()
-const snd = reactive({ muted: sfx.muted, music: sfx.musicOn, voice: sfx.voiceOn })
+const snd = reactive({ muted: sfx.muted, music: sfx.musicOn, voice: sfx.voiceOn, vol: sfx.volumes })
+const VOL_ICON = { master: 'volume_up', sfx: 'sports_mma', music: 'music_note', voice: 'record_voice_over' }
+function setVol(k, v) {
+  snd.vol[k] = v
+  sfx.unlock()
+  sfx.setVolume(k, v)
+}
 
 const nav = computed(() => [
-  { to: '/', label: 'Арена', icon: 'sports_kabaddi', exact: true },
-  ...(battle.active ? [{ to: '/battle', label: 'Битка', icon: 'local_fire_department' }] : []),
-  { to: '/wallet', label: 'Портфейл', icon: 'account_balance_wallet' },
-  { to: '/profile', label: 'Профил', icon: 'person' },
+  { to: '/', label: t('nav.arena'), icon: 'sports_kabaddi', exact: true },
+  ...(battle.active ? [{ to: '/battle', label: t('nav.battle'), icon: 'local_fire_department' }] : []),
+  { to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' },
+  { to: '/profile', label: t('nav.profile'), icon: 'person' },
 ])
 const isActive = (n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))
 
@@ -135,10 +162,10 @@ function setSnd(k, v) {
 
 function logout() {
   $q.dialog({
-    title: 'Изход',
-    message: battle.isPlaying ? 'Активната битка ще те чака, когато се върнеш.' : 'Сигурен ли си?',
-    cancel: { flat: true, label: 'Отказ', noCaps: true },
-    ok: { label: 'Изход', color: 'negative', unelevated: true, noCaps: true },
+    title: t('menu.logoutTitle'),
+    message: battle.isPlaying ? t('menu.logoutBattle') : t('menu.logoutSure'),
+    cancel: { flat: true, label: t('common.cancel'), noCaps: true },
+    ok: { label: t('nav.logout'), color: 'negative', unelevated: true, noCaps: true },
   }).onOk(() => {
     auth.logout()
     router.replace('/auth')
@@ -147,6 +174,28 @@ function logout() {
 </script>
 
 <style scoped lang="scss">
+.sound-menu {
+  width: 320px;
+  max-width: 92vw;
+}
+.vol-row {
+  min-height: 40px;
+  &.off {
+    opacity: 0.45;
+  }
+}
+.vol-label {
+  width: 78px;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.vol-num {
+  width: 30px;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--cf-muted);
+  font-variant-numeric: tabular-nums;
+}
 .cf-header {
   background: rgba(15, 16, 38, 0.72);
   backdrop-filter: blur(16px);

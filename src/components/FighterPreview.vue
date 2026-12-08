@@ -20,6 +20,8 @@ function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
   renderer.toneMapping = THREE.ACESFilmicToneMapping
+  // canvas-ът трябва да следва размера на контейнера (иначе ResizeObserver зацикля и картината мига)
+  Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' })
   host.value.appendChild(renderer.domElement)
   scene = new THREE.Scene()
   camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30)
@@ -133,6 +135,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .preview {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   height: 100%;
   min-height: 260px;

@@ -1,7 +1,7 @@
 <script setup>
 /** Лента с ходовете: качество, превърнато в удар, щета и най-добър ход */
 import { ref, watch, nextTick } from 'vue'
-import { QUALITY, PIECE_NAMES } from '@/engine/combat'
+import { QUALITY } from '@/engine/combat'
 
 const props = defineProps({
   log: { type: Array, default: () => [] },
@@ -40,7 +40,7 @@ const ICON = {
   <div ref="list" class="feed">
     <div v-if="!log.length" class="empty text-muted">
       <q-icon name="sports_kabaddi" size="28px" class="q-mb-sm" />
-      <div>Всеки ход става удар. Направи първия!</div>
+      <div>{{ $t('battle.feedEmpty') }}</div>
     </div>
     <transition-group name="feed">
       <div v-for="(e, i) in log" :key="i" class="entry" :class="e.side">
@@ -49,20 +49,20 @@ const ICON = {
           <div class="row items-center no-wrap q-gutter-x-xs">
             <span class="san font-display">{{ e.san }}</span>
             <span class="q-badge-soft" :style="{ background: QUALITY[e.quality]?.color }">
-              {{ QUALITY[e.quality]?.short }} {{ QUALITY[e.quality]?.label }}
+              {{ QUALITY[e.quality]?.short }} {{ $t('quality.' + e.quality) }}
             </span>
           </div>
           <div class="action row items-center no-wrap">
             <q-icon :name="ICON[e.action] || 'sports_mma'" size="15px" class="q-mr-xs" />
             <span class="ellipsis">{{ e.actionName }}</span>
             <span v-if="e.damage" class="dmg">−{{ e.damage }}</span>
-            <span v-if="e.reaction === 'block'" class="tag">БЛОК</span>
-            <span v-if="e.reaction === 'dodge'" class="tag">ИЗБЯГВА</span>
+            <span v-if="e.reaction === 'block'" class="tag">{{ $t('battle.tagBlock') }}</span>
+            <span v-if="e.reaction === 'dodge'" class="tag">{{ $t('battle.tagDodge') }}</span>
           </div>
           <div class="meta text-muted">
-            {{ e.side === 'player' ? playerName : botName }} · {{ PIECE_NAMES[e.piece] }}
+            {{ e.side === 'player' ? playerName : botName }} · {{ $t('piece.' + e.piece) }}
             <template v-if="e.bestSan && e.bestSan !== e.san && ['inaccuracy', 'mistake', 'blunder'].includes(e.quality)">
-              · по-добре: <b>{{ e.bestSan }}</b>
+              · {{ $t('battle.better') }} <b>{{ e.bestSan }}</b>
             </template>
           </div>
         </div>

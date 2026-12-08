@@ -2,7 +2,7 @@
 /**
  * Vue обвивка на 3D арената + HTML слой за надписи (щета, тагове, анонсер).
  */
-import { ref, onMounted, onBeforeUnmount, markRaw } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, markRaw } from 'vue'
 import { Arena } from '@/fighter/Arena'
 
 defineOptions({ name: 'FighterArena' })
@@ -10,6 +10,7 @@ defineOptions({ name: 'FighterArena' })
 const props = defineProps({
   playerColors: { type: Object, required: true },
   botColors: { type: Object, required: true },
+  arenaId: { type: String, default: 'temple' },
 })
 
 const host = ref(null)
@@ -39,7 +40,7 @@ function shout(text, { sub = '', color = '#fff', duration = 1300, small = false 
 
 onMounted(() => {
   const lite = window.matchMedia('(max-width: 700px)').matches
-  const a = markRaw(new Arena(host.value, { lite }))
+  const a = markRaw(new Arena(host.value, { lite, arena: props.arenaId }))
   a.setFighters({ player: props.playerColors, bot: props.botColors })
   a.on('flash', ({ color }) => {
     flash.value = { color, key: ++fid }
@@ -47,6 +48,10 @@ onMounted(() => {
   })
   arena.value = a
 })
+watch(
+  () => props.arenaId,
+  (id) => arena.value?.setArena(id),
+)
 onBeforeUnmount(() => {
   clearTimeout(annTimer)
   arena.value?.dispose()

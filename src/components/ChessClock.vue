@@ -29,8 +29,8 @@ const pct = computed(() => (props.initial ? Math.max(0, Math.min(100, (props.ms 
     <div class="q-ml-sm col ellipsis">
       <div class="name ellipsis">{{ name }}</div>
       <div class="sub">
-        {{ side === 'w' ? '♔ Бели' : '♚ Черни' }}
-        <span v-if="thinking" class="dots">· мисли<span>.</span><span>.</span><span>.</span></span>
+        {{ side === 'w' ? $t('common.white') : $t('common.black') }}
+        <span v-if="thinking" class="dots">· {{ $t('common.thinking') }}<span>.</span><span>.</span><span>.</span></span>
       </div>
     </div>
     <div class="time font-display" :class="side">

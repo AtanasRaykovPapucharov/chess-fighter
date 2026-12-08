@@ -13,10 +13,11 @@ export const FIGHTER_PALETTE = {
 
 const defaults = () => ({
   nickname: '',
-  motto: 'Шах и удар!',
+  motto: '',
   colors: { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff', hair: '#2b2040' },
   board: { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true },
   defaultMinutes: 3,
+  arena: 'random',
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
 })

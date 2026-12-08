@@ -121,7 +121,7 @@ export function resolveExchange(a, atkIn, defIn) {
   // ---------- серия от силни ходове (най-добър/страхотен/брилянтен); неточност я прекъсва
   const strong = ['brilliant', 'great', 'best'].includes(a.quality)
   atk.streak = strong ? atk.streak + 1 : goodMove ? atk.streak : 0
-  if (strong && atk.streak >= 3) tags.push(`${atk.streak}× СЕРИЯ`)
+  if (strong && atk.streak >= 3) tags.push(`streak:${atk.streak}`)
 
   // ---------- избор на действие
   let action
@@ -157,7 +157,7 @@ export function resolveExchange(a, atkIn, defIn) {
   if (bigAttack && atk.meter >= 100) {
     isSuper = true
     atk.meter = 0
-    tags.push('SUPER!')
+    tags.push('super')
   } else {
     atk.meter = clamp(atk.meter + q.meter + (a.isCheck ? 6 : 0), 0, 100)
   }
@@ -176,19 +176,19 @@ export function resolveExchange(a, atkIn, defIn) {
     if (a.isCheck) dmg += 1.5
     if (a.isFork) {
       dmg += 2
-      tags.push('ВИЛИЦА')
+      tags.push('fork')
     }
-    if (a.quality === 'brilliant') tags.push('ЖЕРТВА!')
+    if (a.quality === 'brilliant') tags.push('sacrifice')
     if (isSuper) dmg *= 1.35
     if (atk.opening) {
       dmg *= 1.25
       crit = true
-      tags.push('КРИТИЧЕН')
+      tags.push('crit')
     }
     if (a.quality === 'blunder') {
       // рискован удар – попада, но оставя гардата отворена
       dmg *= 0.6
-      tags.push('РИСКОВАНО')
+      tags.push('risky')
     }
     if (action === 'feint') dmg = Math.min(3, 1 + swing * 20 + (a.isFork ? 1 : 0))
 
@@ -210,22 +210,22 @@ export function resolveExchange(a, atkIn, defIn) {
   if (action === 'stumble') {
     selfDamage = 3
     def.opening = true // противникът ще удари критично
-    tags.push('ОТВОРЕНА ГАРДА')
+    tags.push('open')
   }
   if (a.quality === 'blunder' && a.isCapture) def.opening = true
   if (action === 'guard' || action === 'fortress') {
     atk.guard = Math.min(3, atk.guard + 2)
     heal = 4
-    tags.push('ГАРДА +2')
+    tags.push('guard')
   }
-  if (a.isPromotion) tags.push('ПРОМОЦИЯ')
+  if (a.isPromotion) tags.push('promo')
 
   // ---------- реакция на защитника и HP
   if (a.isMate) {
     reaction = 'ko'
     damage = Math.max(damage, def.hp)
     def.hp = 0
-    tags.push('K.O.')
+    tags.push('ko')
   } else if (attack) {
     if (blocked) reaction = 'block'
     else if (damage >= 17 || (isSuper && damage >= 10)) reaction = 'knockdown'
@@ -236,7 +236,7 @@ export function resolveExchange(a, atkIn, defIn) {
   } else if (action === 'whiff') {
     reaction = 'dodge'
   }
-  if (a.isCheck && !a.isMate) tags.unshift('ШАХ')
+  if (a.isCheck && !a.isMate) tags.unshift('check')
 
   atk.hp = clamp(atk.hp - selfDamage + heal, 1, 100)
 
@@ -261,4 +261,10 @@ export function resolveExchange(a, atkIn, defIn) {
     piece: a.piece,
   }
   return { plan, atk, def }
+}
+
+/** Текст на таг (за надписите над бойците) */
+export function tagKey(tag) {
+  if (tag.startsWith('streak:')) return ['tags.streak', { n: tag.split(':')[1] }]
+  return ['tags.' + tag]
 }

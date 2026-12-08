@@ -10,6 +10,8 @@ import { getBot } from '@/engine/bots'
 import { freshFighterState } from '@/engine/combat'
 import { getFens } from '@/utils/fens'
 import { uid } from '@/utils/format'
+import { pickArena } from '@/fighter/environments'
+import { t } from '@/i18n'
 
 const defaults = () => ({ active: null })
 
@@ -22,12 +24,12 @@ export const useBattleStore = defineStore('battle', () => {
   const bot = computed(() => (state.value.active ? getBot(state.value.active.botId) : null))
   const isPlaying = computed(() => state.value.active?.status === 'playing')
 
-  function start({ botId, color, coin, stake, minutes = 0 }) {
-    if (isPlaying.value) throw new Error('Вече имаш активна битка.')
+  function start({ botId, color, coin, stake, minutes = 0, arena = 'random' }) {
+    if (isPlaying.value) throw new Error(t('err.active'))
     const b = getBot(botId)
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
     const id = uid()
-    const locked = wallet.placeBet(coin, stake, id, `Залог срещу ${b.name}`)
+    const locked = wallet.placeBet(coin, stake, id, 'tx.betVs', { bot: b.name })
     state.value.active = {
       id,
       botId,
@@ -51,6 +53,7 @@ export const useBattleStore = defineStore('battle', () => {
       // шахматен часовник (ms за всеки играч); null = без часовник
       clock: minutes ? { initial: minutes * 60000, w: minutes * 60000, b: minutes * 60000 } : null,
       minutes: minutes || 0,
+      arenaId: pickArena(arena),
     }
     return state.value.active
   }
@@ -96,7 +99,8 @@ export const useBattleStore = defineStore('battle', () => {
       multiplier: a.multiplier,
       result,
       battleId: a.id,
-      note: `${result === 'win' ? 'Победа' : result === 'draw' ? 'Реми' : 'Загуба'} срещу ${b.name}`,
+      noteKey: result === 'win' ? 'tx.winVs' : result === 'draw' ? 'tx.drawVs' : 'tx.lossVs',
+      noteParams: { bot: b.name },
     })
     const mine = a.log.filter((e) => e.side === 'player')
     let streak = 0

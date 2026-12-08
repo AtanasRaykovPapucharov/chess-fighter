@@ -3,12 +3,12 @@
     <!-- поздрав -->
     <section class="hello row items-center q-col-gutter-lg q-mb-lg">
       <div class="col-12 col-md">
-        <div class="text-muted text-weight-bold">Здравей, {{ profile.state.nickname || auth.username }} 👋</div>
-        <h2 class="font-display title">Избери противник<span class="gradient-text">.</span></h2>
+        <div class="text-muted text-weight-bold">{{ $t('lobby.hello', { name: profile.state.nickname || auth.username }) }}</div>
+        <h2 class="font-display title">{{ $t('lobby.title') }}<span class="gradient-text">.</span></h2>
         <div class="row q-gutter-sm">
-          <div class="chip-soft"><q-icon name="military_tech" color="warning" /> Ниво {{ profile.level }}</div>
-          <div class="chip-soft"><q-icon name="emoji_events" color="secondary" /> {{ profile.state.stats.wins }} победи</div>
-          <div class="chip-soft"><q-icon name="percent" color="primary" /> {{ profile.winRate }}% успеваемост</div>
+          <div class="chip-soft"><q-icon name="military_tech" color="warning" /> {{ $t('common.level', { n: profile.level }) }}</div>
+          <div class="chip-soft"><q-icon name="emoji_events" color="secondary" /> {{ $t('lobby.wins', { n: profile.state.stats.wins }) }}</div>
+          <div class="chip-soft"><q-icon name="percent" color="primary" /> {{ $t('lobby.rate', { n: profile.winRate }) }}</div>
           <div class="chip-soft"><q-icon name="account_balance_wallet" color="accent" /> {{ fmtUsd(wallet.totalUsd) }}</div>
         </div>
       </div>
@@ -21,15 +21,22 @@
           <BotAvatar :colors="battle.bot.colors" :size="64" />
         </div>
         <div class="col">
-          <div class="text-caption text-weight-bold text-accent">БИТКАТА ТЕ ЧАКА</div>
-          <div class="font-display text-h6">Срещу {{ battle.bot.name }}</div>
+          <div class="text-caption text-weight-bold text-accent">{{ $t('lobby.waiting') }}</div>
+          <div class="font-display text-h6">{{ $t('lobby.vs', { name: battle.bot.name }) }}</div>
           <div class="text-muted">
-            Ход {{ Math.ceil((battle.active.sans.length + 1) / 2) }} · залог {{ fmtNum(battle.active.stake, 6) }} {{ battle.active.coin }} ·
-            HP {{ battle.active.fighters.player.hp }} : {{ battle.active.fighters.bot.hp }}
+            {{
+              $t('lobby.resumeInfo', {
+                move: Math.ceil((battle.active.sans.length + 1) / 2),
+                stake: fmtNum(battle.active.stake, 6),
+                coin: battle.active.coin,
+                hp1: battle.active.fighters.player.hp,
+                hp2: battle.active.fighters.bot.hp,
+              })
+            }}
           </div>
         </div>
         <div class="col-12 col-sm-auto">
-          <q-btn class="soft-btn btn-glow full-width" size="lg" unelevated icon="play_arrow" label="Продължи" to="/battle" />
+          <q-btn class="soft-btn btn-glow full-width" size="lg" unelevated icon="play_arrow" :label="$t('lobby.resume')" to="/battle" />
         </div>
       </section>
     </transition>
@@ -50,7 +57,7 @@
           <BotAvatar :colors="b.colors" :size="62" />
           <div class="q-ml-md">
             <div class="font-display name">{{ b.name }}</div>
-            <div class="text-muted">{{ b.title }}</div>
+            <div class="text-muted">{{ $t('bots.' + b.id)[0] }}</div>
           </div>
         </div>
         <div class="row items-center justify-between q-mb-sm">
@@ -59,10 +66,10 @@
           </div>
           <div class="chip-soft">ELO {{ b.elo }}</div>
         </div>
-        <div class="quote">„{{ b.quote }}“</div>
+        <div class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
         <div class="row items-center justify-between q-mt-md">
           <div>
-            <div class="text-caption text-muted">Изплащане</div>
+            <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
             <div class="font-display mult">×{{ b.multiplier }}</div>
           </div>
           <q-btn round unelevated class="go" icon="arrow_forward" />
@@ -72,22 +79,19 @@
 
     <!-- как работи -->
     <section class="how glass q-pa-lg q-mt-xl">
-      <div class="section-title q-mb-xs">Как шахът става бой?</div>
-      <div class="text-muted q-mb-lg">
-        След всеки ход двигателят търси най-добрия ход и сравнява. Качеството на хода, взетият материал, шах, вилица и
-        промяната в шанса за победа определят удара, реакцията на противника и щетата.
-      </div>
+      <div class="section-title q-mb-xs">{{ $t('lobby.howTitle') }}</div>
+      <div class="text-muted q-mb-lg">{{ $t('lobby.howText') }}</div>
       <div class="how-grid">
         <div v-for="s in styles" :key="s.piece" class="how-item">
           <div class="piece">{{ s.ch }}</div>
           <div>
-            <div class="text-weight-bold">{{ s.name }}</div>
-            <div class="text-caption text-muted">{{ s.desc }}</div>
+            <div class="text-weight-bold">{{ $t('lobby.styles.' + s.piece)[0] }}</div>
+            <div class="text-caption text-muted">{{ $t('lobby.styles.' + s.piece)[1] }}</div>
           </div>
         </div>
       </div>
       <div class="row q-gutter-sm q-mt-md">
-        <span v-for="(q, k) in QUALITY" :key="k" class="qual-chip" :style="{ background: q.color }">{{ q.short }} {{ q.label }}</span>
+        <span v-for="(q, k) in QUALITY" :key="k" class="qual-chip" :style="{ background: q.color }">{{ q.short }} {{ $t('quality.' + k) }}</span>
       </div>
     </section>
 
@@ -122,12 +126,12 @@ function open(b) {
 }
 
 const styles = [
-  { piece: 'p', ch: '♟', name: 'Пешка → Pawn Storm', desc: 'Вихрушка от 5 удара. Промоция = енергиен заряд!' },
-  { piece: 'n', ch: '♞', name: 'Кон → L-Leap', desc: 'Салто напред + летящ ритник. Тих ход = Г-скок.' },
-  { piece: 'b', ch: '♝', name: 'Офицер → Diagonal Cyclone', desc: 'Пирует с обратен юмрук + кроше.' },
-  { piece: 'r', ch: '♜', name: 'Топ → Tower Charge', desc: 'Таран с рамо + отблъскващ ритник.' },
-  { piece: 'q', ch: '♛', name: 'Царица → Royal Storm', desc: '5-ударна буря с ритник-пирует.' },
-  { piece: 'k', ch: '♚', name: 'Цар → Royal Slam', desc: 'Скок и чук отгоре. Рокада = салто + гарда.' },
+  { piece: 'p', ch: '♟' },
+  { piece: 'n', ch: '♞' },
+  { piece: 'b', ch: '♝' },
+  { piece: 'r', ch: '♜' },
+  { piece: 'q', ch: '♛' },
+  { piece: 'k', ch: '♚' },
 ]
 </script>
 

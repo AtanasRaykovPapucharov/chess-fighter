@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { Fighter } from './Fighter.js'
 import { sfx } from './sfx.js'
+import { buildEnvironment, pickArena } from './environments.js'
 
 const NEUTRAL = 1.25 // половината разстояние между бойците в покой
 const RANGE = { close: 0.62, mid: 0.82, leap: 1.15, far: null, none: null }
@@ -55,9 +56,28 @@ const ringTex = () =>
     g.fillRect(0, 0, w, w)
   })
 
+const checkerTex = (light, dark) =>
+  canvasTex(1024, 1024, (g, w) => {
+    const n = 8
+    const sz = w / n
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        g.fillStyle = (i + j) % 2 ? dark : light
+        g.fillRect(i * sz, j * sz, sz, sz)
+        g.strokeStyle = 'rgba(255,255,255,0.06)'
+        g.lineWidth = 4
+        g.strokeRect(i * sz + 2, j * sz + 2, sz - 4, sz - 4)
+      }
+    const grd = g.createRadialGradient(w / 2, w / 2, w * 0.1, w / 2, w / 2, w * 0.55)
+    grd.addColorStop(0, 'rgba(255,255,255,0.10)')
+    grd.addColorStop(1, 'rgba(10,8,30,0.55)')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, w)
+  })
+
 // ----------------------------------------------------------------- арена
 export class Arena {
-  constructor(container, { lite = false } = {}) {
+  constructor(container, { lite = false, arena = 'temple' } = {}) {
     this.container = container
     this.lite = lite
     this.timeScale = 1
@@ -69,8 +89,15 @@ export class Arena {
     this.shakeAmt = 0
     this.zoom = 0
     this.zoomTarget = 0
-    this.focusX = 0
+    this.focus = new THREE.Vector3(0, 0, 0)
     this.focusOverride = null
+    // "сцената на боя" – въртим и местим цялата двойка по ринга (движение в пространството)
+    this.stage = new THREE.Group()
+    this.stageAngle = 0
+    this.stageTarget = { angle: 0, x: 0, z: 0 }
+    this.camSwing = 0
+    this.camSwingTarget = 0
+    this.nextDrift = 3
     this.listeners = {}
 
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }))
@@ -88,13 +115,14 @@ export class Arena {
     this.camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 60)
     this.tex = { glow: glowTex(), star: starTex(), ring: ringTex() }
 
-    this._buildWorld()
+    this.setArena(arena)
+    this.scene.add(this.stage)
 
     this.player = new Fighter({ facing: 1 })
     this.bot = new Fighter({ facing: -1 })
     this.player.root.position.x = -NEUTRAL
     this.bot.root.position.x = NEUTRAL
-    this.scene.add(this.player.root, this.bot.root)
+    this.stage.add(this.player.root, this.bot.root)
     this._addBlobShadow(this.player)
     this._addBlobShadow(this.bot)
 
@@ -114,161 +142,54 @@ export class Arena {
     ;(this.listeners[ev] || []).forEach((f) => f(data))
   }
 
-  _buildWorld() {
-    const s = this.scene
-    // фон – мек градиент
-    s.background = canvasTex(16, 512, (g, w, h) => {
-      const grd = g.createLinearGradient(0, 0, 0, h)
-      grd.addColorStop(0, '#0d0e24')
-      grd.addColorStop(0.45, '#221a4d')
-      grd.addColorStop(0.72, '#3a2a6b')
-      grd.addColorStop(1, '#1a1638')
-      g.fillStyle = grd
-      g.fillRect(0, 0, w, h)
-    })
-    s.fog = new THREE.Fog('#2a2060', 8, 26)
-
-    // светлини
-    s.add(new THREE.HemisphereLight('#c9c2ff', '#1c1640', 1.25))
-    const key = new THREE.DirectionalLight('#fff4ea', 2.4)
-    key.position.set(-2.5, 6, 5)
-    key.castShadow = true
-    key.shadow.mapSize.set(this.lite ? 1024 : 2048, this.lite ? 1024 : 2048)
-    key.shadow.camera.left = -4
-    key.shadow.camera.right = 4
-    key.shadow.camera.top = 4
-    key.shadow.camera.bottom = -2
-    key.shadow.camera.near = 1
-    key.shadow.camera.far = 16
-    key.shadow.radius = 4
-    key.shadow.bias = -0.0008
-    s.add(key)
-    this.rimL = new THREE.PointLight('#4fe3c1', 22, 9, 2)
-    this.rimL.position.set(-3, 2.6, -1.8)
-    this.rimR = new THREE.PointLight('#ff6b8b', 22, 9, 2)
-    this.rimR.position.set(3, 2.6, -1.8)
-    s.add(this.rimL, this.rimR)
-    const fill = new THREE.PointLight('#8b7cff', 10, 10, 2)
-    fill.position.set(0, 1.5, 4)
-    s.add(fill)
-
-    // ринг – кръгла платформа с шахматна повърхност
-    const checker = this._checker('#5b55a6', '#3d3a7a')
-    this._checkerDraw = (light, dark) => canvasTex(1024, 1024, (g, w) => {
-      const n = 8
-      const sz = w / n
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++) {
-          g.fillStyle = (i + j) % 2 ? dark : light
-          g.fillRect(i * sz, j * sz, sz, sz)
-          g.strokeStyle = 'rgba(255,255,255,0.06)'
-          g.lineWidth = 4
-          g.strokeRect(i * sz + 2, j * sz + 2, sz - 4, sz - 4)
+  /** Смяна на арената (небе, светлини, декор, частици) */
+  setArena(id) {
+    const arenaId = pickArena(id)
+    if (this.env) {
+      this.scene.remove(this.env.group)
+      this.env.group.traverse((o) => {
+        o.geometry?.dispose?.()
+        const m = o.material
+        for (const x of Array.isArray(m) ? m : m ? [m] : []) {
+          for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.()
+          x.dispose()
         }
-      const grd = g.createRadialGradient(w / 2, w / 2, w * 0.1, w / 2, w / 2, w * 0.55)
-      grd.addColorStop(0, 'rgba(255,255,255,0.10)')
-      grd.addColorStop(1, 'rgba(10,8,30,0.55)')
-      g.fillStyle = grd
-      g.fillRect(0, 0, w, w)
-    })
-    checker.dispose()
-    const firstTex = this._checkerDraw('#5b55a6', '#3d3a7a')
-    const ringR = 4.6
-    const platform = new THREE.Mesh(
-      new THREE.CylinderGeometry(ringR, ringR + 0.15, 0.22, 72),
-      [
-        new THREE.MeshStandardMaterial({ color: '#2a2560', roughness: 0.7 }),
-        (this.floorMat = new THREE.MeshStandardMaterial({ map: firstTex, roughness: 0.42, metalness: 0.05 })),
-        new THREE.MeshStandardMaterial({ color: '#1b1842' }),
-      ],
-    )
-    platform.position.y = -0.11
-    platform.receiveShadow = true
-    s.add(platform)
-    const glowRing = new THREE.Mesh(
-      new THREE.TorusGeometry(ringR + 0.02, 0.035, 10, 120),
-      new THREE.MeshBasicMaterial({ color: '#a99cff' }),
-    )
-    glowRing.rotation.x = Math.PI / 2
-    glowRing.position.y = 0.005
-    s.add(glowRing)
-    this.glowRing = glowRing
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#17133a', roughness: 1 }))
-    ground.rotation.x = -Math.PI / 2
-    ground.position.y = -0.22
-    ground.receiveShadow = true
-    s.add(ground)
-
-    // гигантски шахматни фигури на фона
-    const pieceMat = new THREE.MeshStandardMaterial({ color: '#3a3478', roughness: 0.6, emissive: '#1d1846', emissiveIntensity: 0.5 })
-    const lathe = (pts) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 40)
-    const profiles = {
-      pawn: [[0, 0], [0.62, 0], [0.62, 0.12], [0.5, 0.2], [0.3, 0.32], [0.22, 0.75], [0.34, 0.82], [0.2, 0.9], [0.28, 1.05], [0.3, 1.2], [0.22, 1.36], [0, 1.42]],
-      rook: [[0, 0], [0.66, 0], [0.66, 0.14], [0.5, 0.24], [0.36, 0.4], [0.34, 1.1], [0.48, 1.2], [0.48, 1.5], [0, 1.5]],
-      king: [[0, 0], [0.7, 0], [0.7, 0.14], [0.52, 0.26], [0.32, 0.45], [0.24, 1.3], [0.42, 1.38], [0.3, 1.5], [0.4, 1.75], [0.12, 1.9], [0, 1.9]],
-      queen: [[0, 0], [0.68, 0], [0.68, 0.14], [0.5, 0.26], [0.3, 0.45], [0.22, 1.25], [0.4, 1.32], [0.28, 1.42], [0.44, 1.75], [0.18, 1.82], [0.12, 1.95], [0, 2]],
+      })
     }
-    const props = [
-      ['rook', -8.5, -11, 2.6],
-      ['pawn', -4.6, -12.5, 2.3],
-      ['king', 0.6, -15, 3.6],
-      ['queen', 5.4, -12.8, 2.9],
-      ['pawn', 9.4, -11, 2.3],
-      ['rook', 13, -15, 3.0],
-      ['pawn', -13, -15, 2.8],
-    ]
-    this.props = []
-    for (const [type, x, z, sc] of props) {
-      const m = new THREE.Mesh(lathe(profiles[type]), pieceMat)
-      m.position.set(x, -0.2, z)
-      m.scale.setScalar(sc)
-      if (type === 'king') {
-        const cross = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.08), pieceMat)
-        cross.position.y = 2.05
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.08), pieceMat)
-        bar.position.y = 2.1
-        m.add(cross, bar)
-      }
-      s.add(m)
-      this.props.push(m)
-    }
-
-    // плаващи светлинки (боке)
-    const n = this.lite ? 60 : 140
-    const pos = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 22
-      pos[i * 3 + 1] = Math.random() * 7
-      pos[i * 3 + 2] = -2 - Math.random() * 10
-    }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    this.motes = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({
-        size: 0.12,
-        map: this.tex.glow,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        color: '#b8adff',
-        opacity: 0.7,
-      }),
-    )
-    s.add(this.motes)
+    const env = buildEnvironment(arenaId, this.tex)
+    this.env = env
+    this.arenaId = arenaId
+    this.scene.add(env.group)
+    this.scene.background = env.background
+    this.scene.fog = env.fog
+    this.rimL = env.rims.L
+    this.rimR = env.rims.R
+    this.floorMat = env.floorMat
+    if (env.tintable) this.setFloorColors(...(this._floorColors || env.defaultFloor))
+    if (this._fighterColors) this.setFighters(this._fighterColors)
+    return arenaId
   }
 
-  _checker() {
-    return new THREE.Texture()
+  /** Измества световна точка по оста на боя (локалното X на сцената) */
+  _along(p, dx) {
+    const l = this.stage.worldToLocal(p)
+    l.x += dx
+    return this.stage.localToWorld(l)
+  }
+
+  /** Стаге-локална точка -> световни координати */
+  _w(x, y = 0, z = 0) {
+    return this.stage.localToWorld(new THREE.Vector3(x, y, z))
   }
 
   /** Оцветява пода на ринга като избраната тема на дъската */
   setFloorColors(light, dark) {
+    this._floorColors = [light, dark]
     if (!this.floorMat) return
     const old = this.floorMat.map
     // по-тъмни версии на цветовете, за да остане атмосферата
     const tone = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString()
-    this.floorMat.map = this._checkerDraw(tone(light, 0.62), tone(dark, 0.55))
+    this.floorMat.map = checkerTex(tone(light, 0.62), tone(dark, 0.55))
     this.floorMat.needsUpdate = true
     old?.dispose()
   }
@@ -280,11 +201,13 @@ export class Arena {
     )
     blob.rotation.x = -Math.PI / 2
     blob.position.y = 0.01
-    this.scene.add(blob)
+    this.stage.add(blob)
     f.blob = blob
   }
 
   setFighters({ player, bot }) {
+    this._fighterColors = { player: player || this._fighterColors?.player, bot: bot || this._fighterColors?.bot }
+    if (!this.player) return
     if (player) {
       this.player.setColors(player)
       this.rimL.color.set(player.band || player.primary)
@@ -303,6 +226,27 @@ export class Arena {
     this.zoomTarget = 0
     this.focusOverride = null
     this.ambientOn = true
+    this.stageTarget = { angle: 0, x: 0, z: 0 }
+    this.camSwingTarget = 0
+  }
+
+  /** Нова позиция/ъгъл на двойката по ринга */
+  drift(angle = null, { move = true } = {}) {
+    const a = angle ?? THREE.MathUtils.clamp(this.stageTarget.angle + (Math.random() - 0.5) * 0.9, -0.65, 0.65)
+    this.stageTarget.angle = a
+    if (move) {
+      const r = Math.random() * 1.1
+      const th = Math.random() * Math.PI * 2
+      this.stageTarget.x = Math.cos(th) * r
+      this.stageTarget.z = Math.sin(th) * r * 0.6
+    }
+  }
+
+  /** Кинематографичен замах на камерата (за специални удари) */
+  cinematic(amount = 0.35, dur = 1.2) {
+    this.camSwingTarget = amount * (Math.random() < 0.5 ? -1 : 1)
+    clearTimeout(this._cineT)
+    this._cineT = setTimeout(() => (this.camSwingTarget = 0), dur * 1000)
   }
 
   // ----------------------------------------------------------------- loop
@@ -331,6 +275,19 @@ export class Arena {
     dt *= this.timeScale
     this.player.update(dt)
     this.bot.update(dt)
+    // плавно движение на двойката по ринга
+    const k = Math.min(1, real * 0.9)
+    this.stageAngle += (this.stageTarget.angle - this.stageAngle) * k
+    this.stage.rotation.y = this.stageAngle
+    this.stage.position.x += (this.stageTarget.x - this.stage.position.x) * k
+    this.stage.position.z += (this.stageTarget.z - this.stage.position.z) * k
+    if (this.ambientOn && !this.exchanging) {
+      this.nextDrift -= real
+      if (this.nextDrift <= 0) {
+        this.nextDrift = 3 + Math.random() * 4
+        this.drift()
+      }
+    }
     for (const f of [this.player, this.bot]) {
       f.blob.position.x = f.root.position.x + f.body.position.z * f.facing
       const lift = Math.max(0, f.body.position.y)
@@ -342,31 +299,31 @@ export class Arena {
     for (const e of list) if (e.update(dt, real) !== false) this.effects.push(e)
     this._ambient(dt)
     this._updateCamera(real)
-    const t = performance.now() / 1000
-    this.motes.position.y = Math.sin(t * 0.2) * 0.3
-    this.motes.rotation.y = Math.sin(t * 0.05) * 0.1
-    this.glowRing.material.color.setHSL(0.7 + Math.sin(t * 0.5) * 0.05, 0.9, 0.72)
+    this.env?.update?.(real, performance.now() / 1000)
     this.renderer.render(this.scene, this.camera)
   }
 
   _updateCamera(dt) {
-    const mid = this.focusOverride ?? (this.player.root.position.x + this.bot.root.position.x) / 2
-    this.focusX += (mid - this.focusX) * Math.min(1, dt * 3)
+    // фокус: средата между бойците (в световни координати)
+    const mid = this.focusOverride != null ? this._w(this.focusOverride, 0, 0) : this._w((this.player.root.position.x + this.bot.root.position.x) / 2)
+    this.focus.lerp(mid, Math.min(1, dt * 3))
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5)
+    this.camSwing += (this.camSwingTarget - this.camSwing) * Math.min(1, dt * 2)
     const aspect = this.camera.aspect
     // по-тесен екран -> камерата отстъпва назад
-    const baseZ = 5.0 + Math.max(0, 1.7 - aspect) * 3.4
-    const z = baseZ - this.zoom * 2.2
-    const y = 1.3 - this.zoom * 0.3
+    const dist = 5.0 + Math.max(0, 1.7 - aspect) * 3.4 - this.zoom * 2.2
+    const y = 1.3 - this.zoom * 0.3 + Math.abs(this.camSwing) * 0.4
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2.8)
     const sh = this.shakeAmt * this.shakeAmt
     const t = performance.now() / 1000
+    // камерата следва въртенето на двойката частично -> виждаме и дълбочина
+    const az = this.stageAngle * 0.72 + this.camSwing + Math.sin(t * 0.21) * 0.05
     this.camera.position.set(
-      this.focusX + Math.sin(t * 0.3) * 0.08 + (Math.random() - 0.5) * sh * 0.4,
+      this.focus.x + Math.sin(az) * dist + (Math.random() - 0.5) * sh * 0.4,
       y + (Math.random() - 0.5) * sh * 0.3,
-      z,
+      this.focus.z + Math.cos(az) * dist,
     )
-    this.camera.lookAt(this.focusX, 0.98 - this.zoom * 0.2, 0)
+    this.camera.lookAt(this.focus.x, 0.98 - this.zoom * 0.2, this.focus.z)
   }
 
   shake(a = 0.5) {
@@ -446,10 +403,11 @@ export class Arena {
   }
 
   dust(x) {
+    const c = this._w(x, 0.08, 0)
     for (let i = 0; i < 14; i++) {
       const p = this._sprite(this.tex.glow, '#9d92d8', 0.3, false)
       p.material.opacity = 0.5
-      p.position.set(x + (Math.random() - 0.5) * 0.8, 0.08, (Math.random() - 0.5) * 0.6)
+      p.position.set(c.x + (Math.random() - 0.5) * 0.8, 0.08, c.z + (Math.random() - 0.5) * 0.6)
       const v = new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 0.6, (Math.random() - 0.5) * 1)
       let t = 0
       this.effects.push({
@@ -510,15 +468,15 @@ export class Arena {
     const hex = new THREE.Mesh(geo, m)
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true }))
     hex.add(edge)
-    hex.rotation.y = Math.PI / 2
     this.scene.add(hex)
     let t = 0
     this.effects.push({
       update: (dt, real) => {
         t += real
-        const p = f.point('chest')
-        hex.position.set(p.x + f.facing * 0.42, p.y, p.z)
-        hex.rotation.x = Math.sin(t * 3) * 0.1
+        const p = this.stage.worldToLocal(f.point('chest'))
+        p.x += f.facing * 0.42
+        hex.position.copy(this.stage.localToWorld(p))
+        hex.rotation.set(Math.sin(t * 3) * 0.1, Math.PI / 2 + this.stageAngle, 0)
         const k = t / 0.9
         const o = Math.min(1, t * 8) * (1 - k)
         m.opacity = o * 0.35
@@ -620,7 +578,12 @@ export class Arena {
         f.moveTo(home + f.facing * off, 0.35)
       } else if (r < 0.42) f.play('weave')
       else if (r < 0.54) f.play('shadowJab', { onEvent: () => sfx.whoosh(0.25, this._pan(f)) })
-      else if (r < 0.86 && !other.busy && !other.holding && !other.sparring) this._spar(f, other)
+      else if (r < 0.62 && !other.busy && !other.holding && !other.sparring) {
+        // обикаляне един около друг
+        this.drift(THREE.MathUtils.clamp(this.stageTarget.angle + (Math.random() < 0.5 ? -0.4 : 0.4), -0.65, 0.65), { move: Math.random() < 0.5 })
+        f.play('sidestep')
+        other.play('shuffle')
+      } else if (r < 0.88 && !other.busy && !other.holding && !other.sparring) this._spar(f, other)
       else f.play(Math.random() < 0.5 ? 'shuffle' : 'dash')
     }
   }
@@ -641,8 +604,7 @@ export class Arena {
           if (parry) {
             D.play('parry')
             sfx.spar(this._pan(D))
-            const p = D.point('chest')
-            p.x -= dir * 0.25
+            const p = this._along(D.point('chest'), -dir * 0.25)
             this.spark(p, '#d8dcff', 0.12)
           } else {
             D.play('duck')
@@ -664,7 +626,7 @@ export class Arena {
     const m = new THREE.MeshBasicMaterial({ color: '#ffe8a8', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
     const ring = new THREE.Mesh(geo, m)
     ring.rotation.x = -Math.PI / 2
-    ring.position.set(x, 0.02, 0)
+    ring.position.copy(this._w(x, 0.02, 0))
     this.scene.add(ring)
     let t = 0
     this.effects.push({
@@ -717,8 +679,7 @@ export class Arena {
     await Promise.all(settle)
 
     const reactTo = (index, last) => {
-      const p = D.point('chest')
-      p.x -= dir * 0.15
+      const p = this._along(D.point('chest'), -dir * 0.15)
       let reaction = last ? plan.reaction : 'hitLight'
       if (plan.reaction === 'block') reaction = 'block'
       const pan = this._pan(D)
@@ -805,11 +766,13 @@ export class Arena {
         return done()
       }
       case 'hop': {
+        this.drift()
         sfx.jump()
         await A.play('hop', { onEvent: (ev) => ev === 'land' && sfx.land(this._pan(A)) })
         return done()
       }
       case 'sidestep': {
+        this.drift(THREE.MathUtils.clamp(this.stageTarget.angle + (Math.random() < 0.5 ? -0.45 : 0.45), -0.65, 0.65), { move: false })
         sfx.whoosh(0.4, this._pan(A))
         await Promise.all([A.play('sidestep'), A.moveTo(homeA + dir * 0.2, 0.3)])
         await A.moveTo(homeA, 0.25)
@@ -903,6 +866,7 @@ export class Arena {
           this.emit('flash', { color: '#ffe066' })
           await this.wait(0.3)
         } else if (special) this.aura(A, color, 0.6)
+        if (special || plan.isSuper) this.cinematic(plan.action === 'finisher' ? 0.5 : 0.32, plan.action === 'finisher' ? 2.4 : 1.4)
         await approach(plan.range)
         await A.play(plan.action, {
           speed: plan.action === 'finisher' ? 0.9 : 1,
@@ -925,6 +889,8 @@ export class Arena {
           return
         }
         if (plan.reaction === 'knockdown') await this.wait(0.6)
+        // след тежка размяна двойката сменя мястото си по ринга
+        if (special || plan.reaction === 'knockdown' || plan.reaction === 'hitHeavy') this.drift()
         await goHome(special && Math.random() < 0.55)
       }
     }
@@ -953,6 +919,7 @@ export class Arena {
       await L.play('resign')
       sfx.land()
     }
+    this.camSwingTarget = 0
     this.focusOverride = W.root.position.x * 0.55
     this.zoomTarget = 0.05
     this.aura(W, '#ffe066', 1.6)

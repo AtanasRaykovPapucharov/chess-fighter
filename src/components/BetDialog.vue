@@ -1,14 +1,17 @@
 <script setup>
-/** Диалог за залог преди битка: монета, сума, цвят, потенциална печалба */
+/** Диалог за залог преди битка: монета, сума, цвят, часовник, арена, дизайн на дъската */
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
+import ArenaPicker from './ArenaPicker.vue'
+import BoardSettings from './BoardSettings.vue'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore } from '@/stores/profile'
 import { fmtUsd, fmtNum } from '@/utils/format'
+import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 
 const props = defineProps({ modelValue: Boolean, bot: { type: Object, default: null } })
@@ -24,13 +27,15 @@ const coin = ref('USDT')
 const pct = ref(10)
 const color = ref('w')
 const minutes = ref(3)
-const TIME_OPTS = [
-  { label: '∞', value: 0 },
-  { label: '1 мин', value: 1 },
-  { label: '2 мин', value: 2 },
-  { label: '3 мин', value: 3 },
-  { label: '5 мин', value: 5 },
-]
+const arena = ref('random')
+const showPreview = ref(false)
+
+const timeOpts = computed(() => [0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? t('bet.min', { n: v }) : '∞' })))
+const colorOpts = computed(() => [
+  { label: t('common.white'), value: 'w' },
+  { label: t('common.black'), value: 'b' },
+  { label: t('common.random'), value: 'random' },
+])
 
 const balance = computed(() => wallet.balances[coin.value] || 0)
 const stake = computed(() => wallet.round(coin.value, (balance.value * pct.value) / 100))
@@ -42,10 +47,13 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      // по подразбиране – монетата с най-голяма стойност
       coin.value = COIN_KEYS.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), 'USDT')
       pct.value = 10
       minutes.value = profile.state.defaultMinutes ?? 3
+      arena.value = profile.state.arena || 'random'
+      // 3D прегледът се пуска след анимацията на диалога (без премигване)
+      showPreview.value = false
+      setTimeout(() => (showPreview.value = true), 280)
     }
   },
 )
@@ -54,7 +62,8 @@ function fight() {
   try {
     sfx.unlock()
     profile.state.defaultMinutes = minutes.value
-    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value })
+    profile.state.arena = arena.value
+    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value, arena: arena.value })
     sfx.coin()
     emit('update:modelValue', false)
     router.push('/battle')
@@ -67,103 +76,105 @@ function fight() {
 <template>
   <q-dialog :model-value="modelValue" :maximized="$q.screen.xs" transition-show="jump-up" @update:model-value="emit('update:modelValue', $event)">
     <q-card v-if="bot" class="bet-card">
-      <div class="row no-wrap bet-grid">
-        <div class="preview-col col-12 col-sm-5" :style="{ '--c': bot.colors.band }">
-          <FighterPreview :colors="bot.colors" />
+      <div class="bet-grid">
+        <!-- противник -->
+        <div class="preview-col" :style="{ '--c': bot.colors.band }">
+          <div class="preview-box">
+            <FighterPreview v-if="showPreview" :colors="bot.colors" />
+          </div>
           <div class="bot-info">
             <div class="font-display text-h6 text-weight-bold">{{ bot.name }}</div>
-            <div class="text-muted">{{ bot.title }} · ELO {{ bot.elo }}</div>
-            <div class="quote q-mt-sm">„{{ bot.quote }}“</div>
+            <div class="text-muted">{{ $t('bots.' + bot.id)[0] }} · ELO {{ bot.elo }}</div>
+            <div class="quote q-mt-sm">„{{ $t('bots.' + bot.id)[1] }}“</div>
           </div>
         </div>
 
-        <div class="col q-pa-lg column q-gutter-y-md form-col">
-          <div class="row items-center justify-between">
-            <div class="section-title">Залагане</div>
+        <!-- форма -->
+        <div class="form-col">
+          <div class="form-head row items-center">
+            <div class="section-title">{{ $t('bet.title') }}</div>
+            <q-space />
             <q-btn flat round dense icon="close" @click="emit('update:modelValue', false)" />
           </div>
 
-          <div>
-            <div class="label">Монета</div>
-            <div class="row q-gutter-sm">
-              <button
-                v-for="k in COIN_KEYS"
-                :key="k"
-                type="button"
-                class="coin-opt"
-                :class="{ active: coin === k }"
-                @click="coin = k"
-              >
-                <CoinIcon :coin="k" :size="26" />
-                <div class="text-left">
-                  <div class="text-weight-bold">{{ k }}</div>
-                  <div class="text-caption text-muted">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }}</div>
+          <div class="form-scroll">
+            <section>
+              <div class="label">{{ $t('bet.coin') }}</div>
+              <div class="coins">
+                <button v-for="k in COIN_KEYS" :key="k" type="button" class="coin-opt" :class="{ active: coin === k }" @click="coin = k">
+                  <CoinIcon :coin="k" :size="26" />
+                  <div class="text-left">
+                    <div class="text-weight-bold">{{ k }}</div>
+                    <div class="text-caption text-muted">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }}</div>
+                  </div>
+                </button>
+              </div>
+            </section>
+
+            <section>
+              <div class="row justify-between label">
+                <span>{{ $t('bet.amount') }}</span>
+                <span>{{ $t('bet.ofBalance', { n: pct }) }}</span>
+              </div>
+              <div class="row items-center no-wrap q-gutter-x-md">
+                <q-slider v-model="pct" class="col" :min="1" :max="100" color="secondary" track-size="8px" thumb-size="22px" />
+                <div class="stake-box row items-center no-wrap">
+                  <CoinIcon :coin="coin" :size="26" />
+                  <div class="q-ml-sm">
+                    <div class="font-display text-weight-bold">{{ fmtNum(stake, COINS[coin].decimals) }}</div>
+                    <div class="text-caption text-muted">≈ {{ fmtUsd(stakeUsd) }}</div>
+                  </div>
                 </div>
-              </button>
-            </div>
+              </div>
+              <div class="row q-gutter-xs">
+                <q-btn v-for="p in [5, 10, 25, 50, 100]" :key="p" dense unelevated no-caps class="pct-btn" :class="{ on: pct === p }" :label="p === 100 ? $t('bet.all') : p + '%'" @click="pct = p" />
+              </div>
+            </section>
+
+            <section class="two">
+              <div>
+                <div class="label">{{ $t('bet.color') }}</div>
+                <q-btn-toggle v-model="color" spread no-caps unelevated rounded toggle-color="primary" class="toggle" :options="colorOpts" />
+              </div>
+              <div>
+                <div class="row justify-between label">
+                  <span>{{ $t('bet.clock') }}</span>
+                  <span>{{ minutes ? $t('bet.min', { n: minutes }) : $t('bet.noLimit') }}</span>
+                </div>
+                <q-btn-toggle v-model="minutes" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle" :options="timeOpts" />
+              </div>
+            </section>
+
+            <section>
+              <div class="label">{{ $t('bet.arena') }}</div>
+              <ArenaPicker v-model="arena" />
+            </section>
+
+            <section>
+              <div class="label">{{ $t('bet.design') }}</div>
+              <div class="design-box">
+                <BoardSettings compact />
+              </div>
+            </section>
           </div>
 
-          <div>
-            <div class="row justify-between label">
-              <span>Сума</span>
-              <span>{{ pct }}% от наличността</span>
-            </div>
-            <q-slider v-model="pct" :min="1" :max="100" color="secondary" track-size="8px" thumb-size="22px" />
-            <div class="row q-gutter-xs">
-              <q-btn v-for="p in [5, 10, 25, 50, 100]" :key="p" dense unelevated no-caps class="pct-btn" :class="{ on: pct === p }" :label="p === 100 ? 'ВСИЧКО' : p + '%'" @click="pct = p" />
-            </div>
-            <div class="stake-box q-mt-md row items-center no-wrap">
-              <CoinIcon :coin="coin" :size="34" />
-              <div class="q-ml-md">
-                <div class="font-display text-h6">{{ fmtNum(stake, COINS[coin].decimals) }} {{ coin }}</div>
-                <div class="text-muted text-caption">≈ {{ fmtUsd(stakeUsd) }}</div>
+          <!-- винаги видим долен панел -->
+          <div class="form-foot">
+            <div class="payout row items-center justify-between no-wrap q-mb-sm">
+              <div>
+                <div class="text-caption text-muted">{{ $t('bet.onWin', { m: bot.multiplier }) }}</div>
+                <div class="font-display text-positive text-weight-bold">+{{ fmtNum(payout, COINS[coin].decimals) }} {{ coin }}</div>
+              </div>
+              <div class="text-right text-caption text-muted">
+                {{ $t('bet.drawRule') }}<br />
+                {{ $t('bet.lossRule') }}
               </div>
             </div>
+            <div v-if="battle.isPlaying" class="text-warning text-caption q-mb-xs">{{ $t('bet.finishFirst') }}</div>
+            <q-btn class="soft-btn btn-glow full-width" size="lg" unelevated :disable="!canFight" @click="fight">
+              <q-icon name="sports_kabaddi" class="q-mr-sm" /> {{ $t('bet.fight') }}
+            </q-btn>
           </div>
-
-          <div>
-            <div class="label">Твоят цвят</div>
-            <q-btn-toggle
-              v-model="color"
-              spread
-              no-caps
-              unelevated
-              rounded
-              toggle-color="primary"
-              class="color-toggle"
-              :options="[
-                { label: '♔ Бели', value: 'w' },
-                { label: '♚ Черни', value: 'b' },
-                { label: '🎲 Случаен', value: 'random' },
-              ]"
-            />
-          </div>
-
-          <div>
-            <div class="row justify-between label">
-              <span>Часовник (за всеки играч)</span>
-              <span>{{ minutes ? minutes + ' мин' : 'без ограничение' }}</span>
-            </div>
-            <q-btn-toggle v-model="minutes" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="color-toggle" :options="TIME_OPTS" />
-          </div>
-
-          <div class="payout row items-center justify-between">
-            <div>
-              <div class="text-caption text-muted">При победа (×{{ bot.multiplier }})</div>
-              <div class="font-display text-h6 text-positive">+{{ fmtNum(payout, COINS[coin].decimals) }} {{ coin }}</div>
-            </div>
-            <div class="text-right text-caption text-muted">
-              Реми = връщане на залога<br />
-              Загуба = губиш залога
-            </div>
-          </div>
-
-          <div v-if="battle.isPlaying" class="text-warning text-caption">
-            Първо довърши активната си битка.
-          </div>
-          <q-btn class="soft-btn btn-glow" size="lg" unelevated :disable="!canFight" @click="fight">
-            <q-icon name="sports_kabaddi" class="q-mr-sm" /> FIGHT!
-          </q-btn>
         </div>
       </div>
     </q-card>
@@ -172,21 +183,32 @@ function fight() {
 
 <style scoped lang="scss">
 .bet-card {
-  width: 860px;
+  width: 1040px;
   max-width: 96vw;
+  height: min(860px, 92vh);
+  max-height: 92vh;
   overflow: hidden;
+  display: flex;
+}
+.bet-grid {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 .preview-col {
-  position: relative;
-  min-height: 420px;
+  flex: 0 0 34%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background:
     radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c), transparent 70%), transparent 65%),
     linear-gradient(180deg, #262463, #18173e);
-  display: flex;
-  flex-direction: column;
 }
-.preview-col > :first-child {
+.preview-box {
+  position: relative;
   flex: 1;
+  min-height: 0;
 }
 .bot-info {
   padding: 0 20px 20px;
@@ -196,11 +218,45 @@ function fight() {
   color: #d8d4ff;
   font-size: 0.9rem;
 }
+.form-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.form-head {
+  padding: 16px 20px 8px;
+}
+.form-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 20px 12px;
+  section {
+    margin-bottom: 18px;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+}
+.form-foot {
+  padding: 12px 20px 18px;
+  border-top: 1px solid var(--cf-border);
+  background: linear-gradient(180deg, rgba(29, 30, 66, 0.9), #1d1e42);
+}
 .label {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--cf-muted);
   margin-bottom: 8px;
+}
+.coins {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
 }
 .coin-opt {
   all: unset;
@@ -208,7 +264,7 @@ function fight() {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 10px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid transparent;
@@ -231,29 +287,64 @@ function fight() {
     background: rgba(79, 227, 193, 0.25);
   }
 }
-.stake-box,
-.payout {
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.045);
+.stake-box {
+  min-width: 150px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
 }
 .payout {
+  padding: 10px 14px;
+  border-radius: 16px;
   background: rgba(79, 227, 160, 0.08);
   border: 1px solid rgba(79, 227, 160, 0.18);
 }
-.color-toggle {
+.toggle {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 14px;
   :deep(.q-btn) {
     font-weight: 700;
+    padding: 4px 6px;
+    font-size: 0.78rem;
   }
 }
-@media (max-width: 599px) {
+.design-box {
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--cf-border);
+}
+@media (max-width: 760px) {
+  .bet-card {
+    height: 100%;
+    max-height: none;
+  }
   .bet-grid {
-    flex-wrap: wrap;
+    flex-direction: column;
   }
   .preview-col {
-    min-height: 300px;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+  }
+  .preview-box {
+    flex: 0 0 130px;
+    height: 150px;
+  }
+  .preview-box :deep(.preview) {
+    min-height: 150px;
+  }
+  .bot-info {
+    padding: 12px;
+  }
+  .quote {
+    display: none;
+  }
+  .coins {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .form-scroll .two {
+    grid-template-columns: 1fr;
   }
 }
 </style>

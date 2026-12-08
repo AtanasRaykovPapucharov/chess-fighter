@@ -2,20 +2,20 @@
   <q-page class="page q-pa-md q-pa-md-lg">
     <div class="row items-end q-col-gutter-lg q-mb-lg">
       <div class="col-12 col-md">
-        <div class="text-muted text-weight-bold">Виртуален портфейл</div>
+        <div class="text-muted text-weight-bold">{{ $t('wallet.virtual') }}</div>
         <h2 class="font-display title">{{ fmtUsd(wallet.totalUsd) }}</h2>
-        <div class="text-muted text-caption">Цените са симулирани и се обновяват на всеки 4 секунди. Това НЕ са истински пари.</div>
+        <div class="text-muted text-caption">{{ $t('wallet.disclaimer') }}</div>
       </div>
       <div class="col-12 col-md-auto">
         <div class="faucet glass q-pa-md row items-center no-wrap">
           <div class="drop">💧</div>
           <div class="q-mx-md">
-            <div class="text-weight-bold">Тестово кранче</div>
+            <div class="text-weight-bold">{{ $t('wallet.faucet') }}</div>
             <div class="text-caption text-muted">
-              {{ wallet.faucetReadyIn > 0 ? `Отново след ${cooldown}` : 'Безплатно крипто за нови битки' }}
+              {{ wallet.faucetReadyIn > 0 ? cooldown : $t('wallet.faucetFree') }}
             </div>
           </div>
-          <q-btn class="soft-btn" unelevated color="secondary" text-color="dark" no-caps label="Вземи" :disable="wallet.faucetReadyIn > 0" @click="claim" />
+          <q-btn class="soft-btn" unelevated color="secondary" text-color="dark" no-caps :label="$t('wallet.claim')" :disable="wallet.faucetReadyIn > 0" @click="claim" />
         </div>
       </div>
     </div>
@@ -41,7 +41,7 @@
 
     <section class="glass q-pa-md q-pa-md-lg">
       <div class="row items-center q-mb-md">
-        <div class="section-title">Транзакции</div>
+        <div class="section-title">{{ $t('wallet.txs') }}</div>
         <q-space />
         <q-btn-toggle
           v-model="filter"
@@ -52,9 +52,9 @@
           toggle-color="primary"
           class="filter"
           :options="[
-            { label: 'Всички', value: 'all' },
-            { label: 'Залози', value: 'bet' },
-            { label: 'Печалби', value: 'win' },
+            { label: $t('wallet.all'), value: 'all' },
+            { label: $t('wallet.bets'), value: 'bet' },
+            { label: $t('wallet.wins'), value: 'win' },
           ]"
         />
       </div>
@@ -64,8 +64,8 @@
             <div class="tx-icon" :class="t.type"><q-icon :name="TX[t.type]?.icon || 'paid'" /></div>
           </q-item-section>
           <q-item-section>
-            <q-item-label class="text-weight-bold">{{ TX[t.type]?.label || t.type }}</q-item-label>
-            <q-item-label caption>{{ t.note }} · {{ fmtDate(t.ts) }}</q-item-label>
+            <q-item-label class="text-weight-bold">{{ $t('wallet.types.' + t.type) }}</q-item-label>
+            <q-item-label caption>{{ t.noteKey ? $t(t.noteKey, t.noteParams) : t.note }} · {{ fmtDate(t.ts) }}</q-item-label>
           </q-item-section>
           <q-item-section side>
             <div v-if="t.coin !== 'ALL'" class="tx-amount" :class="t.amount > 0 ? 'pos' : t.amount < 0 ? 'neg' : ''">
@@ -73,7 +73,7 @@
             </div>
           </q-item-section>
         </q-item>
-        <div v-if="!txs.length" class="text-muted q-pa-lg text-center">Няма транзакции</div>
+        <div v-if="!txs.length" class="text-muted q-pa-lg text-center">{{ $t('wallet.none') }}</div>
       </q-list>
     </section>
   </q-page>
@@ -87,6 +87,7 @@ import SparkLine from '@/components/SparkLine.vue'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { fmtUsd, fmtNum, fmtDate } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
+import { t } from '@/i18n'
 
 defineOptions({ name: 'WalletPage' })
 
@@ -94,17 +95,17 @@ const $q = useQuasar()
 const wallet = useWalletStore()
 const filter = ref('all')
 const now = ref(Date.now())
-let t
-onMounted(() => (t = setInterval(() => (now.value = Date.now()), 1000)))
-onBeforeUnmount(() => clearInterval(t))
+let timer
+onMounted(() => (timer = setInterval(() => (now.value = Date.now()), 1000)))
+onBeforeUnmount(() => clearInterval(timer))
 
 const TX = {
-  bet: { label: 'Залог', icon: 'casino' },
-  win: { label: 'Печалба', icon: 'emoji_events' },
-  loss: { label: 'Загубена битка', icon: 'sentiment_dissatisfied' },
-  refund: { label: 'Върнат залог', icon: 'undo' },
-  faucet: { label: 'Кранче', icon: 'water_drop' },
-  bonus: { label: 'Бонус', icon: 'redeem' },
+  bet: { icon: 'casino' },
+  win: { icon: 'emoji_events' },
+  loss: { icon: 'sentiment_dissatisfied' },
+  refund: { icon: 'undo' },
+  faucet: { icon: 'water_drop' },
+  bonus: { icon: 'redeem' },
 }
 
 const txs = computed(() =>
@@ -115,7 +116,7 @@ const cooldown = computed(() => {
   const s = Math.ceil(wallet.faucetReadyIn / 1000)
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return `${h}ч ${m}м`
+  return t('wallet.faucetAgain', { h, m })
 })
 const change = (k) => {
   const h = wallet.history[k]
@@ -127,7 +128,7 @@ function claim() {
   try {
     wallet.claimFaucet()
     sfx.coin()
-    $q.notify({ type: 'positive', message: 'Получи безплатно тестово крипто!', icon: 'water_drop' })
+    $q.notify({ type: 'positive', message: t('wallet.claimed'), icon: 'water_drop' })
   } catch (e) {
     $q.notify({ type: 'warning', message: e.message })
   }

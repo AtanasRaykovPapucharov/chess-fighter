@@ -3,12 +3,12 @@
     <div v-if="a" class="battle-grid">
       <!-- 3D АРЕНА -->
       <div class="arena-area">
-        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors">
+        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'">
           <BattleHud
             :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, ...hud.player }"
             :right="{ name: bot.name, sub: hudSub('bot'), colors: bot.colors, thinking, ...hud.bot }"
             :center="a.status === 'playing' ? 'VS' : 'K.O.'"
-            :center-sub="a.clock ? `${a.minutes} мин · ход ${moveNo}` : `Ход ${moveNo}`"
+            :center-sub="a.clock ? $t('battle.minMove', { m: a.minutes, n: moveNo }) : $t('battle.move', { n: moveNo })"
           />
           <div v-if="backlog > 1" class="backlog chip-soft"><q-icon name="fast_forward" /> ×{{ backlog }}</div>
         </FighterArena>
@@ -24,7 +24,7 @@
             {{ premove.from }}→{{ premove.to }}
           </q-chip>
           <q-btn flat round dense icon="palette" class="q-mr-xs">
-            <q-tooltip>Дизайн на дъската</q-tooltip>
+            <q-tooltip>{{ $t('battle.design') }}</q-tooltip>
             <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
               <div class="q-pa-md" style="width: 360px; max-width: 92vw">
                 <BoardSettings compact />
@@ -36,13 +36,13 @@
             dense
             no-caps
             icon="lightbulb"
-            :label="$q.screen.gt.xs ? `Подсказка (${hintsLeft})` : String(hintsLeft)"
+            :label="$q.screen.gt.xs ? $t('battle.hint', { n: hintsLeft }) : String(hintsLeft)"
             :disable="!myTurn || !hintsLeft || hintLoading"
             :loading="hintLoading"
             class="q-mr-xs"
             @click="getHint"
           />
-          <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? 'Предай се' : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
+          <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? $t('battle.resign') : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
         </div>
 
         <ChessClock
@@ -99,11 +99,11 @@
         <div class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <CoinIcon :coin="a.coin" :size="36" />
           <div class="q-ml-md col">
-            <div class="text-caption text-muted">Залог</div>
+            <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
             <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
           </div>
           <div class="text-right">
-            <div class="text-caption text-muted">Печалба ×{{ a.multiplier }}</div>
+            <div class="text-caption text-muted">{{ $t('battle.win', { m: a.multiplier }) }}</div>
             <div class="font-display text-positive text-weight-bold">+{{ fmtNum(a.stake * a.multiplier, coinMeta.decimals) }}</div>
           </div>
         </div>
@@ -118,43 +118,43 @@
       <q-card v-if="a && a.result" class="result-card q-pa-lg text-center">
         <div class="result-icon">{{ a.result.result === 'win' ? '🏆' : a.result.result === 'draw' ? '🤝' : '💫' }}</div>
         <div class="font-display result-title" :class="a.result.result">
-          {{ a.result.result === 'win' ? 'ПОБЕДА!' : a.result.result === 'draw' ? 'РЕМИ' : 'ЗАГУБА' }}
+          {{ a.result.result === 'win' ? $t('battle.victory') : a.result.result === 'draw' ? $t('battle.draw') : $t('battle.loss') }}
         </div>
-        <div class="text-muted q-mb-md">{{ REASONS[a.result.reason] || '' }}</div>
+        <div class="text-muted q-mb-md">{{ $t('reason.' + a.result.reason) }}</div>
         <div class="payout-box q-mb-md" :class="a.result.result">
           <template v-if="a.result.result === 'win'">
-            <div class="text-caption">Печелиш</div>
+            <div class="text-caption">{{ $t('battle.youWin') }}</div>
             <div class="font-display text-h5">+{{ fmtNum(a.result.payout, coinMeta.decimals) }} {{ a.coin }}</div>
             <div class="text-caption">≈ {{ fmtUsd(a.result.payoutUsd) }}</div>
           </template>
           <template v-else-if="a.result.result === 'draw'">
-            <div class="text-caption">Залогът се връща</div>
+            <div class="text-caption">{{ $t('battle.refund') }}</div>
             <div class="font-display text-h5">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
           </template>
           <template v-else>
-            <div class="text-caption">Губиш залога</div>
+            <div class="text-caption">{{ $t('battle.youLose') }}</div>
             <div class="font-display text-h5">−{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
           </template>
         </div>
         <div class="row q-col-gutter-sm q-mb-lg stats">
           <div class="col-4">
             <div class="font-display text-h6">{{ accuracy }}%</div>
-            <div class="text-caption text-muted">точност</div>
+            <div class="text-caption text-muted">{{ $t('battle.accuracy') }}</div>
           </div>
           <div class="col-4">
             <div class="font-display text-h6">{{ dealt }}</div>
-            <div class="text-caption text-muted">нанесена щета</div>
+            <div class="text-caption text-muted">{{ $t('battle.dealt') }}</div>
           </div>
           <div class="col-4">
             <div class="font-display text-h6">{{ Math.ceil(a.sans.length / 2) }}</div>
-            <div class="text-caption text-muted">хода</div>
+            <div class="text-caption text-muted">{{ $t('battle.moves') }}</div>
           </div>
         </div>
         <div class="row q-gutter-sm justify-center">
-          <q-btn class="soft-btn" outline no-caps label="Към арената" icon="home" @click="leave" />
-          <q-btn class="soft-btn btn-glow" unelevated no-caps label="Реванш" icon="replay" :disable="!canRematch" @click="rematch" />
+          <q-btn class="soft-btn" outline no-caps :label="$t('battle.toArena')" icon="home" @click="leave" />
+          <q-btn class="soft-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
         </div>
-        <div v-if="!canRematch" class="text-caption text-muted q-mt-sm">Нямаш достатъчно {{ a.coin }} за същия залог.</div>
+        <div v-if="!canRematch" class="text-caption text-muted q-mt-sm">{{ $t('battle.noFunds', { coin: a.coin }) }}</div>
       </q-card>
     </q-dialog>
   </q-page>
@@ -184,7 +184,8 @@ import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
 import { useAuthStore } from '@/stores/auth'
 import { engine } from '@/engine/engineClient'
-import { resolveExchange, QUALITY } from '@/engine/combat'
+import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
+import { t } from '@/i18n'
 import { BOARD_THEMES } from '@/utils/themes'
 import { fmtNum, fmtUsd } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
@@ -226,16 +227,6 @@ const showResult = ref(false)
 const hud = reactive({ player: { hp: 100, meter: 0, guard: 0 }, bot: { hp: 100, meter: 0, guard: 0 } })
 const clock = reactive({ w: 0, b: 0 })
 
-const REASONS = {
-  checkmate: 'Мат – нокаут!',
-  resign: 'Предаване',
-  stalemate: 'Пат',
-  threefold: 'Трикратно повторение',
-  insufficient: 'Недостатъчен материал',
-  fifty: 'Правило на 50-те хода',
-  timeout: 'Времето изтече',
-  'timeout-draw': 'Времето изтече, но противникът няма материал за мат',
-}
 
 const orientation = computed(() => (a.value?.playerColor === 'b' ? 'black' : 'white'))
 const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
@@ -245,15 +236,15 @@ const clockRunning = computed(() => playing.value && !!a.value?.clock)
 const moveNo = computed(() => Math.floor((a.value?.sans.length || 0) / 2) + 1)
 const statusText = computed(() => {
   if (!a.value) return ''
-  if (a.value.status !== 'playing' || ended.value) return 'Битката приключи'
-  if (!started.value) return 'Бойците излизат на ринга…'
-  if (thinking.value) return `${bot.value.name} мисли…`
-  return checkSquare.value && myTurn.value ? 'Шах! Защити се' : 'Твой ход'
+  if (a.value.status !== 'playing' || ended.value) return t('battle.over')
+  if (!started.value) return t('battle.entering')
+  if (thinking.value) return t('battle.botThinking', { name: bot.value.name })
+  return checkSquare.value && myTurn.value ? t('battle.check') : t('battle.yourTurn')
 })
 const statusClass = computed(() => (!playing.value ? 'over' : myTurn.value ? 'mine' : 'wait'))
 const hudSub = (side) => {
   const color = side === 'player' ? a.value.playerColor : botColor.value
-  return color === 'w' ? '♔ Бели' : '♚ Черни'
+  return color === 'w' ? t('common.white') : t('common.black')
 }
 
 const ACC = { brilliant: 100, great: 100, best: 100, excellent: 92, good: 78, forced: 100, inaccuracy: 50, mistake: 25, blunder: 0 }
@@ -569,7 +560,7 @@ async function runFight(side, mv, analysisP, ply) {
     Object.assign(hud[other], def)
     return
   }
-  AR.float(side, `${q.short} ${q.label}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
+  AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
   // при голяма опашка тихите ходове (без удар) се пропускат, за да настигне боят шаха
   const quiet = !plan.damage && plan.reaction === 'none' && !['fortress', 'energyBlast', 'stumble'].includes(plan.action)
   if ((backlog.value > 2 && quiet) || (backlog.value > 4 && plan.reaction === 'dodge')) {
@@ -584,27 +575,26 @@ async function runFight(side, mv, analysisP, ply) {
     sfx.announce('Brilliant!')
   } else if (plan.isSuper) {
     AR.shout('SUPER!', { color: '#ffd36e', sub: plan.actionName })
-    sfx.announce('Super combo!')
-  } else if (plan.quality === 'blunder') AR.shout('ГАФ??', { color: q.color, sub: 'гардата е отворена!', duration: 1000 })
+  } else if (plan.quality === 'blunder') AR.shout(t('battle.blunderShout'), { color: q.color, sub: t('battle.blunderSub'), duration: 1000 })
   else if (special && backlog.value <= 1) AR.shout(plan.actionName, { color: q.color === '#b9c9a4' ? '#8b7cff' : q.color, duration: 900, small: true })
 
   await A.exchange(plan, side, {
     onImpact: ({ last }) => {
       if (!alive) return
       if (!last) {
-        AR.float(other, 'HIT', { color: '#fff', size: 0.7, part: 'head' })
+        AR.float(other, t('battle.hit'), { color: '#fff', size: 0.7, part: 'head' })
         return
       }
       Object.assign(hud[side], atk)
       Object.assign(hud[other], def)
-      if (plan.reaction === 'block') AR.float(other, `БЛОК −${plan.damage}`, { color: '#9fe8ff', part: 'head' })
-      else if (plan.reaction === 'dodge') AR.float(other, 'ИЗБЯГВА', { color: '#d6d2ff', part: 'head' })
+      if (plan.reaction === 'block') AR.float(other, t('battle.block', { n: plan.damage }), { color: '#9fe8ff', part: 'head' })
+      else if (plan.reaction === 'dodge') AR.float(other, t('battle.dodge'), { color: '#d6d2ff', part: 'head' })
       else if (plan.damage) AR.float(other, `−${plan.damage}`, { color: plan.crit ? '#ffd36e' : '#ff8a9b', size: plan.damage >= 15 ? 1.6 : 1.15, part: 'head' })
       if (plan.heal) AR.float(side, `+${plan.heal} HP`, { color: '#4fe3a0', part: 'head' })
       if (plan.selfDamage) AR.float(side, `−${plan.selfDamage}`, { color: '#ff8a9b', part: 'head' })
       plan.tags
-        .filter((t) => !['K.O.', 'SUPER!'].includes(t))
-        .forEach((t, i) => AR.float(side, t, { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (i + 1) }))
+        .filter((tag) => !['ko', 'super'].includes(tag))
+        .forEach((tag, i) => AR.float(side, t(...tagKey(tag)), { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (i + 1) }))
       if (plan.reaction === 'ko') {
         AR.shout('K.O.', { color: '#ff6b81', duration: 2200 })
         sfx.announce('K.O.!', { pitch: 0.45, rate: 0.8 })
@@ -641,7 +631,7 @@ async function finishGame(winner, reason, { resign = false } = {}) {
   if (!alive) return
   const AR = arenaRef.value
   if (winner === 'draw') {
-    AR?.shout('DRAW', { color: '#7ab8ff', sub: REASONS[reason], duration: 1800 })
+    AR?.shout('DRAW', { color: '#7ab8ff', sub: t('reason.' + reason), duration: 1800 })
     sfx.announce('Draw')
   }
   await arena()?.finale(winner, { resign })
@@ -662,10 +652,10 @@ async function finishGame(winner, reason, { resign = false } = {}) {
 
 function resign() {
   $q.dialog({
-    title: 'Предаване?',
-    message: 'Ще загубиш залога си. Сигурен ли си?',
-    cancel: { flat: true, label: 'Не, бием се!', noCaps: true },
-    ok: { label: 'Предавам се', color: 'negative', unelevated: true, noCaps: true },
+    title: t('battle.resignTitle'),
+    message: t('battle.resignText'),
+    cancel: { flat: true, label: t('battle.resignNo'), noCaps: true },
+    ok: { label: t('battle.resignYes'), color: 'negative', unelevated: true, noCaps: true },
   }).onOk(() => finishGame('bot', 'resign', { resign: true }))
 }
 
@@ -695,7 +685,7 @@ async function rematch() {
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake, minutes, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    battle.start({ botId, coin, stake, minutes, arena: profile.state.arena || 'random', color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
     sfx.coin()
     await init()
   } catch (e) {

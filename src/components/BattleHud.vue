@@ -41,7 +41,7 @@ const hpColor = (hp) => (hp > 50 ? 'linear-gradient(90deg,#4fe3c1,#a6f5c6)' : hp
         <div class="names">
           <div class="name font-display ellipsis">{{ props[side].name }}</div>
           <div class="sub ellipsis">
-            <span v-if="props[side].thinking" class="thinking">мисли<span>.</span><span>.</span><span>.</span></span>
+            <span v-if="props[side].thinking" class="thinking">{{ $t('common.thinking') }}<span>.</span><span>.</span><span>.</span></span>
             <span v-else>{{ props[side].sub }}</span>
           </div>
         </div>

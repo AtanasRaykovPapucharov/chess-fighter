@@ -8,17 +8,14 @@
       <div class="hero-inner">
         <AppLogo big />
         <h1 class="font-display headline">
-          Всеки ход е<br />
-          <span class="gradient-text">удар.</span>
+          {{ $t('auth.headline1') }}<br />
+          <span class="gradient-text">{{ $t('auth.headline2') }}</span>
         </h1>
-        <p class="lead">
-          Играй шах, докато твоят 3D боец се бие в реално време. Алгоритъмът оценява всеки ход и го превръща в
-          джаб, ъперкът или летящ ритник. Заложи виртуално крипто и докажи, че мислиш и удряш най-бързо.
-        </p>
+        <p class="lead">{{ $t('auth.lead') }}</p>
         <div class="row q-gutter-sm features">
-          <div class="chip-soft"><q-icon name="psychology" color="primary" /> Оценка на всеки ход</div>
-          <div class="chip-soft"><q-icon name="sports_mma" color="accent" /> 3D бойци</div>
-          <div class="chip-soft"><q-icon name="currency_bitcoin" color="warning" /> Залози с виртуално крипто</div>
+          <div class="chip-soft"><q-icon name="psychology" color="primary" /> {{ $t('auth.f1') }}</div>
+          <div class="chip-soft"><q-icon name="sports_mma" color="accent" /> {{ $t('auth.f2') }}</div>
+          <div class="chip-soft"><q-icon name="currency_bitcoin" color="warning" /> {{ $t('auth.f3') }}</div>
         </div>
       </div>
     </div>
@@ -26,18 +23,19 @@
     <!-- Form -->
     <div class="col-12 col-md-5 flex flex-center q-pa-lg">
       <div class="auth-card glass-strong q-pa-xl">
+        <div class="row justify-end q-mb-sm"><LangSwitch /></div>
         <q-tabs v-model="tab" dense no-caps class="tabs q-mb-lg" indicator-color="transparent" active-class="tab-active">
-          <q-tab name="login" label="Вход" />
-          <q-tab name="register" label="Регистрация" />
+          <q-tab name="login" :label="$t('auth.login')" />
+          <q-tab name="register" :label="$t('auth.register')" />
         </q-tabs>
 
         <q-form class="column q-gutter-md" @submit="submit">
           <q-input
             v-model="username"
             outlined
-            label="Потребителско име"
+            :label="$t('auth.username')"
             autocomplete="username"
-            :rules="[(v) => !!v || 'Задължително']"
+            :rules="[(v) => !!v || $t('auth.required')]"
             lazy-rules
           >
             <template #prepend><q-icon name="person" /></template>
@@ -46,9 +44,9 @@
             v-model="password"
             outlined
             :type="show ? 'text' : 'password'"
-            label="Парола"
+            :label="$t('auth.password')"
             :autocomplete="tab === 'login' ? 'current-password' : 'new-password'"
-            :rules="[(v) => !!v || 'Задължително']"
+            :rules="[(v) => !!v || $t('auth.required')]"
             lazy-rules
           >
             <template #prepend><q-icon name="lock" /></template>
@@ -62,9 +60,9 @@
               v-model="password2"
               outlined
               :type="show ? 'text' : 'password'"
-              label="Повтори паролата"
+              :label="$t('auth.password2')"
               autocomplete="new-password"
-              :rules="[(v) => v === password || 'Паролите не съвпадат']"
+              :rules="[(v) => v === password || $t('auth.mismatch')]"
               lazy-rules
             >
               <template #prepend><q-icon name="lock_reset" /></template>
@@ -74,7 +72,7 @@
           <q-slide-transition>
             <div v-if="tab === 'register'" class="bonus row items-center no-wrap">
               <q-icon name="redeem" size="22px" color="warning" class="q-mr-sm" />
-              <div>Получаваш стартов портфейл: BTC, ETH, SOL и USDT (виртуални)</div>
+              <div>{{ $t('auth.bonus') }}</div>
             </div>
           </q-slide-transition>
 
@@ -84,10 +82,10 @@
             class="soft-btn btn-glow full-width q-mt-sm"
             size="lg"
             unelevated
-            :label="tab === 'login' ? 'Влез в ринга' : 'Създай боец'"
+            :label="tab === 'login' ? $t('auth.loginBtn') : $t('auth.registerBtn')"
           />
           <div class="text-caption text-muted text-center">
-            Демо: акаунтите се пазят само в този браузър (localStorage).
+            {{ $t('auth.demo') }}
           </div>
         </q-form>
       </div>
@@ -100,6 +98,8 @@ import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import AppLogo from '@/components/AppLogo.vue'
+import LangSwitch from '@/components/LangSwitch.vue'
+import { t } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { sfx } from '@/fighter/sfx'
 
@@ -137,12 +137,12 @@ async function submit() {
   sfx.unlock()
   try {
     if (tab.value === 'register') {
-      if (password.value !== password2.value) throw new Error('Паролите не съвпадат.')
+      if (password.value !== password2.value) throw new Error(t('auth.mismatch'))
       await auth.register(username.value, password.value)
-      $q.notify({ type: 'positive', message: `Добре дошъл в ринга, ${auth.username}!`, icon: 'celebration' })
+      $q.notify({ type: 'positive', message: t('auth.welcome', { name: auth.username }), icon: 'celebration' })
     } else {
       await auth.login(username.value, password.value)
-      $q.notify({ type: 'positive', message: `Здравей отново, ${auth.username}!`, icon: 'waving_hand' })
+      $q.notify({ type: 'positive', message: t('auth.welcomeBack', { name: auth.username }), icon: 'waving_hand' })
     }
     sfx.coin()
     router.replace(route.query.next || '/')

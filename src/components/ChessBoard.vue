@@ -131,10 +131,10 @@ onBeforeUnmount(() => {
 })
 
 const PROMO = [
-  { p: 'q', w: '♕', b: '♛', label: 'Царица' },
-  { p: 'r', w: '♖', b: '♜', label: 'Топ' },
-  { p: 'b', w: '♗', b: '♝', label: 'Офицер' },
-  { p: 'n', w: '♘', b: '♞', label: 'Кон' },
+  { p: 'q', w: '♕', b: '♛' },
+  { p: 'r', w: '♖', b: '♜' },
+  { p: 'b', w: '♗', b: '♝' },
+  { p: 'n', w: '♘', b: '♞' },
 ]
 </script>
 
@@ -153,8 +153,8 @@ const PROMO = [
     />
     <q-dialog v-model="promo.open" @hide="cancelPromotion">
       <q-card class="q-pa-md promo-card">
-        <div class="section-title q-mb-sm text-center">Промоция!</div>
-        <div class="text-muted text-center q-mb-md">Избери в какво да се превърне пешката</div>
+        <div class="section-title q-mb-sm text-center">{{ $t('board.promo') }}</div>
+        <div class="text-muted text-center q-mb-md">{{ $t('board.promoText') }}</div>
         <div class="row q-gutter-sm justify-center">
           <q-btn
             v-for="x in PROMO"
@@ -165,7 +165,7 @@ const PROMO = [
           >
             <div class="column items-center">
               <span class="promo-piece">{{ promo.color === 'w' ? x.w : x.b }}</span>
-              <span class="text-caption">{{ x.label }}</span>
+              <span class="text-caption">{{ $t('pieceNames.' + x.p) }}</span>
             </div>
           </q-btn>
         </div>

@@ -6,18 +6,27 @@
  *                     └► reverb (конволюция) ─┴► компресор ─► master ─► изход
  */
 let ctx = null
-let master, comp, dry, verbSend, musicBus, noiseBuf, shaper
+let master, comp, dry, verbSend, musicBus, sfxBus, noiseBuf, shaper
+const DEFAULT_VOL = { master: 0.8, sfx: 0.85, music: 0.35, voice: 0.45 }
 const prefs = (() => {
   try {
+    let vol = { ...DEFAULT_VOL }
+    try {
+      vol = { ...vol, ...JSON.parse(localStorage.getItem('cf_volume') || '{}') }
+    } catch {
+      /* ignore */
+    }
     return {
       muted: localStorage.getItem('cf_muted') === '1',
       music: localStorage.getItem('cf_music') !== '0',
       voice: localStorage.getItem('cf_voice') !== '0',
+      vol,
     }
   } catch {
-    return { muted: false, music: true, voice: true }
+    return { muted: false, music: true, voice: true, vol: { ...DEFAULT_VOL } }
   }
 })()
+const MUSIC_BASE = 0.32
 const save = (k, v) => {
   try {
     localStorage.setItem(k, v ? '1' : '0')
@@ -48,18 +57,31 @@ function ac() {
     comp.attack.value = 0.003
     comp.release.value = 0.2
     master = ctx.createGain()
-    master.gain.value = prefs.muted ? 0 : 0.8
+    master.gain.value = prefs.muted ? 0 : prefs.vol.master
     comp.connect(master).connect(ctx.destination)
+    // ефекти
+    sfxBus = ctx.createGain()
+    sfxBus.gain.value = prefs.vol.sfx
+    sfxBus.connect(comp)
     dry = ctx.createGain()
-    dry.connect(comp)
+    dry.connect(sfxBus)
     const verb = ctx.createConvolver()
     verb.buffer = impulse(ctx)
     verbSend = ctx.createGain()
     verbSend.gain.value = 0.35
-    verbSend.connect(verb).connect(comp)
+    verbSend.connect(verb).connect(sfxBus)
+    // музика – през мек нискочестотен филтър + собствен лек ревърб
     musicBus = ctx.createGain()
-    musicBus.gain.value = 0.16
-    musicBus.connect(comp)
+    musicBus.gain.value = 0.0001
+    const warm = ctx.createBiquadFilter()
+    warm.type = 'lowpass'
+    warm.frequency.value = 2600
+    musicBus.connect(warm).connect(comp)
+    const mverb = ctx.createConvolver()
+    mverb.buffer = impulse(ctx, 2.6, 2.4)
+    const mverbGain = ctx.createGain()
+    mverbGain.gain.value = 0.35
+    warm.connect(mverbGain).connect(mverb).connect(comp)
     const len = ctx.sampleRate * 2
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate)
     const d = noiseBuf.getChannelData(0)
@@ -145,23 +167,24 @@ function noise({ dur = 0.2, f = 1000, f2 = null, q = 1, type = 'bandpass', peak 
   src.stop(t + a + dur + 0.05)
 }
 
-// ------------------------------------------------------------ музика
+// ------------------------------------------------------------ музика (лек lo-fi / синтуейв)
 const music = {
   on: false,
   timer: null,
   step: 0,
   next: 0,
   intensity: 0,
-  bpm: 118,
+  bpm: 96,
 }
-// A-минор, синтуейв прогресия: Am – F – C – G
+// A-минор: Am – F – C – G
 const CHORDS = [
   [57, 60, 64],
   [53, 57, 60],
   [48, 52, 55],
   [55, 59, 62],
 ]
-const BASS = [45, 45, 57, 45, 41, 41, 53, 41, 48, 48, 60, 48, 43, 43, 55, 47]
+const ROOTS = [45, 41, 48, 43]
+const ARP = [0, 1, 2, 1, 0, 2, 1, 2]
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12)
 
 function scheduleStep(i, t) {
@@ -169,28 +192,21 @@ function scheduleStep(i, t) {
   const bar = Math.floor(i / 16) % 4
   const s = i % 16
   const lvl = music.intensity
-  // kick
-  if (s % 4 === 0 || (lvl > 0 && s === 14)) {
-    tone({ f: 150, f2: 40, dur: 0.22, peak: 0.9, at, verb: 0, dest: musicBus })
-  }
-  // clap
-  if (s === 4 || s === 12) {
-    noise({ dur: 0.12, f: 1500, q: 0.8, peak: 0.45, at, verb: 0, dest: musicBus })
-    noise({ dur: 0.08, f: 2400, q: 1.2, peak: 0.25, at: at + 0.012, verb: 0, dest: musicBus })
-  }
-  // хай-хет
-  if (s % 2 === 1 || lvl > 0) noise({ dur: 0.035, f: 8000, type: 'highpass', peak: s % 2 ? 0.14 : 0.07, at, verb: 0, dest: musicBus })
-  // бас
-  const bn = BASS[(bar * 4 + Math.floor(s / 4)) % 16]
+  const M = { verb: 0, dest: musicBus }
+  // мек бас-барабан
+  if (s === 0 || s === 8 || (lvl > 0 && (s === 4 || s === 12)) || s === 10) tone({ f: 110, f2: 42, dur: 0.18, peak: 0.45, at, ...M })
+  // лек "rim" на 3-то време
+  if (s === 12 || (lvl > 0 && s === 4)) noise({ dur: 0.06, f: 1900, q: 2.5, peak: 0.12, at, ...M })
+  // тих хай-хет
+  if (s % 4 === 2 || (lvl > 0 && s % 2 === 1)) noise({ dur: 0.03, f: 9000, type: 'highpass', peak: 0.045, at, ...M })
+  // пад – дълги меки акорди в началото на всеки такт
+  if (s === 0) for (const n of CHORDS[bar]) tone({ f: midi(n), dur: 2.0, type: 'triangle', a: 0.35, peak: 0.035, at, ...M })
+  // бас (триъгълна вълна, мек)
+  if (s === 0 || s === 6 || s === 10) tone({ f: midi(ROOTS[bar]), dur: 0.42, type: 'triangle', peak: 0.2, at, ...M })
+  // арпеджио – синусови "камбанки"
   if (s % 2 === 0) {
-    tone({ f: midi(bn - 12), dur: 0.16, type: 'sawtooth', peak: 0.22, at, verb: 0, dest: musicBus })
-    tone({ f: midi(bn), dur: 0.12, type: 'square', peak: 0.05, at, verb: 0, dest: musicBus })
-  }
-  // арпеджио
-  const ch = CHORDS[bar]
-  if (s % (lvl > 0 ? 1 : 2) === 0) {
-    const n = ch[(s / (lvl > 0 ? 1 : 2)) % 3 | 0] + 12 + (s >= 8 ? 12 : 0)
-    tone({ f: midi(n), dur: 0.09, type: 'triangle', peak: 0.08, at, verb: 0, dest: musicBus })
+    const n = CHORDS[bar][ARP[(s / 2) % 8]] + 12 + (lvl > 0 && s >= 8 ? 12 : 0)
+    tone({ f: midi(n), dur: 0.35, type: 'sine', peak: 0.05, at, ...M })
   }
 }
 
@@ -203,7 +219,7 @@ function musicTick() {
 }
 
 // ------------------------------------------------------------ диктор
-function say(text, { pitch = 0.55, rate = 0.92 } = {}) {
+function say(text, { pitch = 0.95, rate = 1 } = {}) {
   if (prefs.muted || !prefs.voice || !('speechSynthesis' in window)) return
   try {
     const u = new SpeechSynthesisUtterance(text)
@@ -212,7 +228,7 @@ function say(text, { pitch = 0.55, rate = 0.92 } = {}) {
     u.lang = 'en-US'
     u.pitch = pitch
     u.rate = rate
-    u.volume = 0.9
+    u.volume = Math.max(0, Math.min(1, prefs.vol.voice * prefs.vol.master))
     speechSynthesis.cancel()
     speechSynthesis.speak(u)
   } catch {
@@ -231,10 +247,27 @@ export const sfx = {
   get voiceOn() {
     return prefs.voice
   },
+  get volumes() {
+    return { ...prefs.vol }
+  },
+  /** k: master | sfx | music | voice, v: 0..1 */
+  setVolume(k, v) {
+    prefs.vol[k] = Math.max(0, Math.min(1, v))
+    try {
+      localStorage.setItem('cf_volume', JSON.stringify(prefs.vol))
+    } catch {
+      /* ignore */
+    }
+    if (!ctx) return
+    const now = ctx.currentTime
+    if (k === 'master' && !prefs.muted) master.gain.setTargetAtTime(prefs.vol.master, now, 0.05)
+    if (k === 'sfx') sfxBus.gain.setTargetAtTime(prefs.vol.sfx, now, 0.05)
+    if (k === 'music' && music.on) musicBus.gain.setTargetAtTime(MUSIC_BASE * prefs.vol.music, now, 0.1)
+  },
   setMuted(v) {
     prefs.muted = v
     save('cf_muted', v)
-    if (master) master.gain.setTargetAtTime(v ? 0 : 0.8, ctx.currentTime, 0.05)
+    if (master) master.gain.setTargetAtTime(v ? 0 : prefs.vol.master, ctx.currentTime, 0.05)
     if (v && 'speechSynthesis' in window) speechSynthesis.cancel()
   },
   setMusic(v) {
@@ -258,7 +291,7 @@ export const sfx = {
     music.on = true
     music.step = 0
     music.next = c.currentTime + 0.1
-    musicBus.gain.setTargetAtTime(0.16, c.currentTime, 0.4)
+    musicBus.gain.setTargetAtTime(MUSIC_BASE * prefs.vol.music, c.currentTime, 0.6)
     music.timer = setInterval(musicTick, 25)
   },
   stopMusic() {
@@ -269,7 +302,7 @@ export const sfx = {
   },
   setIntensity(level) {
     music.intensity = level
-    music.bpm = level > 0 ? 132 : 118
+    music.bpm = level > 0 ? 112 : 96
   },
 
   // ---- диктор

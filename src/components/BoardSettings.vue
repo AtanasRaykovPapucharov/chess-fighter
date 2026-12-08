@@ -9,7 +9,6 @@ defineProps({ compact: Boolean })
 const profile = useProfileStore()
 const b = computed(() => profile.state.board)
 
-// за "classic" показваме вградените фигури чрез мини дъска на gchessboard не е нужно – ползваме unicode
 const CLASSIC = { wk: '♔', wn: '♘', bq: '♛', bn: '♞' }
 
 function set(k, v) {
@@ -20,7 +19,7 @@ function set(k, v) {
 
 <template>
   <div class="board-settings" :class="{ compact }">
-    <div class="label">Дъска</div>
+    <div class="label">{{ $t('board.board') }}</div>
     <div class="themes">
       <button
         v-for="(t, key) in BOARD_THEMES"
@@ -28,17 +27,17 @@ function set(k, v) {
         type="button"
         class="theme"
         :class="{ on: b.theme === key }"
-        :title="t.name"
+        :title="$t('board.themes.' + key)"
         @click="set('theme', key)"
       >
         <div class="mini">
           <span v-for="i in 16" :key="i" :style="{ background: (Math.floor((i - 1) / 4) + i) % 2 ? t.dark : t.light }" />
         </div>
-        <div class="tname">{{ t.name }}</div>
+        <div class="tname">{{ $t('board.themes.' + key) }}</div>
       </button>
     </div>
 
-    <div class="label q-mt-md">Фигури</div>
+    <div class="label q-mt-md">{{ $t('board.pieces') }}</div>
     <div class="sets">
       <button v-for="(p, key) in PIECE_SETS" :key="key" type="button" class="set" :class="{ on: b.pieces === key }" @click="set('pieces', key)">
         <div class="pv" :style="{ background: BOARD_THEMES[b.theme]?.light }">
@@ -49,12 +48,12 @@ function set(k, v) {
             <img :src="pieceUrl(key, 'w', 'k')" alt="" /><img :src="pieceUrl(key, 'b', 'n')" alt="" />
           </template>
         </div>
-        <div class="tname">{{ p.name }}</div>
+        <div class="tname">{{ $t('board.sets.' + key) }}</div>
       </button>
     </div>
 
     <div class="row items-center q-mt-md q-gutter-sm">
-      <div class="label q-mb-none">Анимация на фигурите</div>
+      <div class="label q-mb-none">{{ $t('board.anim') }}</div>
       <q-btn-toggle
         :model-value="b.speed"
         dense
@@ -63,10 +62,10 @@ function set(k, v) {
         rounded
         toggle-color="primary"
         class="speed"
-        :options="Object.entries(ANIM_SPEEDS).map(([value, s]) => ({ value, label: s.name }))"
+        :options="Object.keys(ANIM_SPEEDS).map((value) => ({ value, label: $t('board.speeds.' + value) }))"
         @update:model-value="set('speed', $event)"
       />
-      <q-toggle :model-value="b.coords" dense label="Координати" color="secondary" @update:model-value="set('coords', $event)" />
+      <q-toggle :model-value="b.coords" dense :label="$t('board.coords')" color="secondary" @update:model-value="set('coords', $event)" />
     </div>
   </div>
 </template>
@@ -150,7 +149,11 @@ function set(k, v) {
 .compact {
   .themes,
   .sets {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  }
+  .mini {
+    max-width: 54px;
+    margin: 0 auto;
   }
 }
 </style>

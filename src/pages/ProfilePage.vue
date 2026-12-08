@@ -5,23 +5,23 @@
       <section class="fighter-card glass">
         <div class="preview-box">
           <FighterPreview ref="preview" :colors="p.colors" />
-          <div class="preview-hint text-caption">Завърти бойца с мишката</div>
+          <div class="preview-hint text-caption">{{ $t('profile.rotate') }}</div>
         </div>
         <div class="q-pa-lg">
           <div class="row items-center q-mb-md">
             <div>
               <div class="font-display text-h6 text-weight-bold">{{ p.nickname || auth.username }}</div>
-              <div class="text-muted">@{{ auth.username }} · Ниво {{ profile.level }}</div>
+              <div class="text-muted">@{{ auth.username }} · {{ $t('common.level', { n: profile.level }) }}</div>
             </div>
             <q-space />
-            <q-btn round unelevated class="act" icon="sports_mma" @click="preview?.play('combo')"><q-tooltip>Покажи комбо</q-tooltip></q-btn>
+            <q-btn round unelevated class="act" icon="sports_mma" @click="preview?.play('combo')"><q-tooltip>{{ $t('profile.combo') }}</q-tooltip></q-btn>
           </div>
 
-          <q-input v-model="p.nickname" outlined dense label="Боен псевдоним" maxlength="18" class="q-mb-sm" />
-          <q-input v-model="p.motto" outlined dense label="Девиз" maxlength="40" class="q-mb-md" />
+          <q-input v-model="p.nickname" outlined dense :label="$t('profile.nickname')" maxlength="18" class="q-mb-sm" />
+          <q-input v-model="p.motto" outlined dense :label="$t('profile.motto')" :placeholder="$t('profile.mottoPh')" maxlength="40" class="q-mb-md" />
 
           <div v-for="part in parts" :key="part.key" class="q-mb-sm">
-            <div class="label">{{ part.label }}</div>
+            <div class="label">{{ $t('profile.parts.' + part.key) }}</div>
             <div class="row q-gutter-xs">
               <button
                 v-for="c in FIGHTER_PALETTE[part.key]"
@@ -45,7 +45,7 @@
       <div class="right-col">
         <!-- статистика -->
         <section class="glass q-pa-lg">
-          <div class="section-title q-mb-md">Статистика</div>
+          <div class="section-title q-mb-md">{{ $t('profile.stats') }}</div>
           <div class="stats">
             <div v-for="s in stats" :key="s.label" class="stat">
               <q-icon :name="s.icon" :color="s.color" size="22px" />
@@ -59,19 +59,21 @@
             <div class="wl-l" :style="{ flex: p.stats.losses || 0.0001 }" />
           </div>
           <div class="row justify-between text-caption text-muted q-mt-xs">
-            <span>{{ p.stats.wins }} победи</span><span>{{ p.stats.draws }} реми</span><span>{{ p.stats.losses }} загуби</span>
+            <span>{{ $t('profile.wins', { n: p.stats.wins }) }}</span><span>{{ $t('profile.draws', { n: p.stats.draws }) }}</span><span>{{ $t('profile.losses', { n: p.stats.losses }) }}</span>
           </div>
         </section>
 
         <!-- дизайн на дъската -->
         <section class="glass q-pa-lg">
-          <div class="section-title q-mb-md">Дизайн на дъската и фигурите</div>
+          <div class="section-title q-mb-md">{{ $t('profile.design') }}</div>
           <BoardSettings />
+          <div class="section-title q-mt-lg q-mb-md">{{ $t('profile.arena') }}</div>
+          <ArenaPicker v-model="p.arena" />
         </section>
 
         <!-- история -->
         <section class="glass q-pa-lg">
-          <div class="section-title q-mb-md">Последни битки</div>
+          <div class="section-title q-mb-md">{{ $t('profile.recent') }}</div>
           <q-list separator>
             <q-item v-for="g in p.history.slice(0, 12)" :key="g.id" class="q-px-none">
               <q-item-section avatar>
@@ -79,38 +81,38 @@
               </q-item-section>
               <q-item-section>
                 <q-item-label class="text-weight-bold">{{ g.botName }}</q-item-label>
-                <q-item-label caption>{{ fmtDate(g.date) }} · {{ g.moves }} хода · {{ REASONS[g.reason] || g.reason }}</q-item-label>
+                <q-item-label caption>{{ fmtDate(g.date) }} · {{ $t('profile.movesN', { n: g.moves }) }} · {{ $t('reasonShort.' + g.reason) }}</q-item-label>
               </q-item-section>
               <q-item-section side class="text-right">
-                <span class="res" :class="g.result">{{ g.result === 'win' ? 'ПОБЕДА' : g.result === 'draw' ? 'РЕМИ' : 'ЗАГУБА' }}</span>
+                <span class="res" :class="g.result">{{ $t('profile.res.' + g.result) }}</span>
                 <span class="text-caption" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">
                   {{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsd(g.payoutUsd - g.stakeUsd) }}
                 </span>
               </q-item-section>
             </q-item>
             <div v-if="!p.history.length" class="text-muted text-center q-pa-md">
-              Още нямаш битки. <router-link to="/" class="text-secondary">Влез в арената →</router-link>
+              {{ $t('profile.noGames') }} <router-link to="/" class="text-secondary">{{ $t('profile.enter') }}</router-link>
             </div>
           </q-list>
         </section>
 
         <!-- сигурност -->
         <section class="glass q-pa-lg">
-          <div class="section-title q-mb-md">Акаунт</div>
+          <div class="section-title q-mb-md">{{ $t('profile.account') }}</div>
           <q-form class="row q-col-gutter-sm items-start" @submit="changePass">
             <div class="col-12 col-sm-5">
-              <q-input v-model="oldPass" outlined dense type="password" label="Текуща парола" autocomplete="current-password" />
+              <q-input v-model="oldPass" outlined dense type="password" :label="$t('profile.curPass')" autocomplete="current-password" />
             </div>
             <div class="col-12 col-sm-5">
-              <q-input v-model="newPass" outlined dense type="password" label="Нова парола" autocomplete="new-password" />
+              <q-input v-model="newPass" outlined dense type="password" :label="$t('profile.newPass')" autocomplete="new-password" />
             </div>
             <div class="col-12 col-sm-2">
-              <q-btn type="submit" unelevated no-caps color="primary" class="soft-btn full-width" label="Смени" :disable="!oldPass || !newPass" />
+              <q-btn type="submit" unelevated no-caps color="primary" class="soft-btn full-width" :label="$t('profile.change')" :disable="!oldPass || !newPass" />
             </div>
           </q-form>
           <div class="row q-gutter-sm q-mt-md">
-            <q-btn outline no-caps class="soft-btn" icon="logout" label="Изход" @click="logout" />
-            <q-btn flat no-caps class="soft-btn" color="negative" icon="delete_forever" label="Изтрий акаунта" @click="remove" />
+            <q-btn outline no-caps class="soft-btn" icon="logout" :label="$t('profile.logout')" @click="logout" />
+            <q-btn flat no-caps class="soft-btn" color="negative" icon="delete_forever" :label="$t('profile.delete')" @click="remove" />
           </div>
         </section>
       </div>
@@ -125,6 +127,8 @@ import { useQuasar } from 'quasar'
 import FighterPreview from '@/components/FighterPreview.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
 import BoardSettings from '@/components/BoardSettings.vue'
+import ArenaPicker from '@/components/ArenaPicker.vue'
+import { t } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore, FIGHTER_PALETTE } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
@@ -143,26 +147,19 @@ const preview = ref(null)
 const oldPass = ref('')
 const newPass = ref('')
 
-const parts = [
-  { key: 'primary', label: 'Кимоно' },
-  { key: 'band', label: 'Лента и ръкавици' },
-  { key: 'secondary', label: 'Кантове и обувки' },
-  { key: 'skin', label: 'Кожа' },
-  { key: 'hair', label: 'Коса' },
-]
-const REASONS = { checkmate: 'мат', resign: 'предаване', stalemate: 'пат', threefold: 'повторение', insufficient: 'материал', fifty: '50 хода', timeout: 'време', 'timeout-draw': 'време' }
+const parts = [{ key: 'primary' }, { key: 'band' }, { key: 'secondary' }, { key: 'skin' }, { key: 'hair' }]
 
 const stats = computed(() => {
   const s = p.value.stats
   return [
-    { label: 'битки', value: s.games, icon: 'sports_kabaddi', color: 'primary' },
-    { label: 'успеваемост', value: profile.winRate + '%', icon: 'percent', color: 'secondary' },
-    { label: 'нокаути', value: s.knockouts, icon: 'bolt', color: 'warning' },
-    { label: 'брилянтни', value: s.brilliants, icon: 'auto_awesome', color: 'info' },
-    { label: 'най-дълга серия', value: s.bestStreak, icon: 'local_fire_department', color: 'accent' },
-    { label: 'нанесена щета', value: s.damage, icon: 'sports_mma', color: 'negative' },
-    { label: 'заложено', value: fmtUsd(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
-    { label: 'нетно', value: (s.profitUsd >= 0 ? '+' : '') + fmtUsd(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
+    { label: t('profile.s.games'), value: s.games, icon: 'sports_kabaddi', color: 'primary' },
+    { label: t('profile.s.rate'), value: profile.winRate + '%', icon: 'percent', color: 'secondary' },
+    { label: t('profile.s.kos'), value: s.knockouts, icon: 'bolt', color: 'warning' },
+    { label: t('profile.s.brilliants'), value: s.brilliants, icon: 'auto_awesome', color: 'info' },
+    { label: t('profile.s.streak'), value: s.bestStreak, icon: 'local_fire_department', color: 'accent' },
+    { label: t('profile.s.damage'), value: s.damage, icon: 'sports_mma', color: 'negative' },
+    { label: t('profile.s.wagered'), value: fmtUsd(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
+    { label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsd(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
   ]
 })
 
@@ -170,7 +167,7 @@ async function changePass() {
   try {
     await auth.changePassword(oldPass.value, newPass.value)
     oldPass.value = newPass.value = ''
-    $q.notify({ type: 'positive', message: 'Паролата е сменена.' })
+    $q.notify({ type: 'positive', message: t('profile.changed') })
   } catch (e) {
     $q.notify({ type: 'negative', message: e.message })
   }
@@ -181,13 +178,13 @@ function logout() {
 }
 function remove() {
   $q.dialog({
-    title: 'Изтриване на акаунта',
-    message: 'Всички данни (портфейл, статистика, битки) ще бъдат изтрити завинаги. Напиши потребителското си име, за да потвърдиш.',
+    title: t('profile.deleteTitle'),
+    message: t('profile.deleteText'),
     prompt: { model: '', type: 'text', outlined: true },
-    cancel: { flat: true, label: 'Отказ', noCaps: true },
-    ok: { label: 'Изтрий', color: 'negative', unelevated: true, noCaps: true },
+    cancel: { flat: true, label: t('common.cancel'), noCaps: true },
+    ok: { label: t('profile.deleteOk'), color: 'negative', unelevated: true, noCaps: true },
   }).onOk((v) => {
-    if (v !== auth.username) return $q.notify({ type: 'warning', message: 'Името не съвпада.' })
+    if (v !== auth.username) return $q.notify({ type: 'warning', message: t('err.nameMismatch') })
     if (battle.isPlaying) battle.state.active = null
     auth.deleteAccount()
     router.replace('/auth')
