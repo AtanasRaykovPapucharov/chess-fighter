@@ -1,5 +1,6 @@
 /**
  * Бойни стилове: облекло, стойка, коронни движения и "фитнес" между ходовете.
+ * icon = име на Material икона (емоджитата не се показват на всички системи).
  * map: общо действие от combat.js -> [клип в стила, име на удара]
  */
 import { CLIPS } from './poses.js'
@@ -8,13 +9,13 @@ CLIPS.knightLeap.leap = true
 
 export const STYLES = {
   mixed: {
-    icon: '👊',
+    icon: 'front_hand',
     outfit: 'mixed',
     map: {},
     ambient: ['shuffle', 'weave', 'shadowJab', 'shuffle'],
   },
   boxing: {
-    icon: '🥊',
+    icon: 'sports_mma',
     outfit: 'boxing',
     map: {
       knee: ['uppercut', 'Body Uppercut'],
@@ -34,7 +35,7 @@ export const STYLES = {
     ambient: ['weave', 'shadowJab', 'shuffle', 'weave', 'shadowJab'],
   },
   muaythai: {
-    icon: '🦵',
+    icon: 'sports_kabaddi',
     outfit: 'muaythai',
     map: {
       jab: ['elbow', 'Sok Elbow'],
@@ -56,7 +57,7 @@ export const STYLES = {
     ambient: ['shuffle', 'sparKick', 'shuffle', 'weave'],
   },
   karate: {
-    icon: '🥋',
+    icon: 'sports_martial_arts',
     outfit: 'karate',
     map: {
       jab: ['karatePunch', 'Gyaku-zuki'],
@@ -77,7 +78,7 @@ export const STYLES = {
     ambient: ['shuffle', 'shadowJab', 'shuffle'],
   },
   taekwondo: {
-    icon: '🦶',
+    icon: 'sports_gymnastics',
     outfit: 'taekwondo',
     map: {
       cross: ['sideKick', 'Yop Chagi'],
@@ -98,7 +99,7 @@ export const STYLES = {
     ambient: ['shuffle', 'shuffle', 'sparKick', 'hop'],
   },
   kungfu: {
-    icon: '🐉',
+    icon: 'self_improvement',
     outfit: 'kungfu',
     map: {
       jab: ['chainPunch', 'Chain Punch'],
@@ -112,7 +113,7 @@ export const STYLES = {
     ambient: ['shuffle', 'shadowJab', 'weave'],
   },
   ninja: {
-    icon: '🥷',
+    icon: 'nights_stay',
     outfit: 'ninja',
     map: {
       jab: ['chop', 'Shadow Chop'],

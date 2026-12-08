@@ -86,7 +86,7 @@ function fight() {
           <div class="bot-info">
             <div class="font-display text-h6 text-weight-bold">{{ $t('botNames.' + bot.id) }}</div>
             <div class="text-muted">{{ $t('bots.' + bot.id)[0] }} · ELO {{ bot.elo }}</div>
-            <div class="chip-soft q-mt-sm">{{ STYLES[bot.style].icon }} {{ $t('styles.' + bot.style) }}</div>
+            <div class="chip-soft q-mt-sm"><q-icon :name="STYLES[bot.style].icon" size="16px" /> {{ $t('styles.' + bot.style) }}</div>
             <div class="quote q-mt-sm">„{{ $t('bots.' + bot.id)[1] }}“</div>
           </div>
         </div>

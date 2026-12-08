@@ -5,11 +5,11 @@
 import * as THREE from 'three'
 
 export const ARENAS = {
-  temple: { icon: '♜', css: 'linear-gradient(160deg,#221a4d,#3a2a6b 55%,#5b55a6)' },
-  neon: { icon: '🌃', css: 'linear-gradient(160deg,#050816,#3b0f5e 55%,#00c8e6)' },
-  dojo: { icon: '⛩️', css: 'linear-gradient(175deg,#3d2466,#c4506e 55%,#ffb36b)' },
-  ice: { icon: '❄️', css: 'linear-gradient(175deg,#0a1a36,#2a6aa0 55%,#bff4ff)' },
-  volcano: { icon: '🌋', css: 'linear-gradient(175deg,#120404,#5a1208 55%,#ff5a1f)' },
+  temple: { icon: 'castle', css: 'linear-gradient(160deg,#221a4d,#3a2a6b 55%,#5b55a6)' },
+  neon: { icon: 'location_city', css: 'linear-gradient(160deg,#050816,#3b0f5e 55%,#00c8e6)' },
+  dojo: { icon: 'temple_buddhist', css: 'linear-gradient(175deg,#3d2466,#c4506e 55%,#ffb36b)' },
+  ice: { icon: 'ac_unit', css: 'linear-gradient(175deg,#0a1a36,#2a6aa0 55%,#bff4ff)' },
+  volcano: { icon: 'volcano', css: 'linear-gradient(175deg,#120404,#5a1208 55%,#ff5a1f)' },
 }
 export const ARENA_IDS = Object.keys(ARENAS)
 export const pickArena = (id) => (ARENAS[id] ? id : ARENA_IDS[Math.floor(Math.random() * ARENA_IDS.length)])

@@ -30,7 +30,7 @@
               :class="{ on: (p.style || 'mixed') === st }"
               @click="pickStyle(st)"
             >
-              <span class="ico">{{ STYLES[st].icon }}</span>
+              <q-icon class="ico" :name="STYLES[st].icon" size="18px" />
               <span>{{ $t('styles.' + st) }}</span>
             </button>
           </div>
@@ -92,6 +92,17 @@
               </q-item-section>
               <q-item-section side class="text-right">
                 <span class="res" :class="g.result">{{ $t('profile.res.' + g.result) }}</span>
+                <q-btn
+                  v-if="replays.has(g.id)"
+                  dense
+                  flat
+                  no-caps
+                  size="sm"
+                  color="secondary"
+                  icon="slow_motion_video"
+                  :label="$t('replay.watch')"
+                  :to="`/replay/${g.id}`"
+                />
                 <span class="text-caption" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">
                   {{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsd(g.payoutUsd - g.stakeUsd) }}
                 </span>
@@ -135,6 +146,7 @@ import FighterPreview from '@/components/FighterPreview.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
 import { t } from '@/i18n'
 import { STYLES, STYLE_IDS } from '@/fighter/styles'
+import { useReplaysStore } from '@/stores/replays'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore, FIGHTER_PALETTE } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
@@ -148,6 +160,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const profile = useProfileStore()
 const battle = useBattleStore()
+const replays = useReplaysStore()
 const p = computed(() => profile.state)
 const preview = ref(null)
 const oldPass = ref('')

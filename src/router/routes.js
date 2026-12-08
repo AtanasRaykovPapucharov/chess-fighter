@@ -15,6 +15,7 @@ const routes = [
       { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
       { path: 'profile', name: 'profile', component: () => import('@/pages/ProfilePage.vue') },
       { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
+      { path: 'replay/:id', name: 'replay', component: () => import('@/pages/ReplayPage.vue') },
     ],
   },
   { path: '/:catchAll(.*)*', component: () => import('@/pages/ErrorNotFound.vue') },

@@ -5,7 +5,7 @@ import { sfx } from '@/fighter/sfx'
 
 defineProps({ modelValue: { type: String, default: 'random' } })
 const emit = defineEmits(['update:modelValue'])
-const OPTIONS = [{ id: 'random', icon: '🎲', css: 'linear-gradient(135deg,#8b7cff,#4fe3c1 50%,#ff8a7a)' }, ...Object.entries(ARENAS).map(([id, a]) => ({ id, ...a }))]
+const OPTIONS = [{ id: 'random', icon: 'casino', css: 'linear-gradient(135deg,#8b7cff,#4fe3c1 50%,#ff8a7a)' }, ...Object.entries(ARENAS).map(([id, a]) => ({ id, ...a }))]
 function pick(id) {
   emit('update:modelValue', id)
   sfx.ui()
@@ -16,7 +16,7 @@ function pick(id) {
   <div class="arena-picker">
     <button v-for="o in OPTIONS" :key="o.id" type="button" class="arena" :class="{ on: modelValue === o.id }" @click="pick(o.id)">
       <div class="thumb" :style="{ background: o.css }">
-        <span>{{ o.icon }}</span>
+        <q-icon :name="o.icon" size="26px" class="ico" />
       </div>
       <div class="name">{{ $t('arenas.' + o.id) }}</div>
     </button>
@@ -53,8 +53,11 @@ function pick(id) {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  color: #fff;
   box-shadow: inset 0 -16px 20px -10px rgba(0, 0, 0, 0.45);
+}
+.ico {
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
 }
 .name {
   margin-top: 4px;

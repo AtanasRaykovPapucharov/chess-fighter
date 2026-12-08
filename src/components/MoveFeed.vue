@@ -7,11 +7,17 @@ const props = defineProps({
   log: { type: Array, default: () => [] },
   playerName: { type: String, default: 'You' },
   botName: { type: String, default: 'Bot' },
+  active: { type: Number, default: null }, // за повторение: текущ ход
 })
+const emit = defineEmits(['select'])
 const list = ref(null)
 watch(
   () => props.log.length,
-  () => nextTick(() => list.value && (list.value.scrollTop = list.value.scrollHeight)),
+  () => props.active === null && nextTick(() => list.value && (list.value.scrollTop = list.value.scrollHeight)),
+)
+watch(
+  () => props.active,
+  (i) => nextTick(() => list.value?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })),
 )
 const ICON = {
   jab: 'sports_mma',
@@ -43,7 +49,14 @@ const ICON = {
       <div>{{ $t('battle.feedEmpty') }}</div>
     </div>
     <transition-group name="feed">
-      <div v-for="(e, i) in log" :key="i" class="entry" :class="e.side">
+      <div
+        v-for="(e, i) in log"
+        :key="i"
+        class="entry"
+        :class="[e.side, { active: active === i, clickable: active !== null }]"
+        :data-i="i"
+        @click="active !== null && emit('select', i)"
+      >
         <div class="num">{{ Math.floor(i / 2) + 1 }}{{ e.color === 'w' ? '.' : '…' }}</div>
         <div class="body">
           <div class="row items-center no-wrap q-gutter-x-xs">
@@ -94,6 +107,16 @@ const ICON = {
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
   border-left: 3px solid var(--side);
+}
+.entry.clickable {
+  cursor: pointer;
+  &:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+.entry.active {
+  background: rgba(139, 124, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(139, 124, 255, 0.5);
 }
 .entry.player {
   --side: #4fe3c1;

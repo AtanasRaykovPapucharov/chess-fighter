@@ -23,7 +23,7 @@
         <ellipse cx="37.5" cy="32" rx="2" ry="3" fill="#1b1733" />
       </template>
     </svg>
-    <div v-if="badge" class="badge">{{ badge }}</div>
+    <div v-if="badge" class="badge"><q-icon :name="badge" size="13px" /></div>
   </div>
 </template>
 
@@ -66,9 +66,14 @@ const wrapStyle = computed(() => ({
 .badge {
   position: absolute;
   right: 1px;
-  bottom: 0;
-  font-size: 16px;
-  line-height: 1;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  bottom: 1px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 16, 38, 0.85);
+  color: #fff;
 }
 </style>

@@ -65,7 +65,7 @@
             <span v-for="i in 5" :key="i" class="pip" :class="{ on: i <= b.difficulty }" />
           </div>
           <div class="row q-gutter-xs no-wrap">
-            <div class="chip-soft style-chip">{{ STYLES[b.style].icon }} {{ $t('styles.' + b.style) }}</div>
+            <div class="chip-soft style-chip"><q-icon :name="STYLES[b.style].icon" size="15px" /> {{ $t('styles.' + b.style) }}</div>
             <div class="chip-soft">ELO {{ b.elo }}</div>
           </div>
         </div>

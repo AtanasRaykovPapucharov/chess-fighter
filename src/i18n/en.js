@@ -183,6 +183,8 @@ export default {
     tagBlock: 'BLOCK',
     tagDodge: 'DODGE',
     premove: 'Premove',
+    swap: 'Swap board and arena',
+    replay: 'Watch replay',
   },
   reason: {
     checkmate: 'Checkmate – knockout!',
@@ -316,6 +318,11 @@ export default {
     justNow: 'just now',
     secAgo: '{n}s ago',
     disclaimer: 'Prices are real (Binance), but balances are virtual – this is NOT real money.',
+  },
+  replay: {
+    notFound: 'This replay is not available (the last 12 battles are kept).',
+    vs: 'Against {name}',
+    watch: 'Replay',
   },
   notFound: { text: 'This piece is off the board.', back: 'Back to the arena' },
 }
