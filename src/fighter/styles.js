@@ -1,0 +1,162 @@
+/**
+ * Бойни стилове: облекло, стойка, коронни движения и "фитнес" между ходовете.
+ * map: общо действие от combat.js -> [клип в стила, име на удара]
+ */
+import { CLIPS } from './poses.js'
+
+CLIPS.knightLeap.leap = true
+
+export const STYLES = {
+  mixed: {
+    icon: '👊',
+    outfit: 'mixed',
+    map: {},
+    ambient: ['shuffle', 'weave', 'shadowJab', 'shuffle'],
+  },
+  boxing: {
+    icon: '🥊',
+    outfit: 'boxing',
+    map: {
+      knee: ['uppercut', 'Body Uppercut'],
+      flyingKick: ['boxOverhand', 'Overhand Bomb'],
+      frontKick: ['boxRush', 'Straight Rush'],
+      roundhouse: ['boxOverhand', 'Overhand Bomb'],
+      headbutt: ['hook', 'Short Hook'],
+      pawnStorm: ['boxFlurry', 'Five-Punch Flurry'],
+      knightLeap: ['boxWeave', 'Bob & Weave Counter'],
+      bishopCyclone: ['boxWeave', 'Bob & Weave Counter'],
+      rookCharge: ['boxRush', 'Straight Rush'],
+      queenStorm: ['boxStorm', 'Heavyweight Storm'],
+      kingSlam: ['boxOverhand', 'Overhand Bomb'],
+      finisher: ['boxFinisher', 'KNOCKOUT UPPERCUT'],
+      sparKick: ['sparCross', null],
+    },
+    ambient: ['weave', 'shadowJab', 'shuffle', 'weave', 'shadowJab'],
+  },
+  muaythai: {
+    icon: '🦵',
+    outfit: 'muaythai',
+    map: {
+      jab: ['elbow', 'Sok Elbow'],
+      cross: ['elbow', 'Sok Elbow'],
+      hook: ['spinElbow', 'Spinning Elbow'],
+      uppercut: ['kneeClinch', 'Clinch Knees'],
+      knee: ['kneeClinch', 'Clinch Knees'],
+      frontKick: ['teep', 'Teep'],
+      roundhouse: ['muayKick', 'Shin Roundhouse'],
+      flyingKick: ['flyingKnee', 'Flying Knee'],
+      pawnStorm: ['elbowStorm', 'Elbow & Knee Storm'],
+      knightLeap: ['flyingKnee', 'Flying Knee'],
+      bishopCyclone: ['spinElbow', 'Spinning Elbow'],
+      rookCharge: ['teepCombo', 'Teep & Shin Kick'],
+      queenStorm: ['muayStorm', 'Eight Limbs Storm'],
+      kingSlam: ['kneeClinch', 'Clinch Knees'],
+      sparJab: ['sparKick', null],
+    },
+    ambient: ['shuffle', 'sparKick', 'shuffle', 'weave'],
+  },
+  karate: {
+    icon: '🥋',
+    outfit: 'karate',
+    map: {
+      jab: ['karatePunch', 'Gyaku-zuki'],
+      cross: ['karatePunch', 'Gyaku-zuki'],
+      hook: ['chop', 'Shuto Chop'],
+      uppercut: ['karatePunch', 'Gyaku-zuki'],
+      knee: ['maeGeri', 'Mae-geri'],
+      frontKick: ['maeGeri', 'Mae-geri'],
+      roundhouse: ['muayKick', 'Mawashi-geri'],
+      headbutt: ['chop', 'Shuto Chop'],
+      pawnStorm: ['karateCombo', 'Kihon Combo'],
+      bishopCyclone: ['chopSpin', 'Spinning Shuto'],
+      rookCharge: ['oiZuki', 'Oi-zuki Lunge'],
+      queenStorm: ['karateStorm', 'Kata Storm'],
+      sparJab: ['karatePunch', null],
+      shadowJab: ['karatePunch', null],
+    },
+    ambient: ['shuffle', 'shadowJab', 'shuffle'],
+  },
+  taekwondo: {
+    icon: '🦶',
+    outfit: 'taekwondo',
+    map: {
+      cross: ['sideKick', 'Yop Chagi'],
+      hook: ['muayKick', 'Dollyo Chagi'],
+      uppercut: ['axeKick', 'Axe Kick'],
+      knee: ['muayKick', 'Dollyo Chagi'],
+      frontKick: ['sideKick', 'Yop Chagi'],
+      roundhouse: ['spinHook', 'Spinning Hook Kick'],
+      pawnStorm: ['tkdFlurry', 'Triple Kick'],
+      knightLeap: ['tornadoKick', 'Tornado Kick'],
+      bishopCyclone: ['spinHook', 'Spinning Hook Kick'],
+      rookCharge: ['sideKickRush', 'Side Kick Rush'],
+      queenStorm: ['tkdStorm', 'Kick Storm'],
+      kingSlam: ['axeKick', 'Axe Kick'],
+      sparJab: ['sparKick', null],
+      sparCross: ['sparKick', null],
+    },
+    ambient: ['shuffle', 'shuffle', 'sparKick', 'hop'],
+  },
+  kungfu: {
+    icon: '🐉',
+    outfit: 'kungfu',
+    map: {
+      jab: ['chainPunch', 'Chain Punch'],
+      hook: ['chop', 'Tiger Palm'],
+      pawnStorm: ['chainPunch', 'Chain Punch'],
+      bishopCyclone: ['chopSpin', 'Crane Spin'],
+      rookCharge: ['palmRush', 'Dragon Palm Rush'],
+      queenStorm: ['kungfuStorm', 'Five Animals'],
+      frontKick: ['sideKick', 'Side Kick'],
+    },
+    ambient: ['shuffle', 'shadowJab', 'weave'],
+  },
+  ninja: {
+    icon: '🥷',
+    outfit: 'ninja',
+    map: {
+      jab: ['chop', 'Shadow Chop'],
+      cross: ['chop', 'Shadow Chop'],
+      hook: ['chopSpin', 'Whirlwind Blade'],
+      uppercut: ['shuriken', 'Shuriken'],
+      frontKick: ['sideKick', 'Shadow Kick'],
+      roundhouse: ['spinHook', 'Crescent Kick'],
+      headbutt: ['chop', 'Shadow Chop'],
+      knee: ['flyingKnee', 'Shadow Knee'],
+      pawnStorm: ['shurikenVolley', 'Shuriken Volley'],
+      bishopCyclone: ['chopSpin', 'Whirlwind Blade'],
+      rookCharge: ['vanishStrike', 'Vanishing Strike'],
+      queenStorm: ['ninjaStorm', 'Thousand Shadows'],
+      kingSlam: ['vanishStrike', 'Vanishing Strike'],
+      march: ['ninjaHop', null],
+      sidestep: ['ninjaHop', null],
+      dashIn: ['ninjaHop', null],
+    },
+    ambient: ['shuffle', 'backflip', 'weave', 'ninjaHop'],
+  },
+}
+
+export const STYLE_IDS = Object.keys(STYLES)
+
+/** Клип за дадено действие в стила */
+export function styleClip(style, action) {
+  return STYLES[style]?.map[action]?.[0] || action
+}
+
+/** Име на удара в стила (или null -> оригиналното) */
+export function styleMoveName(style, action) {
+  return STYLES[style]?.map[action]?.[1] || null
+}
+
+/** Брой попадения (impact + throw) в клипа */
+export function clipHits(name) {
+  const c = CLIPS[name]
+  if (!c) return 1
+  return Math.max(1, c.keys.filter((k) => k.ev === 'impact' || k.ev === 'throw').length)
+}
+
+// разстояние, до което "засилването" (charge) докарва атакуващия
+CLIPS.boxRush.chargeGap = 1.05
+CLIPS.oiZuki.chargeGap = 1.15
+CLIPS.palmRush.chargeGap = 1.1
+CLIPS.sideKickRush.chargeGap = 1.6

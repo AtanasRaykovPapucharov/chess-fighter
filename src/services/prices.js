@@ -1,0 +1,223 @@
+/**
+ * Цени на криптовалутите в реално време (безплатни публични API без ключ).
+ *
+ * Верига с резервни варианти:
+ *   1. Binance WebSocket (miniTicker)   – тикове в реално време
+ *   2. Binance REST (/ticker/24hr)      – на всеки 5 сек, ако WebSocket не върви
+ *   3. CoinGecko REST                   – на всеки 30 сек, ако Binance е недостъпен (напр. гео-блок)
+ *   4. Симулация                        – ако няма интернет
+ * Графиките се зареждат с 1-минутни свещи (klines) от последния час.
+ */
+import { reactive } from 'vue'
+
+export const COINS_META = {
+  BTC: { pair: 'BTCUSDT', gecko: 'bitcoin', fallback: 97000 },
+  ETH: { pair: 'ETHUSDT', gecko: 'ethereum', fallback: 3600 },
+  SOL: { pair: 'SOLUSDT', gecko: 'solana', fallback: 210 },
+  USDT: { pair: null, gecko: 'tether', fallback: 1 },
+}
+const KEYS = Object.keys(COINS_META)
+const REST_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com']
+const WS_HOSTS = ['wss://data-stream.binance.vision/stream', 'wss://stream.binance.com:9443/stream']
+const HISTORY = 60
+
+export const market = reactive({
+  prices: Object.fromEntries(KEYS.map((k) => [k, COINS_META[k].fallback])),
+  change24: Object.fromEntries(KEYS.map((k) => [k, 0])),
+  history: Object.fromEntries(KEYS.map((k) => [k, []])),
+  source: 'connecting', // binance | binanceRest | coingecko | sim | connecting
+  updatedAt: 0,
+})
+
+let started = false
+let ws = null
+let wsHost = 0
+let wsFails = 0
+let pollTimer = null
+let simTimer = null
+let restHost = 0
+const histMin = {}
+
+const timeout = (ms) => {
+  const c = new AbortController()
+  setTimeout(() => c.abort(), ms)
+  return c.signal
+}
+
+async function fetchJson(url, ms = 6000) {
+  const r = await fetch(url, { signal: timeout(ms), cache: 'no-store' })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return r.json()
+}
+
+/** REST заявка към Binance с ротация на хостовете */
+async function binance(path) {
+  let err
+  for (let i = 0; i < REST_HOSTS.length; i++) {
+    const host = REST_HOSTS[(restHost + i) % REST_HOSTS.length]
+    try {
+      const data = await fetchJson(host + path)
+      restHost = (restHost + i) % REST_HOSTS.length
+      return data
+    } catch (e) {
+      err = e
+    }
+  }
+  throw err
+}
+
+function setPrice(coin, price, change) {
+  if (!(price > 0)) return
+  market.prices[coin] = price
+  if (change != null && Number.isFinite(change)) market.change24[coin] = change
+  const h = market.history[coin]
+  const minute = Math.floor(Date.now() / 60000)
+  if (!h.length || minute !== histMin[coin]) {
+    h.push(price)
+    if (h.length > HISTORY) h.shift()
+    histMin[coin] = minute
+  } else h[h.length - 1] = price
+  market.updatedAt = Date.now()
+}
+
+
+// ---------------------------------------------------------------- история (свещи)
+async function loadHistory() {
+  await Promise.all(
+    KEYS.filter((k) => COINS_META[k].pair).map(async (k) => {
+      const kl = await binance(`/api/v3/klines?symbol=${COINS_META[k].pair}&interval=1m&limit=${HISTORY}`)
+      market.history[k] = kl.map((c) => +c[4])
+      market.prices[k] = market.history[k].at(-1)
+    }),
+  )
+  market.history.USDT = Array(HISTORY).fill(market.prices.USDT)
+  const m = Math.floor(Date.now() / 60000)
+  for (const k of KEYS) histMin[k] = m
+}
+
+// ---------------------------------------------------------------- 1) WebSocket
+function connectWs() {
+  const streams = [...KEYS.filter((k) => COINS_META[k].pair).map((k) => COINS_META[k].pair.toLowerCase() + '@miniTicker'), 'usdcusdt@miniTicker']
+  const url = `${WS_HOSTS[wsHost % WS_HOSTS.length]}?streams=${streams.join('/')}`
+  let opened = false
+  try {
+    ws = new WebSocket(url)
+  } catch {
+    return fallbackRest()
+  }
+  const watchdog = setTimeout(() => !opened && ws?.close(), 7000)
+  ws.onopen = () => {
+    opened = true
+    wsFails = 0
+    clearTimeout(watchdog)
+    stopPolling()
+    market.source = 'binance'
+  }
+  ws.onmessage = (ev) => {
+    try {
+      const d = JSON.parse(ev.data).data
+      if (!d?.s) return
+      const c = +d.c
+      const o = +d.o
+      const change = o ? ((c - o) / o) * 100 : 0
+      if (d.s === 'USDCUSDT') setPrice('USDT', c ? 1 / c : 1, -change)
+      else {
+        const coin = KEYS.find((k) => COINS_META[k].pair === d.s)
+        if (coin) setPrice(coin, c, change)
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  ws.onclose = () => {
+    clearTimeout(watchdog)
+    ws = null
+    wsFails++
+    wsHost++
+    if (market.source === 'binance') market.source = 'binanceRest'
+    // докато WebSocket се възстановява – REST
+    fallbackRest()
+    setTimeout(connectWs, Math.min(30000, 2000 * wsFails))
+  }
+  ws.onerror = () => ws?.close()
+}
+
+// ---------------------------------------------------------------- 2) Binance REST
+async function pollBinance() {
+  const symbols = encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'USDCUSDT']))
+  const list = await binance(`/api/v3/ticker/24hr?symbols=${symbols}`)
+  for (const t of list) {
+    const price = +t.lastPrice
+    const ch = +t.priceChangePercent
+    if (t.symbol === 'USDCUSDT') setPrice('USDT', price ? 1 / price : 1, -ch)
+    else {
+      const coin = KEYS.find((k) => COINS_META[k].pair === t.symbol)
+      if (coin) setPrice(coin, price, ch)
+    }
+  }
+}
+
+// ---------------------------------------------------------------- 3) CoinGecko
+async function pollGecko() {
+  const ids = KEYS.map((k) => COINS_META[k].gecko).join(',')
+  const d = await fetchJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`)
+  for (const k of KEYS) {
+    const x = d[COINS_META[k].gecko]
+    if (x) setPrice(k, x.usd, x.usd_24h_change)
+  }
+}
+
+function stopPolling() {
+  clearInterval(pollTimer)
+  pollTimer = null
+  clearInterval(simTimer)
+  simTimer = null
+}
+
+async function fallbackRest() {
+  if (pollTimer || market.source === 'binance') return
+  try {
+    await pollBinance()
+    market.source = 'binanceRest'
+    pollTimer = setInterval(() => pollBinance().catch(() => {}), 5000)
+    return
+  } catch {
+    /* следващ вариант */
+  }
+  try {
+    await pollGecko()
+    market.source = 'coingecko'
+    pollTimer = setInterval(() => pollGecko().catch(() => {}), 30000)
+    return
+  } catch {
+    /* следващ вариант */
+  }
+  startSim()
+}
+
+// ---------------------------------------------------------------- 4) симулация (офлайн)
+function startSim() {
+  market.source = 'sim'
+  if (simTimer) return
+  for (const k of KEYS) if (!market.history[k].length) market.history[k] = Array(HISTORY).fill(market.prices[k])
+  simTimer = setInterval(() => {
+    if (market.source !== 'sim') return
+    for (const k of KEYS) {
+      const vol = k === 'USDT' ? 0.0002 : 0.004
+      setPrice(k, market.prices[k] * (1 + (Math.random() - 0.5) * 2 * vol), null)
+    }
+  }, 4000)
+}
+
+export async function startPriceFeed() {
+  if (started || typeof window === 'undefined') return
+  started = true
+  try {
+    await loadHistory()
+    market.source = 'binanceRest'
+  } catch {
+    // няма Binance – опитваме останалите източници
+  }
+  if ('WebSocket' in window) connectWs()
+  else fallbackRest()
+}

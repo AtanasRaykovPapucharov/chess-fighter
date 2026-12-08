@@ -11,6 +11,8 @@ const props = defineProps({
   playerColors: { type: Object, required: true },
   botColors: { type: Object, required: true },
   arenaId: { type: String, default: 'temple' },
+  playerStyle: { type: String, default: 'mixed' },
+  botStyle: { type: String, default: 'mixed' },
 })
 
 const host = ref(null)
@@ -41,6 +43,7 @@ function shout(text, { sub = '', color = '#fff', duration = 1300, small = false 
 onMounted(() => {
   const lite = window.matchMedia('(max-width: 700px)').matches
   const a = markRaw(new Arena(host.value, { lite, arena: props.arenaId }))
+  a.setStyles({ player: props.playerStyle, bot: props.botStyle })
   a.setFighters({ player: props.playerColors, bot: props.botColors })
   a.on('flash', ({ color }) => {
     flash.value = { color, key: ++fid }
@@ -48,6 +51,10 @@ onMounted(() => {
   })
   arena.value = a
 })
+watch(
+  () => [props.playerStyle, props.botStyle],
+  ([p, b]) => arena.value?.setStyles({ player: p, bot: b }),
+)
 watch(
   () => props.arenaId,
   (id) => arena.value?.setArena(id),

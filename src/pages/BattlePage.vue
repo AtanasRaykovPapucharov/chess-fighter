@@ -1,117 +1,155 @@
 <template>
   <q-page class="battle-page q-pa-sm q-pa-md-md">
-    <div v-if="a" class="battle-grid">
-      <!-- 3D АРЕНА -->
-      <div class="arena-area">
-        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'">
-          <BattleHud
-            :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, ...hud.player }"
-            :right="{ name: bot.name, sub: hudSub('bot'), colors: bot.colors, thinking, ...hud.bot }"
-            :center="a.status === 'playing' ? 'VS' : 'K.O.'"
-            :center-sub="a.clock ? $t('battle.minMove', { m: a.minutes, n: moveNo }) : $t('battle.move', { n: moveNo })"
-          />
-          <div v-if="backlog > 1" class="backlog chip-soft"><q-icon name="fast_forward" /> ×{{ backlog }}</div>
-        </FighterArena>
-      </div>
+    <q-splitter
+      v-if="a"
+      v-model="split"
+      :limits="[34, 72]"
+      class="battle-split"
+      :class="{ stacked: mobile }"
+      separator-class="split-sep"
+      :disable="mobile"
+    >
+      <template #before>
+        <div class="left-pane">
+          <!-- 3D АРЕНА -->
+          <div class="arena-area">
+            <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'">
+              <BattleHud
+                :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, ...hud.player }"
+                :right="{ name: botName, sub: hudSub('bot'), colors: bot.colors, fstyle: bot.style, thinking, ...hud.bot }"
+                :center="a.status === 'playing' ? 'VS' : 'K.O.'"
+                :center-sub="a.clock ? $t('battle.minMove', { m: a.minutes, n: moveNo }) : $t('battle.move', { n: moveNo })"
+              />
+              <div v-if="backlog > 1" class="backlog chip-soft"><q-icon name="fast_forward" /> ×{{ backlog }}</div>
+            </FighterArena>
+          </div>
 
-      <!-- ДЪСКА -->
-      <div class="board-area">
-        <div class="status-bar glass q-mb-sm row items-center no-wrap">
-          <span class="turn-dot" :class="statusClass" />
-          <span class="text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
-          <q-space />
-          <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
-            {{ premove.from }}→{{ premove.to }}
-          </q-chip>
-          <q-btn flat round dense icon="palette" class="q-mr-xs">
-            <q-tooltip>{{ $t('battle.design') }}</q-tooltip>
-            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-              <div class="q-pa-md" style="width: 360px; max-width: 92vw">
-                <BoardSettings compact />
+          <!-- ИНФО + ХОДОВЕ -->
+          <div v-if="!mobile" class="info-area">
+            <div class="bet glass q-pa-md q-mb-md row items-center no-wrap">
+              <CoinIcon :coin="a.coin" :size="36" />
+              <div class="q-ml-md col">
+                <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
+                <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
               </div>
-            </q-menu>
-          </q-btn>
-          <q-btn
-            flat
-            dense
-            no-caps
-            icon="lightbulb"
-            :label="$q.screen.gt.xs ? $t('battle.hint', { n: hintsLeft }) : String(hintsLeft)"
-            :disable="!myTurn || !hintsLeft || hintLoading"
-            :loading="hintLoading"
-            class="q-mr-xs"
-            @click="getHint"
-          />
-          <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? $t('battle.resign') : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
+              <div class="text-right">
+                <div class="text-caption text-muted">{{ $t('battle.win', { m: a.multiplier }) }}</div>
+                <div class="font-display text-positive text-weight-bold">+{{ fmtNum(a.stake * a.multiplier, coinMeta.decimals) }}</div>
+              </div>
+            </div>
+            <div class="feed-card glass q-pa-sm">
+              <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" />
+            </div>
+          </div>
         </div>
+      </template>
+      <template #separator>
+        <div class="sep-handle"><q-icon name="drag_indicator" size="18px" /></div>
+      </template>
+      <template #after>
+        <div class="right-pane">
+          <!-- ДЪСКА -->
+          <div class="board-area">
+            <div class="status-bar glass q-mb-sm row items-center no-wrap">
+              <span class="turn-dot" :class="statusClass" />
+              <span class="text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
+              <q-space />
+              <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
+                {{ premove.from }}→{{ premove.to }}
+              </q-chip>
+              <q-btn flat round dense icon="palette" class="q-mr-xs">
+                <q-tooltip>{{ $t('battle.design') }}</q-tooltip>
+                <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+                  <div class="q-pa-md" style="width: 360px; max-width: 92vw">
+                    <BoardSettings compact />
+                  </div>
+                </q-menu>
+              </q-btn>
+              <q-btn
+                flat
+                dense
+                no-caps
+                icon="lightbulb"
+                :label="$q.screen.gt.xs ? $t('battle.hint', { n: hintsLeft }) : String(hintsLeft)"
+                :disable="!myTurn || !hintsLeft || hintLoading"
+                :loading="hintLoading"
+                class="q-mr-xs"
+                @click="getHint"
+              />
+              <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? $t('battle.resign') : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
+            </div>
 
-        <ChessClock
-          v-if="a.clock"
-          class="q-mb-sm"
-          :ms="clock[botColor]"
-          :initial="a.clock.initial"
-          :active="clockRunning && sideToMove === botColor"
-          :name="bot.name"
-          :colors="bot.colors"
-          :side="botColor"
-          :thinking="thinking"
-        />
+            <ChessClock
+              v-if="a.clock"
+              class="q-mb-sm"
+              :ms="clock[botColor]"
+              :initial="a.clock.initial"
+              :active="clockRunning && sideToMove === botColor"
+              :name="botName"
+              :colors="bot.colors"
+              :fstyle="bot.style"
+              :side="botColor"
+              :thinking="thinking"
+            />
 
-        <div class="row no-wrap board-row">
-          <EvalBar class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
-          <div class="col">
-            <ChessBoard
-              :fen="fen"
-              :orientation="orientation"
-              :turn="orientation"
-              :interactive="myTurn || premoveMode"
-              :premove="premoveMode"
-              :premove-squares="premove"
-              :legal-moves="legalMoves"
-              :last-move="a.lastMove"
-              :check-square="checkSquare"
-              :badge="badge"
-              :hint="hint"
-              :theme="boardCfg.theme"
-              :pieces="boardCfg.pieces"
-              :speed="boardCfg.speed"
-              :coords="boardCfg.coords"
-              @move="onPlayerMove"
-              @premove="setPremove"
+            <div class="row no-wrap board-row">
+              <EvalBar class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
+              <div class="col">
+                <ChessBoard
+                  :fen="fen"
+                  :orientation="orientation"
+                  :turn="orientation"
+                  :interactive="myTurn || premoveMode"
+                  :premove="premoveMode"
+                  :premove-squares="premove"
+                  :legal-moves="legalMoves"
+                  :last-move="a.lastMove"
+                  :check-square="checkSquare"
+                  :badge="badge"
+                  :hint="hint"
+                  :theme="boardCfg.theme"
+                  :pieces="boardCfg.pieces"
+                  :speed="boardCfg.speed"
+                  :coords="boardCfg.coords"
+                  @move="onPlayerMove"
+                  @premove="setPremove"
+                />
+              </div>
+            </div>
+
+            <ChessClock
+              v-if="a.clock"
+              class="q-mt-sm"
+              :ms="clock[a.playerColor]"
+              :initial="a.clock.initial"
+              :active="clockRunning && sideToMove === a.playerColor"
+              :name="playerName"
+              :colors="profile.state.colors"
+              :fstyle="profile.state.style"
+              :side="a.playerColor"
             />
           </div>
-        </div>
 
-        <ChessClock
-          v-if="a.clock"
-          class="q-mt-sm"
-          :ms="clock[a.playerColor]"
-          :initial="a.clock.initial"
-          :active="clockRunning && sideToMove === a.playerColor"
-          :name="playerName"
-          :colors="profile.state.colors"
-          :side="a.playerColor"
-        />
-      </div>
-
-      <!-- ИНФО + ХОДОВЕ -->
-      <div class="info-area">
-        <div class="bet glass q-pa-md q-mb-md row items-center no-wrap">
-          <CoinIcon :coin="a.coin" :size="36" />
-          <div class="q-ml-md col">
-            <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
-            <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
-          </div>
-          <div class="text-right">
-            <div class="text-caption text-muted">{{ $t('battle.win', { m: a.multiplier }) }}</div>
-            <div class="font-display text-positive text-weight-bold">+{{ fmtNum(a.stake * a.multiplier, coinMeta.decimals) }}</div>
+          <!-- ИНФО + ХОДОВЕ -->
+          <div v-if="mobile" class="info-area">
+            <div class="bet glass q-pa-md q-mb-md row items-center no-wrap">
+              <CoinIcon :coin="a.coin" :size="36" />
+              <div class="q-ml-md col">
+                <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
+                <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-caption text-muted">{{ $t('battle.win', { m: a.multiplier }) }}</div>
+                <div class="font-display text-positive text-weight-bold">+{{ fmtNum(a.stake * a.multiplier, coinMeta.decimals) }}</div>
+              </div>
+            </div>
+            <div class="feed-card glass q-pa-sm">
+              <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" />
+            </div>
           </div>
         </div>
-        <div class="feed-card glass q-pa-sm">
-          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="bot.name" />
-        </div>
-      </div>
-    </div>
+      </template>
+    </q-splitter>
 
     <!-- РЕЗУЛТАТ -->
     <q-dialog v-model="showResult" persistent transition-show="jump-up">
@@ -186,6 +224,7 @@ import { useAuthStore } from '@/stores/auth'
 import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
 import { t } from '@/i18n'
+import { styleMoveName } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
 import { fmtNum, fmtUsd } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
@@ -203,7 +242,13 @@ const a = computed(() => battle.active)
 const bot = computed(() => battle.bot)
 const coinMeta = computed(() => battle.coinMeta)
 const playerName = computed(() => profile.state.nickname || auth.username)
+const botName = computed(() => (bot.value ? t('botNames.' + bot.value.id) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
+const mobile = computed(() => $q.screen.lt.md)
+const split = computed({
+  get: () => profile.state.split ?? 58,
+  set: (v) => (profile.state.split = Math.round(v * 10) / 10),
+})
 const botColor = computed(() => (a.value?.playerColor === 'w' ? 'b' : 'w'))
 
 const arenaRef = ref(null)
@@ -238,7 +283,7 @@ const statusText = computed(() => {
   if (!a.value) return ''
   if (a.value.status !== 'playing' || ended.value) return t('battle.over')
   if (!started.value) return t('battle.entering')
-  if (thinking.value) return t('battle.botThinking', { name: bot.value.name })
+  if (thinking.value) return t('battle.botThinking', { name: botName.value })
   return checkSquare.value && myTurn.value ? t('battle.check') : t('battle.yourTurn')
 })
 const statusClass = computed(() => (!playing.value ? 'over' : myTurn.value ? 'mine' : 'wait'))
@@ -419,7 +464,7 @@ async function init() {
   }
   sfx.startMusic()
   if (!a.value.introDone) {
-    arenaRef.value.shout('ROUND 1', { color: '#8b7cff', sub: `${playerName.value} vs ${bot.value.name}`, duration: 1400 })
+    arenaRef.value.shout('ROUND 1', { color: '#8b7cff', sub: `${playerName.value} vs ${botName.value}`, duration: 1400 })
     sfx.announce('Round one')
     await A.intro()
     await sleep(200)
@@ -530,6 +575,9 @@ async function runFight(side, mv, analysisP, ply) {
   const other = side === 'player' ? 'bot' : 'player'
   const f = a.value.fighters
   const { plan, atk, def } = resolveExchange(analysis, f[side], f[other])
+  // име на удара според стила на бойеца (бокс, муай тай, нинджа...)
+  const styled = styleMoveName(side === 'player' ? profile.state.style : bot.value.style, plan.action)
+  if (styled) plan.actionName = (plan.isSuper ? 'SUPER ' : '') + styled
   const q = QUALITY[plan.quality]
   if (a.value.sans.length - 1 === ply) badge.value = { square: mv.to, text: q.short, color: q.color }
 
@@ -711,25 +759,55 @@ onBeforeUnmount(() => {
   max-width: 1520px;
   margin: 0 auto;
 }
-.battle-grid {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(340px, 560px) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    'board arena'
-    'board info';
+.battle-split {
+  height: calc(100vh - 62px - 32px);
+  min-height: 560px;
+  :deep(.q-splitter__before),
+  :deep(.q-splitter__after) {
+    overflow: auto;
+  }
+  :deep(.split-sep) {
+    width: 14px;
+    background: transparent;
+    cursor: col-resize;
+  }
+}
+.sep-handle {
+  width: 14px;
+  height: 64px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--cf-muted);
+  transition: background 0.2s;
+  &:hover {
+    background: rgba(139, 124, 255, 0.35);
+    color: #fff;
+  }
+}
+.left-pane,
+.right-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+  padding: 2px 4px;
+}
+.right-pane .board-area {
+  width: 100%;
+  max-width: min(100%, calc(100vh - 250px));
+  margin: 0 auto;
 }
 .arena-area {
-  grid-area: arena;
   aspect-ratio: 16 / 9;
-  min-height: 300px;
-}
-.board-area {
-  grid-area: board;
+  min-height: 260px;
+  flex-shrink: 0;
 }
 .info-area {
-  grid-area: info;
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -805,23 +883,32 @@ onBeforeUnmount(() => {
     color: #ffb3bf;
   }
 }
-@media (max-width: 1023px) {
-  .battle-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    grid-template-areas:
-      'arena'
-      'board'
-      'info';
+/* мобилно: панелите се нареждат един под друг (арена -> дъска -> ходове) */
+.battle-split.stacked {
+  height: auto;
+  min-height: 0;
+  :deep(.q-splitter__panel) {
+    width: 100% !important;
+    overflow: visible;
+  }
+  :deep(.q-splitter__separator) {
+    display: none;
+  }
+  .left-pane,
+  .right-pane {
+    height: auto;
   }
   .arena-area {
     aspect-ratio: 16 / 10;
     min-height: 220px;
   }
-  .board-area {
+  .right-pane .board-area {
     max-width: 640px;
-    width: 100%;
-    margin: 0 auto;
+  }
+}
+@media (max-width: 1023px) {
+  .battle-split.stacked {
+    flex-direction: column;
   }
 }
 </style>

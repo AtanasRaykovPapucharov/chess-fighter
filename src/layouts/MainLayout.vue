@@ -23,44 +23,14 @@
 
         <LangSwitch v-if="$q.screen.gt.xs" class="q-ml-sm" />
 
-        <q-btn flat round dense class="q-ml-sm" :icon="snd.muted ? 'volume_off' : 'volume_up'">
+        <q-btn flat round dense class="q-ml-sm" :icon="sndState.muted ? 'volume_off' : 'volume_up'">
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-            <div class="q-pa-md sound-menu">
-              <div class="row items-center q-mb-sm">
-                <div class="section-title">{{ $t('sound.title') }}</div>
-                <q-space />
-                <q-toggle :model-value="!snd.muted" color="secondary" :label="$t('sound.on')" left-label @update:model-value="setSnd('muted', !$event)" />
-              </div>
-              <div v-for="k in ['master', 'sfx', 'music', 'voice']" :key="k" class="vol-row row items-center no-wrap" :class="{ off: snd.muted }">
-                <q-icon :name="VOL_ICON[k]" size="18px" class="q-mr-sm" />
-                <div class="vol-label">{{ $t('sound.' + k) }}</div>
-                <q-slider
-                  class="col q-mx-sm"
-                  :model-value="Math.round(snd.vol[k] * 100)"
-                  :min="0"
-                  :max="100"
-                  :step="5"
-                  color="secondary"
-                  :disable="snd.muted"
-                  @update:model-value="setVol(k, $event / 100)"
-                  @change="sfx.ui()"
-                />
-                <q-toggle
-                  v-if="k === 'music' || k === 'voice'"
-                  dense
-                  :model-value="snd[k]"
-                  color="secondary"
-                  :disable="snd.muted"
-                  @update:model-value="setSnd(k, $event)"
-                />
-                <span v-else class="vol-num">{{ Math.round(snd.vol[k] * 100) }}</span>
-              </div>
-            </div>
+            <div class="q-pa-md sound-menu"><SoundSettings /></div>
           </q-menu>
         </q-btn>
 
         <q-btn flat no-caps class="user-btn q-ml-xs" padding="4px 8px">
-          <BotAvatar :colors="profile.state.colors" :size="32" />
+          <BotAvatar :colors="profile.state.colors" :fstyle="profile.state.style" :size="32" />
           <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold">{{ auth.username }}</span>
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
             <q-list style="min-width: 200px" class="q-py-sm">
@@ -68,6 +38,10 @@
               <q-item v-close-popup clickable to="/profile">
                 <q-item-section avatar><q-icon name="person" /></q-item-section>
                 <q-item-section>{{ $t('nav.profile') }}</q-item-section>
+              </q-item>
+              <q-item v-close-popup clickable to="/settings">
+                <q-item-section avatar><q-icon name="tune" /></q-item-section>
+                <q-item-section>{{ $t('nav.settings') }}</q-item-section>
               </q-item>
               <q-item v-close-popup clickable to="/wallet">
                 <q-item-section avatar><q-icon name="account_balance_wallet" /></q-item-section>
@@ -109,8 +83,10 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed } from 'vue'
 import LangSwitch from '@/components/LangSwitch.vue'
+import SoundSettings from '@/components/SoundSettings.vue'
+import { soundState } from '@/fighter/soundState'
 import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -121,7 +97,6 @@ import { useWalletStore } from '@/stores/wallet'
 import { useProfileStore } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
 import { fmtUsd } from '@/utils/format'
-import { sfx } from '@/fighter/sfx'
 
 defineOptions({ name: 'MainLayout' })
 
@@ -132,33 +107,16 @@ const auth = useAuthStore()
 const wallet = useWalletStore()
 const profile = useProfileStore()
 const battle = useBattleStore()
-const snd = reactive({ muted: sfx.muted, music: sfx.musicOn, voice: sfx.voiceOn, vol: sfx.volumes })
-const VOL_ICON = { master: 'volume_up', sfx: 'sports_mma', music: 'music_note', voice: 'record_voice_over' }
-function setVol(k, v) {
-  snd.vol[k] = v
-  sfx.unlock()
-  sfx.setVolume(k, v)
-}
+const sndState = soundState
 
 const nav = computed(() => [
   { to: '/', label: t('nav.arena'), icon: 'sports_kabaddi', exact: true },
   ...(battle.active ? [{ to: '/battle', label: t('nav.battle'), icon: 'local_fire_department' }] : []),
   { to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' },
   { to: '/profile', label: t('nav.profile'), icon: 'person' },
+  { to: '/settings', label: t('nav.settings'), icon: 'tune' },
 ])
 const isActive = (n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))
-
-function setSnd(k, v) {
-  snd[k] = v
-  sfx.unlock()
-  if (k === 'muted') sfx.setMuted(v)
-  if (k === 'music') {
-    sfx.setMusic(v)
-    if (v && route.name === 'battle' && battle.isPlaying) sfx.startMusic()
-  }
-  if (k === 'voice') sfx.setVoice(v)
-  if (!snd.muted) sfx.ui()
-}
 
 function logout() {
   $q.dialog({

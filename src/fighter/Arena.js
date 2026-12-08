@@ -6,6 +6,8 @@ import * as THREE from 'three'
 import { Fighter } from './Fighter.js'
 import { sfx } from './sfx.js'
 import { buildEnvironment, pickArena } from './environments.js'
+import { CLIPS } from './poses.js'
+import { STYLES, clipHits } from './styles.js'
 
 const NEUTRAL = 1.25 // половината разстояние между бойците в покой
 const RANGE = { close: 0.62, mid: 0.82, leap: 1.15, far: null, none: null }
@@ -205,6 +207,13 @@ export class Arena {
     f.blob = blob
   }
 
+  setStyles({ player, bot }) {
+    this._styles = { player, bot }
+    if (!this.player) return
+    if (player) this.player.setStyle(player)
+    if (bot) this.bot.setStyle(bot)
+  }
+
   setFighters({ player, bot }) {
     this._fighterColors = { player: player || this._fighterColors?.player, bot: bot || this._fighterColors?.bot }
     if (!this.player) return
@@ -402,6 +411,50 @@ export class Arena {
     }
   }
 
+  smoke(pos, power = 1) {
+    for (let i = 0; i < 16 * power; i++) {
+      const p = this._sprite(this.tex.glow, i % 2 ? '#c9c4dc' : '#8e88a8', 0.4, false)
+      p.position.set(pos.x + (Math.random() - 0.5) * 0.5, pos.y + (Math.random() - 0.5) * 1.2, pos.z + (Math.random() - 0.5) * 0.5)
+      const v = new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 1.2, (Math.random() - 0.5) * 1.6)
+      let t = 0
+      const life = 0.6 + Math.random() * 0.4
+      this.effects.push({
+        update: (dt, real) => {
+          t += real
+          p.position.addScaledVector(v, real)
+          p.scale.setScalar(0.4 + t * 1.6)
+          p.material.opacity = 0.75 * (1 - t / life)
+          if (t >= life) return this._kill(p), false
+        },
+      })
+    }
+  }
+
+  shuriken(from, to) {
+    return new Promise((resolve) => {
+      const star = this._sprite(this.tex.star, '#e8ecff', 0.32, false)
+      const trail = this._sprite(this.tex.glow, '#9fb4ff', 0.45)
+      let t = 0
+      const dur = 0.3
+      this.effects.push({
+        update: (dt, real) => {
+          t += real
+          const k = Math.min(1, t / dur)
+          const p = from.clone().lerp(to, k)
+          star.position.copy(p)
+          trail.position.copy(p)
+          star.material.rotation += real * 30
+          if (k >= 1) {
+            this._kill(star)
+            this._kill(trail)
+            resolve()
+            return false
+          }
+        },
+      })
+    })
+  }
+
   dust(x) {
     const c = this._w(x, 0.08, 0)
     for (let i = 0; i < 14; i++) {
@@ -577,7 +630,12 @@ export class Arena {
         f.play('shuffle')
         f.moveTo(home + f.facing * off, 0.35)
       } else if (r < 0.42) f.play('weave')
-      else if (r < 0.54) f.play('shadowJab', { onEvent: () => sfx.whoosh(0.25, this._pan(f)) })
+      else if (r < 0.54) {
+        const pool = STYLES[f.style]?.ambient || ['shadowJab']
+        const name = pool[Math.floor(Math.random() * pool.length)]
+        f.play(name, { onEvent: (ev) => (ev === 'vanish' ? this.smoke(f.point('hips'), 0.6) : sfx.whoosh(0.25, this._pan(f))) })
+        if (name === 'backflip') f.moveTo(home - f.facing * 0.25, 0.5)
+      }
       else if (r < 0.62 && !other.busy && !other.holding && !other.sparring) {
         // обикаляне един около друг
         this.drift(THREE.MathUtils.clamp(this.stageTarget.angle + (Math.random() < 0.5 ? -0.4 : 0.4), -0.65, 0.65), { move: Math.random() < 0.5 })
@@ -600,7 +658,7 @@ export class Arena {
       const parry = Math.random() < 0.6
       await A.play(clip, {
         onEvent: (ev) => {
-          if (ev !== 'spar' || this.exchanging) return
+          if ((ev !== 'spar' && ev !== 'impact') || this.exchanging) return
           if (parry) {
             D.play('parry')
             sfx.spar(this._pan(D))
@@ -662,11 +720,12 @@ export class Arena {
     const A = side === 'player' ? this.player : this.bot
     const D = side === 'player' ? this.bot : this.player
     const dir = A.facing
-    const color = '#' + A.mats.band.color.getHexString()
+    const color = A.accentHex
     const homeA = this._home(A)
     const homeD = this._home(D)
     const onImpact = hooks.onImpact || (() => {})
-    const hits = Math.max(1, plan.hits || 1)
+    let hits = Math.max(1, plan.hits || 1)
+    const flights = []
     const special = ['pawnStorm', 'knightLeap', 'bishopCyclone', 'rookCharge', 'queenStorm', 'kingSlam', 'finisher', 'energyBlast'].includes(plan.action)
 
     // прекъсваме "фитнеса" и връщаме бойците по местата им
@@ -748,6 +807,10 @@ export class Arena {
         this.quake(A.root.position.x + dir * 0.6)
       }
       if (ev === 'aura') this.aura(A, color, 0.9)
+      if (ev === 'vanish') {
+        sfx.whoosh(0.8, this._pan(A))
+        this.smoke(A.point('hips'))
+      }
     }
     const done = () => onImpact({ index: 0, last: true, plan })
 
@@ -756,7 +819,7 @@ export class Arena {
       case 'advance':
       case 'march': {
         sfx.move()
-        await Promise.all([A.play(plan.action === 'march' ? 'march' : 'advance'), A.moveTo(homeA + dir * 0.3, 0.42)])
+        await Promise.all([A.play(plan.action === 'march' ? 'march' : 'advance', { onEvent: common }), A.moveTo(homeA + dir * 0.3, 0.42)])
         await A.moveTo(homeA, 0.3)
         return done()
       }
@@ -774,13 +837,13 @@ export class Arena {
       case 'sidestep': {
         this.drift(THREE.MathUtils.clamp(this.stageTarget.angle + (Math.random() < 0.5 ? -0.45 : 0.45), -0.65, 0.65), { move: false })
         sfx.whoosh(0.4, this._pan(A))
-        await Promise.all([A.play('sidestep'), A.moveTo(homeA + dir * 0.2, 0.3)])
+        await Promise.all([A.play('sidestep', { onEvent: common }), A.moveTo(homeA + dir * 0.2, 0.3)])
         await A.moveTo(homeA, 0.25)
         return done()
       }
       case 'dashIn': {
         sfx.whoosh(0.7, this._pan(A))
-        await Promise.all([A.play('dashIn'), A.moveTo(homeA + dir * 0.6, 0.16, 'out')])
+        await Promise.all([A.play('dashIn', { onEvent: common }), A.moveTo(homeA + dir * 0.6, 0.16, 'out')])
         await A.moveTo(homeA, 0.35)
         return done()
       }
@@ -867,23 +930,42 @@ export class Arena {
           await this.wait(0.3)
         } else if (special) this.aura(A, color, 0.6)
         if (special || plan.isSuper) this.cinematic(plan.action === 'finisher' ? 0.5 : 0.32, plan.action === 'finisher' ? 2.4 : 1.4)
-        await approach(plan.range)
-        await A.play(plan.action, {
+        // стилът на бойеца решава конкретното движение (бокс, муай тай, нинджа...)
+        const clipName = A.clipFor(plan.action)
+        const def = CLIPS[clipName] || CLIPS[plan.action]
+        hits = clipHits(clipName)
+        await approach(def?.range || plan.range)
+        await A.play(clipName, {
           speed: plan.action === 'finisher' ? 0.9 : 1,
           onEvent: (ev, i) => {
+            if (ev === 'vanish') {
+              // нинджа: изчезва в дим и се появява до противника
+              sfx.whoosh(1, this._pan(A))
+              this.smoke(A.point('hips'))
+              A.move?.resolve?.()
+              A.move = null
+              A.root.position.x = D.root.position.x - dir * 1.3
+              this.smoke(A.point('hips'))
+              return
+            }
             common(ev)
-            if (ev === 'jump' && plan.action === 'knightLeap') A.moveTo(D.root.position.x - dir * 1.95, 0.45, 'inout')
+            if (ev === 'jump' && def?.leap) A.moveTo(D.root.position.x - dir * 1.95, 0.45, 'inout')
             if (ev === 'jump' && plan.action === 'finisher') A.moveTo(D.root.position.x - dir * 1.75, 0.4, 'inout')
             if (ev === 'charge') {
               sfx.whoosh(1, this._pan(A))
-              A.moveTo(D.root.position.x - dir * 1.0, 0.12, 'in')
+              A.moveTo(D.root.position.x - dir * (def?.chargeGap || 1.0), 0.13, 'in')
             }
             if (ev === 'impact') {
               sfx.whoosh(0.5, this._pan(A))
               reactTo(i, i >= hits - 1)
             }
+            if (ev === 'throw') {
+              sfx.whoosh(0.6, this._pan(A))
+              flights.push(this.shuriken(A.point('rGlove'), D.point('chest')).then(() => reactTo(i, i >= hits - 1)))
+            }
           },
         })
+        await Promise.all(flights)
         if (plan.reaction === 'ko') {
           await this.wait(0.6)
           return

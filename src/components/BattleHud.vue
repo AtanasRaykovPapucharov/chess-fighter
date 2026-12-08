@@ -37,7 +37,7 @@ const hpColor = (hp) => (hp > 50 ? 'linear-gradient(90deg,#4fe3c1,#a6f5c6)' : hp
   <div class="hud">
     <div v-for="side in ['left', 'right']" :key="side" class="side" :class="side">
       <div class="who row items-center no-wrap">
-        <BotAvatar :colors="props[side].colors" :size="44" />
+        <BotAvatar :colors="props[side].colors" :fstyle="props[side].fstyle" :size="44" show-style />
         <div class="names">
           <div class="name font-display ellipsis">{{ props[side].name }}</div>
           <div class="sub ellipsis">

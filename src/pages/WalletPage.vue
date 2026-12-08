@@ -4,7 +4,14 @@
       <div class="col-12 col-md">
         <div class="text-muted text-weight-bold">{{ $t('wallet.virtual') }}</div>
         <h2 class="font-display title">{{ fmtUsd(wallet.totalUsd) }}</h2>
-        <div class="text-muted text-caption">{{ $t('wallet.disclaimer') }}</div>
+        <div class="row items-center q-gutter-sm">
+          <span class="live chip-soft" :class="wallet.priceSource">
+            <span class="dot" />
+            {{ $t('live.' + wallet.priceSource) }}
+          </span>
+          <span v-if="wallet.pricesUpdatedAt" class="text-caption text-muted">{{ $t('live.updated', { t: updatedText }) }}</span>
+        </div>
+        <div class="text-muted text-caption q-mt-xs">{{ $t('live.disclaimer') }}</div>
       </div>
       <div class="col-12 col-md-auto">
         <div class="faucet glass q-pa-md row items-center no-wrap">
@@ -28,7 +35,10 @@
             <div class="text-weight-bold">{{ COINS[k].name }}</div>
             <div class="text-caption text-muted">{{ fmtUsd(wallet.prices[k], k === 'USDT' ? 4 : 2) }}</div>
           </div>
-          <div class="change" :class="change(k) >= 0 ? 'up' : 'down'">{{ change(k) >= 0 ? '▲' : '▼' }} {{ Math.abs(change(k)).toFixed(2) }}%</div>
+          <div class="change" :class="change(k) >= 0 ? 'up' : 'down'">
+            {{ change(k) >= 0 ? '▲' : '▼' }} {{ Math.abs(change(k)).toFixed(2) }}%
+            <span class="per">{{ $t('live.change24') }}</span>
+          </div>
         </div>
         <SparkLine class="q-my-md" :data="wallet.history[k]" :color="COINS[k].color" />
         <div class="font-display amount">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }} <span class="sym">{{ k }}</span></div>
@@ -65,7 +75,7 @@
           </q-item-section>
           <q-item-section>
             <q-item-label class="text-weight-bold">{{ $t('wallet.types.' + t.type) }}</q-item-label>
-            <q-item-label caption>{{ t.noteKey ? $t(t.noteKey, t.noteParams) : t.note }} · {{ fmtDate(t.ts) }}</q-item-label>
+            <q-item-label caption>{{ t.noteKey ? $t(t.noteKey, { ...t.noteParams, bot: t.noteParams?.botId ? $t('botNames.' + t.noteParams.botId) : t.noteParams?.bot }) : t.note }} · {{ fmtDate(t.ts) }}</q-item-label>
           </q-item-section>
           <q-item-section side>
             <div v-if="t.coin !== 'ALL'" class="tx-amount" :class="t.amount > 0 ? 'pos' : t.amount < 0 ? 'neg' : ''">
@@ -118,10 +128,12 @@ const cooldown = computed(() => {
   const m = Math.floor((s % 3600) / 60)
   return t('wallet.faucetAgain', { h, m })
 })
-const change = (k) => {
-  const h = wallet.history[k]
-  return h.length ? ((h[h.length - 1] - h[0]) / h[0]) * 100 : 0
-}
+const change = (k) => wallet.change24[k] || 0
+const updatedText = computed(() => {
+  void now.value
+  const s = Math.max(0, Math.round((Date.now() - wallet.pricesUpdatedAt) / 1000))
+  return s < 2 ? t('live.justNow') : t('live.secAgo', { n: s })
+})
 const share = (k) => (wallet.totalUsd ? (wallet.usd(k, wallet.balances[k]) / wallet.totalUsd) * 100 : 0)
 
 function claim() {
@@ -165,6 +177,32 @@ function claim() {
     border-radius: 50%;
     background: radial-gradient(circle, color-mix(in srgb, var(--c), transparent 75%), transparent 70%);
   }
+}
+.live {
+  font-size: 0.75rem;
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #888;
+  }
+  &.binance .dot {
+    background: #4fe3a0;
+    box-shadow: 0 0 8px #4fe3a0;
+    animation: pulse-soft 1.2s infinite;
+  }
+  &.binanceRest .dot,
+  &.coingecko .dot {
+    background: #ffc857;
+  }
+  &.sim .dot {
+    background: #ff6b81;
+  }
+}
+.per {
+  opacity: 0.7;
+  font-weight: 600;
+  margin-left: 2px;
 }
 .change {
   font-size: 0.78rem;

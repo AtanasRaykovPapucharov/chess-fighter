@@ -6,6 +6,7 @@ import { ref, computed } from 'vue'
 import { perUserState } from './perUser'
 import { uid } from '@/utils/format'
 import { t } from '@/i18n'
+import { market, startPriceFeed } from '@/services/prices'
 
 export const COINS = {
   BTC: { name: 'Bitcoin', symbol: '₿', color: '#f7a440', decimals: 6, start: 0.01, faucet: 0.0004, vol: 0.004, price: 97250 },
@@ -23,27 +24,16 @@ const defaults = () => ({
   escrow: null,
 })
 
-// ---- симулирани цени (общи за всички)
-const prices = ref(Object.fromEntries(COIN_KEYS.map((k) => [k, COINS[k].price])))
-const history = ref(Object.fromEntries(COIN_KEYS.map((k) => [k, Array.from({ length: 40 }, () => COINS[k].price)])))
-let ticker = null
-function tick() {
-  for (const k of COIN_KEYS) {
-    const c = COINS[k]
-    const drift = (c.price - prices.value[k]) / c.price / 50 // леко връщане към средното
-    const r = (Math.random() - 0.5) * 2 * c.vol + drift
-    prices.value[k] = Math.max(0.0001, prices.value[k] * (1 + r))
-    const h = history.value[k]
-    h.push(prices.value[k])
-    if (h.length > 60) h.shift()
-  }
-}
-// "загряваме" графиките
-for (let i = 0; i < 40; i++) tick()
+// ---- цени в реално време (Binance -> CoinGecko -> симулация), виж services/prices.js
 
 export const useWalletStore = defineStore('wallet', () => {
   const state = perUserState('wallet', defaults)
-  if (!ticker && typeof window !== 'undefined') ticker = setInterval(tick, 4000)
+  startPriceFeed()
+  const prices = computed(() => market.prices)
+  const history = computed(() => market.history)
+  const change24 = computed(() => market.change24)
+  const priceSource = computed(() => market.source)
+  const pricesUpdatedAt = computed(() => market.updatedAt)
 
   const usd = (coin, amount) => (amount || 0) * (prices.value[coin] || 0)
   const balances = computed(() => state.value.balances)
@@ -87,7 +77,7 @@ export const useWalletStore = defineStore('wallet', () => {
     addTx({ type: 'faucet', coin: 'ALL', amount: 0, noteKey: 'tx.faucet' })
   }
 
-  return { state, prices, history, balances, transactions, totalUsd, faucetReadyIn, usd, round, placeBet, settle, claimFaucet }
+  return { state, prices, history, change24, priceSource, pricesUpdatedAt, balances, transactions, totalUsd, faucetReadyIn, usd, round, placeBet, settle, claimFaucet }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useWalletStore, import.meta.hot))

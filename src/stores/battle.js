@@ -29,7 +29,7 @@ export const useBattleStore = defineStore('battle', () => {
     const b = getBot(botId)
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
     const id = uid()
-    const locked = wallet.placeBet(coin, stake, id, 'tx.betVs', { bot: b.name })
+    const locked = wallet.placeBet(coin, stake, id, 'tx.betVs', { bot: b.name, botId: b.id })
     state.value.active = {
       id,
       botId,
@@ -100,7 +100,7 @@ export const useBattleStore = defineStore('battle', () => {
       result,
       battleId: a.id,
       noteKey: result === 'win' ? 'tx.winVs' : result === 'draw' ? 'tx.drawVs' : 'tx.lossVs',
-      noteParams: { bot: b.name },
+      noteParams: { bot: b.name, botId: b.id },
     })
     const mine = a.log.filter((e) => e.side === 'player')
     let streak = 0

@@ -14,6 +14,7 @@ const routes = [
       { path: 'battle', name: 'battle', component: () => import('@/pages/BattlePage.vue') },
       { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
       { path: 'profile', name: 'profile', component: () => import('@/pages/ProfilePage.vue') },
+      { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
     ],
   },
   { path: '/:catchAll(.*)*', component: () => import('@/pages/ErrorNotFound.vue') },

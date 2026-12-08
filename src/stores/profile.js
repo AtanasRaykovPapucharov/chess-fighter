@@ -18,6 +18,7 @@ const defaults = () => ({
   board: { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true },
   defaultMinutes: 3,
   arena: 'random',
+  style: 'mixed',
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
 })

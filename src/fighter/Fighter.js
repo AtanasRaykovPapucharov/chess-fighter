@@ -3,7 +3,8 @@
  * Скелет от вложени групи + собствена система за анимация по ключови пози (poses.js).
  */
 import * as THREE from 'three'
-import { CHANNELS, GUARD, CLIPS } from './poses.js'
+import { CHANNELS, GUARD, CLIPS, STANCES } from './poses.js'
+import { STYLES, styleClip } from './styles.js'
 
 const EASE = {
   linear: (t) => t,
@@ -18,12 +19,24 @@ const WRAP = ['fx', 'fy']
 
 export const DEFAULT_COLORS = { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff' }
 
+/** Облекло на стиловете: кой слот какъв цвят взима */
+const OUTFITS = {
+  mixed: { top: 'primary', sleeve: 'skin', bottom: 'primaryDark', shin: 'primaryDark', trim: 'secondary', shoe: 'secondary', glove: 'band', belt: 'band', headband: 'band', gloveScale: 1, lapels: true, headbandOn: true, hairOn: true, cuffs: true },
+  boxing: { top: 'skin', sleeve: 'skin', bottom: 'primary', shin: 'skin', trim: 'secondary', shoe: 'secondary', glove: 'band', belt: 'secondary', headband: 'band', gloveScale: 1.32, lapels: false, headbandOn: false, hairOn: true, cuffs: true },
+  muaythai: { top: 'skin', sleeve: 'skin', bottom: 'primary', shin: 'skin', trim: 'band', shoe: 'skin', glove: 'band', belt: 'secondary', headband: 'secondary', gloveScale: 1.12, lapels: false, headbandOn: true, hairOn: true, cuffs: true, armbands: true },
+  karate: { top: 'primary', sleeve: 'primary', bottom: 'primary', shin: 'primary', trim: 'primaryDark', shoe: 'skin', glove: 'skin', belt: 'band', headband: 'band', gloveScale: 0.62, lapels: true, headbandOn: true, hairOn: true, cuffs: false },
+  taekwondo: { top: 'primary', sleeve: 'primary', bottom: 'primary', shin: 'primary', trim: 'band', shoe: 'skin', glove: 'skin', belt: 'band', headband: 'band', gloveScale: 0.62, lapels: true, headbandOn: false, hairOn: true, cuffs: false },
+  kungfu: { top: 'primary', sleeve: 'primary', bottom: 'primaryDark', shin: 'primaryDark', trim: 'secondary', shoe: 'dark', glove: 'skin', belt: 'band', headband: 'band', gloveScale: 0.66, lapels: false, headbandOn: false, hairOn: true, cuffs: true },
+  ninja: { top: 'primary', sleeve: 'primary', bottom: 'primary', shin: 'primary', trim: 'primaryDark', shoe: 'primaryDark', glove: 'primaryDark', belt: 'band', headband: 'band', gloveScale: 0.66, lapels: false, headbandOn: true, hairOn: false, hood: true, cuffs: false },
+}
+const SLOTS = ['top', 'sleeve', 'bottom', 'shin', 'trim', 'shoe', 'glove', 'belt', 'headband', 'hood']
+
 function mat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.0, ...opts })
 }
 
 export class Fighter {
-  constructor({ colors = DEFAULT_COLORS, facing = 1 } = {}) {
+  constructor({ colors = DEFAULT_COLORS, facing = 1, style = 'mixed' } = {}) {
     this.root = new THREE.Group()
     this.body = new THREE.Group()
     this.root.add(this.body)
@@ -35,18 +48,20 @@ export class Fighter {
 
     this.mats = {
       skin: mat(colors.skin, { roughness: 0.6 }),
-      primary: mat(colors.primary, { roughness: 0.5 }),
-      primaryDark: mat(new THREE.Color(colors.primary).multiplyScalar(0.72), { roughness: 0.55 }),
-      secondary: mat(colors.secondary, { roughness: 0.45 }),
-      band: mat(colors.band, { roughness: 0.35, emissive: new THREE.Color(colors.band), emissiveIntensity: 0.12 }),
       dark: mat('#1b1733', { roughness: 0.3 }),
       hair: mat(colors.hair || '#2b2040', { roughness: 0.7 }),
       white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
     }
+    for (const k of SLOTS) this.mats[k] = mat('#ffffff', { roughness: 0.5 })
+    this.mats.glove.roughness = 0.35
+    this.mats.belt.emissiveIntensity = 0.12
+    this.parts = { lapels: [], cuffs: [], hair: [], headband: [], hood: [], armbands: [], gloves: [] }
+    this.colors = { ...DEFAULT_COLORS, ...colors }
     this._build()
+    this.setStyle(style)
 
     this.baseZ = 0
-    this.cur = { ...GUARD }
+    this.cur = { ...this.guardPose }
     this.clip = null
     this.time = Math.random() * 10
     this.move = null
@@ -82,18 +97,20 @@ export class Fighter {
 
     const hips = (J.hips = new THREE.Group())
     hipsBase.add(hips)
-    part(cap(0.17, 0.06), M.primaryDark, hips, [0, 0.0, 0], [1.15, 1, 0.85])
-    const belt = part(new THREE.TorusGeometry(0.185, 0.032, 10, 28), M.band, hips, [0, 0.09, 0], [1.1, 0.85, 1])
+    part(cap(0.17, 0.06), M.bottom, hips, [0, 0.0, 0], [1.15, 1, 0.85])
+    const belt = part(new THREE.TorusGeometry(0.185, 0.032, 10, 28), M.belt, hips, [0, 0.09, 0], [1.1, 0.85, 1])
     belt.rotation.x = Math.PI / 2
-    part(new THREE.BoxGeometry(0.07, 0.16, 0.03), M.band, hips, [0.08, 0.0, 0.17]).rotation.z = 0.25
+    part(new THREE.BoxGeometry(0.07, 0.16, 0.03), M.belt, hips, [0.08, 0.0, 0.17]).rotation.z = 0.25
 
     const spine = (J.spine = new THREE.Group())
     spine.position.y = 0.08
     hips.add(spine)
-    part(cap(0.2, 0.24), M.primary, spine, [0, 0.29, 0], [1.18, 1, 0.82])
+    part(cap(0.2, 0.24), M.top, spine, [0, 0.29, 0], [1.18, 1, 0.82])
     // ревери на кимоното
-    part(new THREE.BoxGeometry(0.05, 0.3, 0.02), M.secondary, spine, [0.05, 0.33, 0.16]).rotation.z = -0.45
-    part(new THREE.BoxGeometry(0.05, 0.3, 0.02), M.secondary, spine, [-0.05, 0.33, 0.16]).rotation.z = 0.45
+    this.parts.lapels.push(part(new THREE.BoxGeometry(0.05, 0.3, 0.02), M.trim, spine, [0.05, 0.33, 0.16]))
+    this.parts.lapels[0].rotation.z = -0.45
+    this.parts.lapels.push(part(new THREE.BoxGeometry(0.05, 0.3, 0.02), M.trim, spine, [-0.05, 0.33, 0.16]))
+    this.parts.lapels[1].rotation.z = 0.45
 
     const neck = (J.neck = new THREE.Group())
     neck.position.y = 0.55
@@ -111,23 +128,32 @@ export class Fighter {
       head.add(hl)
     }
     // лента на главата + опашки
-    const band = part(new THREE.TorusGeometry(0.168, 0.026, 10, 32), M.band, head, [0, 0.07, 0], [1, 1, 1.02])
+    const band = part(new THREE.TorusGeometry(0.168, 0.026, 10, 32), M.headband, head, [0, 0.07, 0], [1, 1, 1.02])
     band.rotation.x = Math.PI / 2 - 0.12
+    this.parts.headband.push(band)
     J.tails = []
     for (const s of [1, -1]) {
       const tail = new THREE.Group()
       tail.position.set(0.04 * s, 0.07, -0.16)
       head.add(tail)
-      part(new THREE.BoxGeometry(0.035, 0.012, 0.2), M.band, tail, [0, 0, -0.1])
+      part(new THREE.BoxGeometry(0.035, 0.012, 0.2), M.headband, tail, [0, 0, -0.1])
       J.tails.push(tail)
+      this.parts.headband.push(tail)
     }
     // кичур коса
     const hair = part(new THREE.SphereGeometry(0.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2.6), M.hair, head, [0, 0.045, -0.02], [1.05, 1.05, 1.07])
     hair.rotation.x = -0.25
+    this.parts.hair.push(hair)
     for (let i = 0; i < 5; i++) {
       const spike = part(new THREE.ConeGeometry(0.045, 0.12, 8), M.hair, head, [(i - 2) * 0.055, 0.2 - Math.abs(i - 2) * 0.02, -0.04])
       spike.rotation.set(-0.7, 0, (i - 2) * -0.3)
+      this.parts.hair.push(spike)
     }
+    // нинджа качулка + маска (очите остават открити)
+    const hoodTop = part(new THREE.SphereGeometry(0.178, 22, 12, 0, Math.PI * 2, 0, 1.3), M.hood, head, [0, 0.004, -0.004], [1.03, 1.09, 1.05])
+    const mask = part(new THREE.SphereGeometry(0.176, 22, 12, 0, Math.PI * 2, 1.68, Math.PI - 1.68), M.hood, head, [0, 0, 0.004], [1.03, 1.09, 1.05])
+    const knot = part(new THREE.SphereGeometry(0.05, 10, 8), M.hood, head, [0, 0.02, -0.18])
+    this.parts.hood.push(hoodTop, mask, knot)
 
     // ръце
     const arm = (side) => {
@@ -136,15 +162,18 @@ export class Fighter {
       sh.position.set(0.27 * s, 0.47, 0)
       sh.rotation.order = 'XZY'
       spine.add(sh)
-      part(sph(0.095), M.primary, sh, [0, -0.01, 0])
-      part(cap(0.068, 0.15), M.skin, sh, [0, -0.15, 0])
+      part(sph(0.095), M.top, sh, [0, -0.01, 0])
+      part(cap(0.068, 0.15), M.sleeve, sh, [0, -0.15, 0])
+      this.parts.armbands.push(part(new THREE.TorusGeometry(0.075, 0.018, 8, 20), M.trim, sh, [0, -0.11, 0]))
+      this.parts.armbands.at(-1).rotation.x = Math.PI / 2
       const el = new THREE.Group()
       el.position.y = -0.29
       sh.add(el)
-      part(sph(0.066), M.skin, el, [0, 0, 0])
-      part(cap(0.06, 0.13), M.skin, el, [0, -0.11, 0])
-      part(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 14), M.secondary, el, [0, -0.2, 0])
-      const glove = part(sph(0.105), M.band, el, [0, -0.29, 0.01], [1, 1.12, 1.15])
+      part(sph(0.066), M.sleeve, el, [0, 0, 0])
+      part(cap(0.06, 0.13), M.sleeve, el, [0, -0.11, 0])
+      this.parts.cuffs.push(part(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 14), M.trim, el, [0, -0.2, 0]))
+      const glove = part(sph(0.105), M.glove, el, [0, -0.29, 0.01], [1, 1.12, 1.15])
+      this.parts.gloves.push(glove)
       J[side + 'Sh'] = sh
       J[side + 'El'] = el
       J[side + 'Glove'] = glove
@@ -159,16 +188,16 @@ export class Fighter {
       hp.position.set(0.11 * s, -0.04, 0)
       hp.rotation.order = 'XZY'
       hipsBase.add(hp)
-      part(cap(0.092, 0.22), M.primaryDark, hp, [0, -0.21, 0])
+      part(cap(0.092, 0.22), M.bottom, hp, [0, -0.21, 0])
       const kn = new THREE.Group()
       kn.position.y = -0.43
       hp.add(kn)
-      part(sph(0.088), M.primaryDark, kn, [0, 0, 0])
-      part(cap(0.078, 0.22), M.primaryDark, kn, [0, -0.19, 0])
+      part(sph(0.088), M.shin, kn, [0, 0, 0])
+      part(cap(0.078, 0.22), M.shin, kn, [0, -0.19, 0])
       const ft = new THREE.Group()
       ft.position.y = -0.42
       kn.add(ft)
-      const shoe = part(new THREE.CapsuleGeometry(0.06, 0.14, 4, 10), M.secondary, ft, [0, -0.02, 0.05])
+      const shoe = part(new THREE.CapsuleGeometry(0.06, 0.14, 4, 10), M.shoe, ft, [0, -0.02, 0.05])
       shoe.rotation.x = Math.PI / 2
       shoe.scale.set(1.15, 1, 0.8)
       J[side + 'Hip'] = hp
@@ -181,14 +210,54 @@ export class Fighter {
   }
 
   setColors(colors) {
+    this.colors = { ...this.colors, ...colors }
+    this._applyOutfit()
+  }
+
+  /** Боен стил: облекло, стойка и коронни движения */
+  setStyle(style = 'mixed') {
+    this.style = STYLES[style] ? style : 'mixed'
+    this.outfit = OUTFITS[STYLES[this.style].outfit] || OUTFITS.mixed
+    this.guardPose = STANCES[this.style] || GUARD
+    this._applyOutfit()
+  }
+
+  clipFor(action) {
+    return styleClip(this.style, action)
+  }
+
+  get accentHex() {
+    return '#' + this.mats.glove.color.getHexString()
+  }
+
+  _applyOutfit() {
+    const c = this.colors
+    const O = this.outfit || OUTFITS.mixed
+    const src = {
+      primary: new THREE.Color(c.primary),
+      primaryDark: new THREE.Color(c.primary).multiplyScalar(0.72),
+      secondary: new THREE.Color(c.secondary),
+      skin: new THREE.Color(c.skin),
+      band: new THREE.Color(c.band),
+      dark: new THREE.Color('#1b1733'),
+    }
     const M = this.mats
-    M.skin.color.set(colors.skin)
-    M.primary.color.set(colors.primary)
-    M.primaryDark.color.set(colors.primary).multiplyScalar(0.72)
-    M.secondary.color.set(colors.secondary)
-    M.band.color.set(colors.band)
-    M.band.emissive.set(colors.band)
-    if (colors.hair) M.hair.color.set(colors.hair)
+    M.skin.color.copy(src.skin)
+    for (const slot of SLOTS) M[slot].color.copy(src[O[slot] || 'primary'] || src.primary)
+    // акцентът свети леко
+    for (const k of ['belt', 'headband']) M[k].emissive.copy(M[k].color)
+    M.glove.emissive.copy(O.glove === 'band' ? M.glove.color : new THREE.Color('#000'))
+    M.glove.emissiveIntensity = O.glove === 'band' ? 0.12 : 0
+    if (c.hair) M.hair.color.set(c.hair)
+    const show = (list, v) => list.forEach((m) => (m.visible = !!v))
+    show(this.parts.lapels, O.lapels)
+    show(this.parts.cuffs, O.cuffs)
+    show(this.parts.hair, O.hairOn)
+    show(this.parts.headband, O.headbandOn)
+    show(this.parts.hood, O.hood)
+    show(this.parts.armbands, O.armbands)
+    const g = O.gloveScale || 1
+    for (const gl of this.parts.gloves) gl.scale.set(g, 1.12 * g, 1.15 * g)
   }
 
   // ------------------------------------------------------------------ animation
@@ -197,7 +266,7 @@ export class Fighter {
    * onEvent(name, index) се вика при събития (impact, release, aura...)
    */
   play(name, { onEvent, speed = 1 } = {}) {
-    const clip = CLIPS[name]
+    const clip = CLIPS[this.clipFor(name)] || CLIPS[name]
     if (!clip) return Promise.resolve()
     if (this.clip?.resolve) this.clip.resolve()
     this.holding = false
@@ -225,7 +294,7 @@ export class Fighter {
     this.clip?.resolve?.()
     this.clip = null
     this.holding = false
-    this.cur = { ...GUARD }
+    this.cur = { ...this.guardPose }
   }
 
   update(dt) {
@@ -237,8 +306,9 @@ export class Fighter {
       c.t += dt * c.speed
       const k = Math.min(1, c.t / key.t)
       const e = (EASE[key.e] || EASE.smooth)(k)
+      const pose = key.p === GUARD ? this.guardPose : key.p
       for (const ch of CHANNELS) {
-        const to = key.p[ch] ?? GUARD[ch]
+        const to = pose[ch] ?? this.guardPose[ch]
         this.cur[ch] = c.from[ch] + (to - c.from[ch]) * e
       }
       if (k >= 1) {
@@ -261,7 +331,7 @@ export class Fighter {
       }
     } else if (!this.holding) {
       // плавно връщане към стойката
-      for (const ch of CHANNELS) this.cur[ch] += (GUARD[ch] - this.cur[ch]) * Math.min(1, dt * 8)
+      for (const ch of CHANNELS) this.cur[ch] += (this.guardPose[ch] - this.cur[ch]) * Math.min(1, dt * 8)
     }
 
     // ----- преместване
@@ -284,10 +354,10 @@ export class Fighter {
     // ----- хит флаш
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt)
     const f = this.flash > 0 ? Math.min(1, this.flash / 0.08) : 0
-    for (const key of ['skin', 'primary', 'primaryDark', 'secondary']) {
+    for (const key of ['skin', 'top', 'sleeve', 'bottom', 'shin', 'hood']) {
       this.mats[key].emissive.setRGB(f, f * 0.95, f * 0.9)
     }
-    this.mats.band.emissiveIntensity = 0.12 + f
+    this.mats.belt.emissiveIntensity = 0.12 + f
   }
 
   apply() {

@@ -5,8 +5,8 @@ import { QUALITY } from '@/engine/combat'
 
 const props = defineProps({
   log: { type: Array, default: () => [] },
-  playerName: { type: String, default: 'Ти' },
-  botName: { type: String, default: 'Бот' },
+  playerName: { type: String, default: 'You' },
+  botName: { type: String, default: 'Bot' },
 })
 const list = ref(null)
 watch(

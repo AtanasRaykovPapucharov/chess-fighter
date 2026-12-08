@@ -18,11 +18,11 @@
     <transition name="page">
       <section v-if="battle.isPlaying" class="resume glass q-pa-lg q-mb-lg row items-center q-col-gutter-md">
         <div class="col-auto">
-          <BotAvatar :colors="battle.bot.colors" :size="64" />
+          <BotAvatar :colors="battle.bot.colors" :fstyle="battle.bot.style" :size="64" />
         </div>
         <div class="col">
           <div class="text-caption text-weight-bold text-accent">{{ $t('lobby.waiting') }}</div>
-          <div class="font-display text-h6">{{ $t('lobby.vs', { name: battle.bot.name }) }}</div>
+          <div class="font-display text-h6">{{ $t('lobby.vs', { name: $t('botNames.' + battle.bot.id) }) }}</div>
           <div class="text-muted">
             {{
               $t('lobby.resumeInfo', {
@@ -54,17 +54,20 @@
       >
         <div class="glow" />
         <div class="row items-center no-wrap q-mb-md">
-          <BotAvatar :colors="b.colors" :size="62" />
+          <BotAvatar :colors="b.colors" :fstyle="b.style" :size="62" />
           <div class="q-ml-md">
-            <div class="font-display name">{{ b.name }}</div>
+            <div class="font-display name">{{ $t('botNames.' + b.id) }}</div>
             <div class="text-muted">{{ $t('bots.' + b.id)[0] }}</div>
           </div>
         </div>
         <div class="row items-center justify-between q-mb-sm">
           <div class="diff">
-            <span v-for="i in 4" :key="i" class="pip" :class="{ on: i <= b.difficulty }" />
+            <span v-for="i in 5" :key="i" class="pip" :class="{ on: i <= b.difficulty }" />
           </div>
-          <div class="chip-soft">ELO {{ b.elo }}</div>
+          <div class="row q-gutter-xs no-wrap">
+            <div class="chip-soft style-chip">{{ STYLES[b.style].icon }} {{ $t('styles.' + b.style) }}</div>
+            <div class="chip-soft">ELO {{ b.elo }}</div>
+          </div>
         </div>
         <div class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
         <div class="row items-center justify-between q-mt-md">
@@ -102,6 +105,7 @@
 <script setup>
 import { ref } from 'vue'
 import BotAvatar from '@/components/BotAvatar.vue'
+import { STYLES } from '@/fighter/styles'
 import BetDialog from '@/components/BetDialog.vue'
 import { BOTS } from '@/engine/bots'
 import { QUALITY } from '@/engine/combat'
@@ -194,8 +198,12 @@ const styles = [
   display: flex;
   gap: 5px;
 }
+.style-chip {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+}
 .pip {
-  width: 22px;
+  width: 18px;
   height: 7px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.1);

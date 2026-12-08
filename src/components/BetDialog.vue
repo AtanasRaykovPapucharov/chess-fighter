@@ -7,6 +7,7 @@ import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
 import ArenaPicker from './ArenaPicker.vue'
 import BoardSettings from './BoardSettings.vue'
+import { STYLES } from '@/fighter/styles'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore } from '@/stores/profile'
@@ -80,11 +81,12 @@ function fight() {
         <!-- противник -->
         <div class="preview-col" :style="{ '--c': bot.colors.band }">
           <div class="preview-box">
-            <FighterPreview v-if="showPreview" :colors="bot.colors" />
+            <FighterPreview v-if="showPreview" :colors="bot.colors" :fstyle="bot.style" />
           </div>
           <div class="bot-info">
-            <div class="font-display text-h6 text-weight-bold">{{ bot.name }}</div>
+            <div class="font-display text-h6 text-weight-bold">{{ $t('botNames.' + bot.id) }}</div>
             <div class="text-muted">{{ $t('bots.' + bot.id)[0] }} · ELO {{ bot.elo }}</div>
+            <div class="chip-soft q-mt-sm">{{ STYLES[bot.style].icon }} {{ $t('styles.' + bot.style) }}</div>
             <div class="quote q-mt-sm">„{{ $t('bots.' + bot.id)[1] }}“</div>
           </div>
         </div>

@@ -7,13 +7,14 @@ import { Fighter } from '@/fighter/Fighter'
 const props = defineProps({
   colors: { type: Object, required: true },
   moves: { type: Boolean, default: true },
+  fstyle: { type: String, default: 'mixed' },
 })
 const host = ref(null)
 let renderer, scene, camera, fighter, raf, ro, timer, last
 let angle = 0.5
 let dragging = false
 let lastX = 0
-const SHOWCASE = ['jab', 'cross', 'hook', 'uppercut', 'frontKick', 'roundhouse', 'knee', 'combo', 'taunt', 'powerUp']
+const SHOWCASE = ['jab', 'cross', 'hook', 'uppercut', 'frontKick', 'roundhouse', 'pawnStorm', 'bishopCyclone', 'rookCharge', 'queenStorm', 'taunt']
 
 function init() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -47,7 +48,7 @@ function init() {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 8, 80), new THREE.MeshBasicMaterial({ color: '#a99cff' }))
   ring.rotation.x = Math.PI / 2
   scene.add(ring)
-  fighter = new Fighter({ colors: props.colors, facing: 1 })
+  fighter = new Fighter({ colors: props.colors, facing: 1, style: props.fstyle })
   scene.add(fighter.root)
   fighter.rim = rim
 
@@ -101,6 +102,11 @@ watch(
     fighter.rim.color.set(c.band)
   },
   { deep: true },
+)
+
+watch(
+  () => props.fstyle,
+  (s) => fighter?.setStyle(s),
 )
 
 defineExpose({

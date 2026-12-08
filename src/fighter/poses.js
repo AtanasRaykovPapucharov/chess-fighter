@@ -375,3 +375,98 @@ Object.assign(CLIPS, {
 })
 
 export const POSES = P
+
+// ============================================================================
+//  БОЙНИ СТИЛОВЕ: бокс, муай тай, карате, таекуондо, кунг-фу, нинджа
+// ============================================================================
+Object.assign(P, {
+  // лакти и клинч (муай тай)
+  elbowWind: g({ lsx: -1.2, lsz: 1.0, lsy: -1.2, lex: -2.4, sy: 0.4 }),
+  elbow: g({ lsx: -1.55, lsz: 0.9, lsy: -1.5, lex: -2.5, sy: -0.8, hry: -0.9, bz: 0.24, nx: 0.2 }),
+  elbowR: g({ rsx: -1.55, rsz: -0.9, rsy: 1.5, rex: -2.5, sy: 0.8, hry: 0.2, bz: 0.26, nx: 0.2 }),
+  clinch: g({ lsx: -2.0, lsz: -0.3, lex: -1.2, rsx: -2.0, rsz: 0.3, rex: -1.2, bz: 0.35, sx: 0.2, nx: 0.2 }),
+  clinchKnee: g({ lsx: -2.0, lsz: -0.3, lex: -1.2, rsx: -2.0, rsz: 0.3, rex: -1.2, bz: 0.38, sx: -0.05, nx: 0.2, rhx: -1.9, rkx: 2.4, rfx: 0.4, by: 0.05 }),
+  muayKick: g({ bry: 1.3, hry: 0.3, sz: 0.6, sx: -0.2, rhx: -0.35, rhz: -1.5, rkx: 0.06, rfx: -0.4, lkx: 0.15, lhz: 0.15, bz: 0.15, lsx: -1.4, lsz: 0.4, lex: -1.9, rsx: 0.5, rsz: -0.4, rex: -0.2 }),
+  flyKnee: g({ by: 0.6, bz: 0.75, rhx: -2.1, rkx: 2.5, lhx: 0.4, lkx: 1.2, lsx: -2.0, rsx: -2.0, lsz: -0.3, rsz: 0.3, lex: -1.0, rex: -1.0, sx: 0.1 }),
+  // странични и брадвени ритници (таекуондо)
+  sideChamber: g({ bry: 1.3, hry: 0.2, rhx: -1.2, rhz: -0.4, rkx: 2.3, sz: 0.3, lkx: 0.25 }),
+  sideKick: g({ bry: 1.45, hry: 0.2, rhx: -0.2, rhz: -1.5, rkx: 0.02, rfx: 0.3, sz: 0.75, bz: 0.22, lkx: 0.15, lsx: -0.6, lsz: 0.8, rsx: -0.2, rsz: -0.4 }),
+  axeUp: g({ rhx: -2.7, rkx: 0.05, sx: -0.35, by: 0.05, lkx: 0.2, lsx: -0.8, rsx: -0.6 }),
+  axeDown: g({ rhx: -1.1, rkx: 0.05, sx: 0.25, bz: 0.28, by: -0.05, lkx: 0.5 }),
+  tornadoUp: g({ by: 0.7, bz: 0.4, fy: Math.PI, lhx: -1.6, lkx: 2.0, rhx: -0.6, rkx: 1.5, lsx: -1.6, rsx: -1.6, lex: -1.5, rex: -1.5 }),
+  tornadoKick: g({ by: 0.55, bz: 0.85, fy: TAU, rhx: -0.35, rhz: -1.55, rkx: 0.05, sz: 0.5, lhx: -1.0, lkx: 1.6, lsx: -0.6, lsz: 0.9 }),
+  // карате
+  chopUp: g({ lsx: -2.9, lsz: 0.5, lex: -1.2, sy: 0.3, hry: -0.2, nx: -0.1 }),
+  chop: g({ lsx: -1.2, lsz: -0.2, lex: -0.1, sy: -0.5, hry: -0.7, bz: 0.24, sx: 0.25, nx: 0.2 }),
+  hikite: g({ rsx: 0.35, rsz: -0.15, rex: -1.9, lsx: -1.5, lex: -0.2, by: -0.18, hry: -0.6, lhx: -0.85, lkx: 0.95, rhx: 0.55, rkx: 0.15 }),
+  karatePunch: g({ rsx: -1.6, rsz: 0.1, rex: -0.04, lsx: 0.35, lsz: 0.15, lex: -1.9, sy: 0.6, hry: 0.1, bz: 0.32, by: -0.2, lhx: -1.0, lkx: 1.05, rhx: 0.6, rkx: 0.1 }),
+  // бокс
+  overhandUp: g({ rsx: -2.7, rsz: -0.6, rex: -1.2, sy: -0.4, by: 0.02 }),
+  overhand: g({ rsx: -1.4, rsz: 0.3, rex: -0.4, sy: 0.9, sx: 0.4, bz: 0.3, by: -0.1, nx: 0.3 }),
+  // кунг-фу – верижни удари
+  chainA: g({ lsx: -1.55, lex: -0.15, rsx: -1.3, rex: -1.3, sx: 0.15, bz: 0.2, hry: 0 }),
+  chainB: g({ rsx: -1.55, rex: -0.15, lsx: -1.3, lex: -1.3, sx: 0.15, bz: 0.2, hry: 0 }),
+  // нинджа
+  throwWind: g({ rsx: -2.6, rsz: -0.4, rex: -1.6, sy: 0.5, hry: 0.2, nx: 0 }),
+  throwRel: g({ rsx: -1.5, rsz: 0.2, rex: -0.1, sy: -0.4, hry: -0.4, bz: 0.15 }),
+  crouchLow: g({ by: -0.4, sx: 0.5, lhx: -1.4, lkx: 2.0, rhx: -0.2, rkx: 1.8, lsx: -0.6, rsx: -0.6, nx: 0.3 }),
+  spinElbow: g({ fy: TAU, rsx: -1.55, rsz: -0.9, rsy: 1.5, rex: -2.5, bz: 0.28, sy: 0.3 }),
+})
+
+// стойки на стиловете
+export const STANCES = {
+  mixed: GUARD,
+  boxing: g({ lsx: -1.05, lsz: 0.2, lex: -2.3, rsx: -0.95, rsz: -0.2, rex: -2.4, sx: 0.18, nx: 0.28, hry: -0.5, lhx: -0.35, lkx: 0.42, rkx: 0.45, rhx: 0.2 }),
+  muaythai: g({ sx: -0.05, lsx: -1.35, lsz: 0.15, lex: -1.9, rsx: -1.15, rsz: -0.15, rex: -2.1, lhx: -0.55, lkx: 0.8, lfx: 0.15, rhx: 0.15, rkx: 0.25, by: -0.04, hry: -0.25, nx: 0.05 }),
+  karate: g({ hry: -0.6, lsx: -1.25, lsz: 0.1, lex: -0.6, rsx: 0.35, rsz: -0.1, rex: -1.9, lhx: -0.85, lkx: 0.9, rhx: 0.55, rkx: 0.15, by: -0.16, sx: 0, nx: 0.05 }),
+  taekwondo: g({ hry: -0.9, sy: -0.2, lsx: -0.8, lex: -1.4, rsx: -0.45, rex: -1.6, lhx: -0.3, lkx: 0.4, rhx: 0.25, rkx: 0.35, by: -0.06 }),
+  kungfu: g({ hry: -0.4, by: -0.22, lhx: -0.9, lkx: 1.3, lfx: 0.3, rhx: 0.2, rkx: 1.1, lsx: -1.5, lsz: 0.2, lex: -0.8, rsx: -0.9, rsz: -0.2, rex: -1.7, sx: 0.1 }),
+  ninja: g({ by: -0.24, sx: 0.35, nx: 0.15, hry: -0.7, lsx: -1.45, lsz: 0.1, lex: -0.35, rsx: -0.6, rsz: -0.4, rex: -2.0, lhx: -0.95, lkx: 1.25, rhx: 0.4, rkx: 1.0 }),
+}
+
+const T = 'throw'
+Object.assign(CLIPS, {
+  // ---- бокс
+  boxFlurry: { range: 'close', keys: [key(P.jabWind, 0.05), key(P.jab, 0.06, 'out', I), key(P.jabWind, 0.05), key(P.jab, 0.06, 'out', I), key(P.crossWind, 0.06), key(P.cross, 0.07, 'out', I), key(P.hookWind, 0.07), key(P.hook, 0.08, 'out', I), key(P.upperCrouch, 0.1), key(P.uppercut, 0.09, 'out', I), key(P.uppercut, 0.1), key(P.guard, 0.25)] },
+  boxRush: { range: 'mid', keys: [key(P.dash, 0.1, 'out', 'charge'), key(P.cross, 0.08, 'out', I), key(P.crossWind, 0.07), key(P.cross, 0.08, 'out', I), key(P.cross, 0.1), key(P.guard, 0.25)] },
+  boxOverhand: { range: 'close', keys: [key(P.overhandUp, 0.16), key(P.overhand, 0.1, 'out', I), key(P.upperCrouch, 0.12), key(P.uppercut, 0.1, 'out', I), key(P.uppercut, 0.12), key(P.guard, 0.28)] },
+  boxWeave: { range: 'close', keys: [key(P.weaveL, 0.12, 'out'), key(P.weaveR, 0.14), key(P.hookWind, 0.07), key(P.hook, 0.08, 'out', I), key(P.upperCrouch, 0.1), key(P.uppercut, 0.09, 'out', I), key(P.uppercut, 0.1), key(P.guard, 0.26)] },
+  boxStorm: { range: 'close', keys: [key(P.jab, 0.06, 'out', I), key(P.crossWind, 0.05), key(P.cross, 0.07, 'out', I), key(P.hookWind, 0.06), key(P.hook, 0.07, 'out', I), key(P.overhandUp, 0.1), key(P.overhand, 0.08, 'out', I), key(P.upperCrouch, 0.09), key(P.uppercut, 0.09, 'out', I), key(P.uppercut, 0.12), key(P.guard, 0.28)] },
+  boxFinisher: { range: 'close', keys: [key(P.jab, 0.06, 'out', I), key(P.cross, 0.07, 'out', I), key(P.hookWind, 0.06), key(P.hook, 0.07, 'out', I), key(P.weaveR, 0.14), key(P.upperCrouch, 0.18), key(P.uppercut, 0.12, 'out', I), key(P.uppercut, 0.45), key(P.guard, 0.3)] },
+  // ---- муай тай
+  elbow: { range: 'close', keys: [key(P.elbowWind, 0.09), key(P.elbow, 0.08, 'out', I), key(P.elbow, 0.08), key(P.guard, 0.24)] },
+  kneeClinch: { range: 'close', keys: [key(P.clinch, 0.12), key(P.clinchKnee, 0.09, 'out', I), key(P.clinch, 0.1), key(P.clinchKnee, 0.09, 'out', I), key(P.clinch, 0.1), key(P.guard, 0.26)] },
+  teep: { range: 'mid', keys: [key(P.frontChamber, 0.12), key(P.frontKick, 0.08, 'out', I), key(P.frontKick, 0.1), key(P.frontChamber, 0.1), key(P.guard, 0.22)] },
+  muayKick: { range: 'mid', keys: [key(P.roundChamber, 0.13), key(P.muayKick, 0.11, 'out', I), key(P.muayKick, 0.12), key(P.roundChamber, 0.12), key(P.guard, 0.26)] },
+  flyingKnee: { range: 'mid', leap: true, keys: [key(P.leapCrouch, 0.14, 'out', 'jump'), key(P.flyKnee, 0.18, 'out', I), key(P.flyKnee, 0.1), key(P.land, 0.14, 'in', 'land'), key(P.guard, 0.24)] },
+  teepCombo: { range: 'mid', keys: [key(P.frontChamber, 0.11), key(P.frontKick, 0.08, 'out', I), key(P.frontChamber, 0.08), key(P.roundChamber, 0.1), key(P.muayKick, 0.1, 'out', I), key(P.muayKick, 0.12), key(P.guard, 0.26)] },
+  elbowStorm: { range: 'close', keys: [key(P.elbow, 0.08, 'out', I), key(P.elbowR, 0.08, 'out', I), key(P.clinch, 0.1), key(P.clinchKnee, 0.08, 'out', I), key(P.roundChamber, 0.1), key(P.muayKick, 0.1, 'out', I), key(P.muayKick, 0.12), key(P.guard, 0.26)] },
+  spinElbow: { range: 'close', keys: [key(P.spinWind, 0.1), key(P.spinElbow, 0.24, 'inout', I), key(P.elbowR, 0.12), key(P.guard, 0.26)] },
+  muayStorm: { range: 'close', keys: [key(P.jab, 0.06, 'out', I), key(P.cross, 0.07, 'out', I), key(P.elbowWind, 0.06), key(P.elbow, 0.07, 'out', I), key(P.clinch, 0.09), key(P.clinchKnee, 0.08, 'out', I), key(P.roundChamber, 0.1), key(P.muayKick, 0.1, 'out', I), key(P.muayKick, 0.12), key(P.guard, 0.26)] },
+  // ---- карате
+  karatePunch: { range: 'close', keys: [key(P.hikite, 0.1), key(P.karatePunch, 0.07, 'out', I), key(P.karatePunch, 0.14), key(P.guard, 0.26)] },
+  chop: { range: 'close', keys: [key(P.chopUp, 0.12), key(P.chop, 0.08, 'out', I), key(P.chop, 0.1), key(P.guard, 0.24)] },
+  maeGeri: { range: 'mid', keys: [key(P.frontChamber, 0.1), key(P.frontKick, 0.07, 'out', I), key(P.frontChamber, 0.08), key(P.guard, 0.22)] },
+  karateCombo: { range: 'close', keys: [key(P.hikite, 0.08), key(P.karatePunch, 0.07, 'out', I), key(P.chopUp, 0.09), key(P.chop, 0.07, 'out', I), key(P.frontChamber, 0.09), key(P.frontKick, 0.07, 'out', I), key(P.roundChamber, 0.1), key(P.roundhouse, 0.1, 'out', I), key(P.roundhouse, 0.1), key(P.guard, 0.26)] },
+  oiZuki: { range: 'mid', keys: [key(P.hikite, 0.1, 'out', 'charge'), key(P.karatePunch, 0.08, 'out', I), key(P.frontChamber, 0.1), key(P.frontKick, 0.08, 'out', I), key(P.frontKick, 0.1), key(P.guard, 0.26)] },
+  karateStorm: { range: 'close', keys: [key(P.karatePunch, 0.07, 'out', I), key(P.chopUp, 0.08), key(P.chop, 0.07, 'out', I), key(P.frontChamber, 0.08), key(P.frontKick, 0.07, 'out', I), key(P.roundChamber, 0.09), key(P.roundhouse, 0.09, 'out', I), key(P.spinWind, 0.08), key(P.spinFist, 0.2, 'inout', I), key(P.guard, 0.28)] },
+  // ---- таекуондо
+  sideKick: { range: 'mid', keys: [key(P.sideChamber, 0.12), key(P.sideKick, 0.09, 'out', I), key(P.sideKick, 0.12), key(P.sideChamber, 0.1), key(P.guard, 0.24)] },
+  axeKick: { range: 'mid', keys: [key(P.axeUp, 0.2, 'out'), key(P.axeDown, 0.08, 'in', I), key(P.axeDown, 0.1), key(P.guard, 0.24)] },
+  tkdFlurry: { range: 'mid', keys: [key(P.roundChamber, 0.1), key(P.roundhouse, 0.08, 'out', I), key(P.roundChamber, 0.08), key(P.roundhouse, 0.08, 'out', I), key(P.sideChamber, 0.09), key(P.sideKick, 0.08, 'out', I), key(P.sideKick, 0.1), key(P.guard, 0.26)] },
+  spinHook: { range: 'mid', keys: [key(P.spinWind, 0.1), key(P.spinKick, 0.24, 'inout', I), key(P.roundhouse, 0.1), key(P.guard, 0.26)] },
+  tornadoKick: { range: 'leap', leap: true, keys: [key(P.leapCrouch, 0.14, 'out', 'jump'), key(P.tornadoUp, 0.16), key(P.tornadoKick, 0.14, 'out', I), key(P.tornadoKick, 0.08), key(P.land, 0.14, 'in', 'land'), key(P.guard, 0.24)] },
+  sideKickRush: { range: 'far', keys: [key(P.dash, 0.08, 'out', 'charge'), key(P.sideChamber, 0.1), key(P.sideKick, 0.08, 'out', I), key(P.axeUp, 0.16), key(P.axeDown, 0.08, 'in', I), key(P.axeDown, 0.1), key(P.guard, 0.26)] },
+  tkdStorm: { range: 'mid', keys: [key(P.roundChamber, 0.09), key(P.roundhouse, 0.08, 'out', I), key(P.sideChamber, 0.08), key(P.sideKick, 0.08, 'out', I), key(P.spinWind, 0.08), key(P.spinKick, 0.2, 'inout', I), key(P.axeUp, 0.14), key(P.axeDown, 0.08, 'in', I), key(P.axeDown, 0.1), key(P.guard, 0.26)] },
+  // ---- кунг-фу
+  chainPunch: { range: 'close', keys: [key(P.chainA, 0.05, 'out', I), key(P.chainB, 0.05, 'out', I), key(P.chainA, 0.05, 'out', I), key(P.chainB, 0.05, 'out', I), key(P.chainA, 0.05, 'out', I), key(P.chainB, 0.06, 'out', I), key(P.chainB, 0.12), key(P.guard, 0.25)] },
+  palmRush: { range: 'far', keys: [key(P.dash, 0.08, 'out', 'charge'), key(P.cross, 0.08, 'out', I), key(P.chopUp, 0.1), key(P.chop, 0.07, 'out', I), key(P.chop, 0.1), key(P.guard, 0.25)] },
+  chopSpin: { range: 'close', keys: [key(P.spinWind, 0.1), key(P.spinFist, 0.22, 'inout', I), key(P.chopUp, 0.08), key(P.chop, 0.07, 'out', I), key(P.chop, 0.1), key(P.guard, 0.26)] },
+  kungfuStorm: { range: 'close', keys: [key(P.chainA, 0.05, 'out', I), key(P.chainB, 0.05, 'out', I), key(P.chainA, 0.05, 'out', I), key(P.spinWind, 0.08), key(P.spinKick, 0.2, 'inout', I), key(P.chopUp, 0.09), key(P.chop, 0.07, 'out', I), key(P.chop, 0.1), key(P.guard, 0.26)] },
+  // ---- нинджа
+  shurikenVolley: { range: 'far', keys: [key(P.throwWind, 0.1), key(P.throwRel, 0.07, 'out', T), key(P.throwWind, 0.08), key(P.throwRel, 0.07, 'out', T), key(P.throwWind, 0.08), key(P.throwRel, 0.07, 'out', T), key(P.throwRel, 0.2), key(P.guard, 0.24)] },
+  shuriken: { range: 'far', keys: [key(P.throwWind, 0.12), key(P.throwRel, 0.07, 'out', T), key(P.throwRel, 0.2), key(P.guard, 0.24)] },
+  vanishStrike: { range: 'none', keys: [key(P.crouchLow, 0.14, 'out', 'vanish'), key(P.chopUp, 0.12), key(P.chop, 0.07, 'out', I), key(P.sideChamber, 0.09), key(P.sideKick, 0.08, 'out', I), key(P.sideKick, 0.12), key(P.guard, 0.26)] },
+  ninjaStorm: { range: 'close', keys: [key(P.chopUp, 0.08), key(P.chop, 0.07, 'out', I), key(P.cross, 0.07, 'out', I), key(P.spinWind, 0.07), key(P.spinKick, 0.2, 'inout', I), key(P.crouchLow, 0.1, 'out', 'vanish'), key(P.sideChamber, 0.08), key(P.sideKick, 0.08, 'out', I), key(P.axeUp, 0.13), key(P.axeDown, 0.08, 'in', I), key(P.axeDown, 0.1), key(P.guard, 0.26)] },
+  ninjaHop: { keys: [key(P.crouchLow, 0.1, 'out', 'vanish'), key(P.crouchLow, 0.12), key(P.guard, 0.22)] },
+})

@@ -4,7 +4,7 @@
       <!-- боец -->
       <section class="fighter-card glass">
         <div class="preview-box">
-          <FighterPreview ref="preview" :colors="p.colors" />
+          <FighterPreview ref="preview" :colors="p.colors" :fstyle="p.style || 'mixed'" />
           <div class="preview-hint text-caption">{{ $t('profile.rotate') }}</div>
         </div>
         <div class="q-pa-lg">
@@ -19,6 +19,21 @@
 
           <q-input v-model="p.nickname" outlined dense :label="$t('profile.nickname')" maxlength="18" class="q-mb-sm" />
           <q-input v-model="p.motto" outlined dense :label="$t('profile.motto')" :placeholder="$t('profile.mottoPh')" maxlength="40" class="q-mb-md" />
+
+          <div class="label">{{ $t('styles.title') }}</div>
+          <div class="styles q-mb-md">
+            <button
+              v-for="st in STYLE_IDS"
+              :key="st"
+              type="button"
+              class="style-btn"
+              :class="{ on: (p.style || 'mixed') === st }"
+              @click="pickStyle(st)"
+            >
+              <span class="ico">{{ STYLES[st].icon }}</span>
+              <span>{{ $t('styles.' + st) }}</span>
+            </button>
+          </div>
 
           <div v-for="part in parts" :key="part.key" class="q-mb-sm">
             <div class="label">{{ $t('profile.parts.' + part.key) }}</div>
@@ -63,24 +78,16 @@
           </div>
         </section>
 
-        <!-- дизайн на дъската -->
-        <section class="glass q-pa-lg">
-          <div class="section-title q-mb-md">{{ $t('profile.design') }}</div>
-          <BoardSettings />
-          <div class="section-title q-mt-lg q-mb-md">{{ $t('profile.arena') }}</div>
-          <ArenaPicker v-model="p.arena" />
-        </section>
-
         <!-- история -->
         <section class="glass q-pa-lg">
           <div class="section-title q-mb-md">{{ $t('profile.recent') }}</div>
           <q-list separator>
             <q-item v-for="g in p.history.slice(0, 12)" :key="g.id" class="q-px-none">
               <q-item-section avatar>
-                <BotAvatar :colors="getBot(g.botId).colors" :size="40" />
+                <BotAvatar :colors="getBot(g.botId).colors" :fstyle="getBot(g.botId).style" :size="40" />
               </q-item-section>
               <q-item-section>
-                <q-item-label class="text-weight-bold">{{ g.botName }}</q-item-label>
+                <q-item-label class="text-weight-bold">{{ $t('botNames.' + g.botId) }}</q-item-label>
                 <q-item-label caption>{{ fmtDate(g.date) }} · {{ $t('profile.movesN', { n: g.moves }) }} · {{ $t('reasonShort.' + g.reason) }}</q-item-label>
               </q-item-section>
               <q-item-section side class="text-right">
@@ -126,9 +133,8 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import FighterPreview from '@/components/FighterPreview.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
-import BoardSettings from '@/components/BoardSettings.vue'
-import ArenaPicker from '@/components/ArenaPicker.vue'
 import { t } from '@/i18n'
+import { STYLES, STYLE_IDS } from '@/fighter/styles'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore, FIGHTER_PALETTE } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
@@ -162,6 +168,11 @@ const stats = computed(() => {
     { label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsd(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
   ]
 })
+
+function pickStyle(st) {
+  p.value.style = st
+  setTimeout(() => preview.value?.play('queenStorm'), 80)
+}
 
 async function changePass() {
   try {
@@ -267,6 +278,35 @@ function remove() {
   &.custom .q-icon {
     color: #fff;
     filter: drop-shadow(0 1px 2px #000);
+  }
+}
+.styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.style-btn {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid transparent;
+  transition: all 0.15s;
+  .ico {
+    font-size: 1.05rem;
+  }
+  &:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+  &.on {
+    border-color: var(--cf-secondary);
+    background: rgba(79, 227, 193, 0.1);
   }
 }
 .stats {
