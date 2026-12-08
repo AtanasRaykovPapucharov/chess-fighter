@@ -11,12 +11,15 @@
  *  rhx rhz rkx rfx  – десен крак
  *  by bz bx   – отместване на тялото (височина, напред, встрани)
  *  brx bry    – завъртане на цялото тяло (падане назад / обръщане)
+ *  fx fy      – салто / пирует около таза (TAU = пълно завъртане)
  */
+export const TAU = Math.PI * 2
 export const CHANNELS = [
   'hry', 'sx', 'sy', 'sz', 'nx', 'ny',
   'lsx', 'lsy', 'lsz', 'lex', 'rsx', 'rsy', 'rsz', 'rex',
   'lhx', 'lhz', 'lkx', 'lfx', 'rhx', 'rhz', 'rkx', 'rfx',
   'by', 'bz', 'bx', 'brx', 'bry',
+  'fx', 'fy',
 ]
 
 const ZERO = Object.fromEntries(CHANNELS.map((c) => [c, 0]))
@@ -189,9 +192,11 @@ export const CLIPS = {
   ko: {
     hold: true,
     keys: [
-      { p: P.hitHeavy, t: 0.1, e: 'out' },
-      { p: P.fallBack, t: 0.3 },
+      { p: P.hitHeavy, t: 0.08, e: 'out' },
+      { p: g({ by: 0.75, bz: -0.35, brx: -0.9, sx: -0.5, nx: -0.6, lsz: 1.4, rsz: -1.4, lsx: -0.5, rsx: -0.5, lex: -0.3, rex: -0.3, lhx: -0.8, lkx: 0.6, rhx: -0.3, rkx: 0.9 }), t: 0.32, e: 'out' },
       { p: P.down, t: 0.3, e: 'in', ev: 'land' },
+      { p: g({ ...P.down, by: 0.22 }), t: 0.12, e: 'out' },
+      { p: P.down, t: 0.14, e: 'in' },
       { p: P.down, t: 0.2 },
     ],
   },
@@ -200,5 +205,173 @@ export const CLIPS = {
   bow: { hold: true, keys: [{ p: P.guard, t: 0.2 }, { p: P.bow, t: 0.5, e: 'inout' }, { p: P.bow, t: 0.4 }] },
   getUp: { keys: [{ p: P.kneelUp, t: 0.4 }, { p: P.guard, t: 0.4 }] },
 }
+
+
+// ============================================================================
+//  СПЕЦИАЛНИ ДВИЖЕНИЯ (подпис на всяка фигура) + "жив" бой между ходовете
+// ============================================================================
+Object.assign(P, {
+  // салта / скокове
+  leapCrouch: g({ by: -0.28, sx: 0.45, lkx: 1.3, rkx: 1.3, lhx: -1.0, rhx: -0.5, lsx: 0.5, rsx: 0.5, lex: -0.4, rex: -0.4, nx: 0.3 }),
+  leapTuck: g({ by: 0.85, bz: 0.45, fx: Math.PI, lhx: -2.0, lkx: 2.3, rhx: -2.0, rkx: 2.3, lsx: -1.6, rsx: -1.6, lex: -1.6, rex: -1.6, sx: 0.5, nx: 0.5 }),
+  leapTuck2: g({ by: 0.95, bz: 0.75, fx: TAU, lhx: -2.0, lkx: 2.3, rhx: -2.0, rkx: 2.3, lsx: -1.6, rsx: -1.6, lex: -1.6, rex: -1.6, sx: 0.5, nx: 0.5 }),
+  leapKick: g({ by: 0.42, bz: 1.0, sx: -0.5, lhx: -1.6, lkx: 0.02, lfx: -0.5, rhx: 0.3, rkx: 2.1, lsx: 0.2, lsz: 1.3, rsx: 0.5, rsz: -1.2, lex: -0.3, rex: -0.3, nx: 0.1 }),
+  land: g({ by: -0.22, sx: 0.35, lkx: 1.1, rkx: 1.0, lhx: -0.9, rhx: -0.2, lsz: 0.6, rsz: -0.6, lsx: -0.6, rsx: -0.6 }),
+  backflipUp: g({ by: 0.75, bz: -0.2, fx: -Math.PI, lhx: -1.8, lkx: 2.2, rhx: -1.8, rkx: 2.2, lsx: -2.8, rsx: -2.8, lex: -0.3, rex: -0.3 }),
+  backflipEnd: g({ by: 0.35, bz: -0.3, fx: -TAU, lhx: -0.6, lkx: 0.8, rhx: -0.3, rkx: 0.8, lsx: -2.2, rsx: -2.2, lsz: 0.7, rsz: -0.7 }),
+  // пирует с обратен юмрук
+  spinWind: g({ fy: -0.6, sy: -0.4, lsx: -1.0, lex: -1.9, by: -0.12 }),
+  spinFist: g({ fy: TAU, lsx: -1.45, lsz: 1.1, lsy: 0, lex: -0.1, sy: 0.2, bz: 0.25, nx: 0.0, by: -0.04 }),
+  spinKick: g({ fy: TAU, bry: 0, hry: 0.3, sz: 0.55, rhx: -0.35, rhz: -1.55, rkx: 0.05, rfx: -0.5, lkx: 0.15, lhz: 0.15, bz: 0.25, by: 0.1, lsx: -0.6, lsz: 0.9, rsx: -0.3, rsz: -1.0 }),
+  // таран (топ)
+  chargeLow: g({ sx: 0.75, nx: 0.55, by: -0.18, bz: 0.15, lsx: -1.9, lsz: -0.5, lex: -2.0, rsx: -1.4, rsz: 0.4, rex: -2.1, lhx: -1.1, lkx: 1.2, rhx: 0.6, rkx: 0.4, hry: -0.9 }),
+  shoulder: g({ sx: 0.5, nx: 0.4, by: -0.1, bz: 0.4, sy: -0.6, hry: -1.0, lsx: -0.4, lsz: 0.2, lex: -1.5, rsx: -1.4, rex: -2.0, lhx: -0.8, lkx: 0.6, rhx: 0.7, rkx: 0.2 }),
+  // цар – чук отгоре
+  hammerUp: g({ by: 0.45, bz: 0.25, lsx: -3.0, rsx: -3.0, lsz: -0.3, rsz: 0.3, lex: -0.9, rex: -0.9, sx: -0.35, nx: -0.3, lhx: -1.0, lkx: 1.4, rhx: -0.4, rkx: 1.6 }),
+  hammerDown: g({ by: -0.25, bz: 0.35, lsx: -1.2, rsx: -1.2, lsz: -0.2, rsz: 0.2, lex: -0.2, rex: -0.2, sx: 0.85, nx: 0.6, lhx: -1.0, lkx: 1.3, rhx: 0.2, rkx: 1.1 }),
+  // фитнес на място
+  weaveL: g({ by: -0.2, sx: 0.35, sz: 0.32, bx: 0.08, nx: 0.3 }),
+  weaveR: g({ by: -0.2, sx: 0.35, sz: -0.32, bx: -0.08, nx: 0.3 }),
+  shuffleA: g({ by: -0.05, lhx: -0.55, lkx: 0.45, rhx: 0.3, rkx: 0.7, bz: 0.04 }),
+  shuffleB: g({ by: -0.11, lhx: -0.3, lkx: 0.75, rhx: 0.05, rkx: 0.45, bz: -0.02 }),
+  parry: g({ lsx: -1.5, lsz: -0.6, lex: -1.9, sy: -0.3, bz: -0.06, nx: 0.25 }),
+  sideL: g({ bx: 0.45, by: -0.1, sz: 0.25, lhz: 0.4, rhz: 0.1, lkx: 0.7, rkx: 0.7 }),
+  sideR: g({ bx: -0.45, by: -0.1, sz: -0.25, lhz: -0.1, rhz: -0.4, lkx: 0.7, rkx: 0.7 }),
+  hopUp: g({ by: 0.35, bx: 0.25, lhx: -1.0, lkx: 1.5, rhx: -0.5, rkx: 1.7, lsx: -1.6, rsx: -1.3 }),
+  march: g({ by: -0.02, lhx: -0.9, lkx: 1.1, rhx: 0.2, rkx: 0.3, sx: -0.05 }),
+})
+
+const key = (p, t, e, ev) => ({ p, t, e, ev })
+const I = 'impact'
+
+Object.assign(CLIPS, {
+  // ----- Пешка: "Pawn Storm" – вихрушка от удари
+  pawnStorm: {
+    keys: [
+      key(P.jabWind, 0.06),
+      key(P.jab, 0.06, 'out', I),
+      key(P.crossWind, 0.05),
+      key(P.cross, 0.06, 'out', I),
+      key(P.jabWind, 0.05),
+      key(P.jab, 0.06, 'out', I),
+      key(P.crossWind, 0.05),
+      key(P.cross, 0.06, 'out', I),
+      key(P.upperCrouch, 0.1),
+      key(P.uppercut, 0.1, 'out', I),
+      key(P.uppercut, 0.12),
+      key(P.guard, 0.25),
+    ],
+  },
+  // ----- Кон: "L-Leap" – салто напред + летящ ритник
+  knightLeap: {
+    keys: [
+      key(P.leapCrouch, 0.16, 'out', 'jump'),
+      key(P.leapTuck, 0.17),
+      key(P.leapTuck2, 0.15),
+      key(P.leapKick, 0.1, 'out', I),
+      key(P.leapKick, 0.1),
+      key(P.land, 0.16, 'in', 'land'),
+      key(P.guard, 0.25),
+    ],
+  },
+  // ----- Офицер: "Diagonal Cyclone" – пирует с обратен юмрук + кроше
+  bishopCyclone: {
+    keys: [
+      key(P.spinWind, 0.12),
+      key(P.spinFist, 0.24, 'inout', I),
+      key(P.hookWind, 0.08),
+      key(P.hook, 0.09, 'out', I),
+      key(P.hook, 0.1),
+      key(P.guard, 0.28),
+    ],
+  },
+  // ----- Топ: "Tower Charge" – таран с рамо + отблъскващ ритник
+  rookCharge: {
+    keys: [
+      key(P.chargeLow, 0.16, 'out', 'charge'),
+      key(P.shoulder, 0.1, 'out', I),
+      key(P.frontChamber, 0.12),
+      key(P.frontKick, 0.09, 'out', I),
+      key(P.frontKick, 0.12),
+      key(P.guard, 0.3),
+    ],
+  },
+  // ----- Царица: "Royal Storm" – 5 удара + пирует ритник
+  queenStorm: {
+    keys: [
+      key(P.jab, 0.07, 'out', I),
+      key(P.crossWind, 0.05),
+      key(P.cross, 0.07, 'out', I),
+      key(P.hookWind, 0.06),
+      key(P.hook, 0.07, 'out', I),
+      key(P.upperCrouch, 0.09),
+      key(P.uppercut, 0.09, 'out', I),
+      key(P.roundChamber, 0.1),
+      key(P.spinKick, 0.22, 'inout', I),
+      key(P.roundhouse, 0.12),
+      key(P.guard, 0.3),
+    ],
+  },
+  // ----- Цар: "Royal Slam" – скок и чук отгоре + удар с глава
+  kingSlam: {
+    keys: [
+      key(P.leapCrouch, 0.14, 'out', 'jump'),
+      key(P.hammerUp, 0.18, 'out'),
+      key(P.hammerDown, 0.1, 'in', I),
+      key(P.hammerDown, 0.12, 'linear', 'quake'),
+      key(P.headWind, 0.12),
+      key(P.headbutt, 0.08, 'out', I),
+      key(P.headbutt, 0.1),
+      key(P.guard, 0.3),
+    ],
+  },
+  // ----- Мат: най-дългото комбо
+  finisher: {
+    keys: [
+      key(P.jab, 0.07, 'out', I),
+      key(P.cross, 0.08, 'out', I),
+      key(P.spinWind, 0.08),
+      key(P.spinFist, 0.2, 'inout', I),
+      key(P.upperCrouch, 0.12),
+      key(P.uppercut, 0.1, 'out', I),
+      key(P.leapCrouch, 0.12),
+      key(P.leapTuck, 0.14),
+      key(P.leapTuck2, 0.13),
+      key(P.leapKick, 0.1, 'out', I),
+      key(P.leapKick, 0.25),
+      key(P.land, 0.16, 'in', 'land'),
+      key(P.guard, 0.3),
+    ],
+  },
+  // ----- Рокада: "Fortress" – назад салто + гарда
+  fortress: {
+    keys: [
+      key(P.leapCrouch, 0.12),
+      key(P.backflipUp, 0.2),
+      key(P.backflipEnd, 0.18),
+      key(P.land, 0.14, 'in', 'land'),
+      key(P.guardHigh, 0.14, 'out', 'shield'),
+      key(P.guardHigh, 0.45),
+      key(P.guard, 0.25),
+    ],
+  },
+  backflip: { keys: [key(P.leapCrouch, 0.1), key(P.backflipUp, 0.18), key(P.backflipEnd, 0.16), key(P.land, 0.12, 'in', 'land'), key(P.guard, 0.2)] },
+  // ----- тихи ходове
+  hop: { keys: [key(P.leapCrouch, 0.1), key(P.hopUp, 0.16, 'out'), key(P.sideL, 0.14, 'in', 'land'), key(P.hopUp, 0.14, 'out'), key(P.guard, 0.16, 'in', 'land')] },
+  sidestep: { keys: [key(P.sideL, 0.16, 'out'), key(P.sideL, 0.12), key(P.dash, 0.12), key(P.sideR, 0.16), key(P.guard, 0.18)] },
+  dashIn: { keys: [key(P.dash, 0.08), key(P.chargeLow, 0.14, 'out'), key(P.dash, 0.12), key(P.guard, 0.2)] },
+  march: { keys: [key(P.march, 0.13), key(P.stepB, 0.11), key(P.march, 0.13), key(P.guard, 0.15)] },
+  kingStep: { keys: [key(P.stepA, 0.16), key(P.guardHigh, 0.14), key(P.stepB, 0.14), key(P.guard, 0.18)] },
+  powerStance: { keys: [key(P.powerFlex, 0.22, 'out', 'aura'), key(P.powerFlex, 0.35), key(P.guard, 0.22)] },
+  // ----- "жив" бой между ходовете
+  shuffle: { keys: [key(P.shuffleA, 0.1), key(P.shuffleB, 0.1), key(P.shuffleA, 0.1), key(P.guard, 0.1)] },
+  weave: { keys: [key(P.weaveL, 0.16, 'out'), key(P.weaveR, 0.2), key(P.weaveL, 0.18), key(P.guard, 0.18)] },
+  shadowJab: { keys: [key(P.jab, 0.07, 'out', 'air'), key(P.jabWind, 0.07), key(P.jab, 0.07, 'out', 'air'), key(P.guard, 0.15)] },
+  sparJab: { keys: [key(P.jabWind, 0.06), key(P.jab, 0.07, 'out', 'spar'), key(P.guard, 0.18)] },
+  sparCross: { keys: [key(P.crossWind, 0.08), key(P.cross, 0.08, 'out', 'spar'), key(P.guard, 0.22)] },
+  sparKick: { keys: [key(P.frontChamber, 0.12), key(P.frontKick, 0.08, 'out', 'spar'), key(P.frontChamber, 0.1), key(P.guard, 0.2)] },
+  parry: { keys: [key(P.parry, 0.05, 'out'), key(P.parry, 0.1), key(P.guard, 0.16)] },
+  duck: { keys: [key(P.weaveR, 0.07, 'out'), key(P.weaveR, 0.12), key(P.guard, 0.16)] },
+})
 
 export const POSES = P

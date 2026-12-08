@@ -13,12 +13,12 @@
  *    1. Мат                  -> FINISHER (K.O.)
  *    2. Гаф (blunder)        -> STUMBLE (боецът се препъва, противникът получава крит. шанс)
  *    3. Промоция             -> POWER UP + ENERGY BLAST (хадукен)
- *    4. Рокада               -> GUARD (гард + малко възстановяване)
+ *    4. Рокада               -> FORTRESS (салто назад + гарда + възстановяване)
  *    5. Взимане              -> удар според фигурата, която взима (вж. PIECE_STYLE)
  *    6. Шах (без взимане)    -> тежък удар според фигурата
  *    7. Неточност/грешка     -> WHIFF (замах във въздуха, противникът избягва)
  *    8. Тих силен ход        -> FEINT (финт, натиск, малко щета)
- *    9. Развитие/напредване  -> ADVANCE (стъпка напред)
+ *    9. Тих ход              -> футуърк според фигурата (марш, Г-скок, плъзгане, дяш, аура...)
  *   10. Отстъпление          -> STEP BACK
  *   11. Друго                -> TAUNT / стойка
  *
@@ -57,7 +57,21 @@ export const ACTIONS = {
   combo: { name: "Queen's Fury", bg: 'Комбо на царицата', base: 16, hits: 3, range: 'close' },
   headbutt: { name: 'Crown Headbutt', bg: 'Удар с глава', base: 9, hits: 1, range: 'close' },
   energyBlast: { name: 'Promotion Blast', bg: 'Енергиен заряд', base: 18, hits: 1, range: 'far' },
-  finisher: { name: 'CHECKMATE K.O.', bg: 'Финален удар', base: 40, hits: 4, range: 'close' },
+  finisher: { name: 'CHECKMATE K.O.', bg: 'Финален удар', base: 40, hits: 5, range: 'close' },
+  // ---- специални движения (подпис на фигурата)
+  pawnStorm: { name: 'Pawn Storm', bg: 'Вихрушка от удари', base: 12, hits: 5, range: 'close' },
+  knightLeap: { name: 'L-Leap Flip Kick', bg: 'Салто + летящ ритник', base: 15, hits: 1, range: 'leap' },
+  bishopCyclone: { name: 'Diagonal Cyclone', bg: 'Пирует + кроше', base: 13, hits: 2, range: 'close' },
+  rookCharge: { name: 'Tower Charge', bg: 'Таран с рамо + ритник', base: 15, hits: 2, range: 'close' },
+  queenStorm: { name: 'Royal Storm', bg: '5-ударна буря', base: 18, hits: 5, range: 'close' },
+  kingSlam: { name: 'Royal Slam', bg: 'Скок и чук отгоре', base: 13, hits: 2, range: 'close' },
+  fortress: { name: 'Fortress Flip', bg: 'Салто назад + гарда', base: 0, hits: 0, range: 'none' },
+  march: { name: 'Pawn March', bg: 'Маршова стъпка', base: 0, hits: 0, range: 'none' },
+  hop: { name: 'Knight Hop', bg: 'Г-образен скок', base: 0, hits: 0, range: 'none' },
+  sidestep: { name: 'Diagonal Slide', bg: 'Страничен плъзгащ', base: 0, hits: 0, range: 'none' },
+  dashIn: { name: 'Rook Dash', bg: 'Рязко скъсяване', base: 0, hits: 0, range: 'none' },
+  powerStance: { name: 'Queen Aura', bg: 'Аура на царицата', base: 0, hits: 0, range: 'none' },
+  kingStep: { name: 'Royal Step', bg: 'Предпазлива стъпка', base: 0, hits: 0, range: 'none' },
   feint: { name: 'Pressure Feint', bg: 'Финт и натиск', base: 2, hits: 1, range: 'mid' },
   advance: { name: 'Step In', bg: 'Стъпка напред', base: 0, hits: 0, range: 'none' },
   stepBack: { name: 'Step Back', bg: 'Отстъпление', base: 0, hits: 0, range: 'none' },
@@ -69,13 +83,16 @@ export const ACTIONS = {
 
 /** "Бойният стил" на всяка фигура: [лек удар, тежък удар, удар при шах] */
 const PIECE_STYLE = {
-  p: ['jab', 'cross', 'uppercut'],
-  n: ['knee', 'flyingKick', 'flyingKick'],
-  b: ['hook', 'uppercut', 'uppercut'],
-  r: ['cross', 'frontKick', 'frontKick'],
-  q: ['combo', 'combo', 'roundhouse'],
-  k: ['headbutt', 'headbutt', 'roundhouse'],
+  p: ['jab', 'pawnStorm', 'uppercut'],
+  n: ['knee', 'knightLeap', 'knightLeap'],
+  b: ['hook', 'bishopCyclone', 'bishopCyclone'],
+  r: ['cross', 'rookCharge', 'rookCharge'],
+  q: ['queenStorm', 'queenStorm', 'queenStorm'],
+  k: ['headbutt', 'kingSlam', 'roundhouse'],
 }
+
+/** Тихи ходове – "футуърк" в стила на фигурата */
+const PIECE_FOOTWORK = { p: 'march', n: 'hop', b: 'sidestep', r: 'dashIn', q: 'powerStance', k: 'kingStep' }
 
 export const PIECE_NAMES = { p: 'Пешка', n: 'Кон', b: 'Офицер', r: 'Топ', q: 'Царица', k: 'Цар' }
 
@@ -115,23 +132,20 @@ export function resolveExchange(a, atkIn, defIn) {
     attack = false
   } else if (a.isPromotion) action = 'energyBlast'
   else if (a.isCastle) {
-    action = 'guard'
+    action = 'fortress'
     attack = false
   } else if (a.isCapture) {
-    const heavy = capturedPawns >= 5 || a.isCheck || ['brilliant', 'great'].includes(a.quality)
+    const heavy = capturedPawns >= 3 || a.isCheck || ['brilliant', 'great'].includes(a.quality)
     action = heavy ? style[1] : style[0]
     if (a.isCheck) action = style[2]
   } else if (a.isCheck) action = style[2]
   else if (['inaccuracy', 'mistake'].includes(a.quality)) action = 'whiff'
   else if (goodMove && (swing > 0.02 || a.threat || a.isFork || a.quality === 'brilliant')) action = 'feint'
-  else if (a.isDevelopment || a.advance > 0 || a.centralization > 0) {
-    action = 'advance'
-    attack = false
-  } else if (a.advance < 0) {
-    action = 'stepBack'
+  else if (a.advance < 0 && !a.isDevelopment && a.piece !== 'q') {
+    action = a.piece === 'n' ? 'hop' : 'stepBack'
     attack = false
   } else {
-    action = 'taunt'
+    action = PIECE_FOOTWORK[a.piece] || 'advance'
     attack = false
   }
   if (action === 'whiff') attack = false
@@ -199,7 +213,7 @@ export function resolveExchange(a, atkIn, defIn) {
     tags.push('ОТВОРЕНА ГАРДА')
   }
   if (a.quality === 'blunder' && a.isCapture) def.opening = true
-  if (action === 'guard') {
+  if (action === 'guard' || action === 'fortress') {
     atk.guard = Math.min(3, atk.guard + 2)
     heal = 4
     tags.push('ГАРДА +2')

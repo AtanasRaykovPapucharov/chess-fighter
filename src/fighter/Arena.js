@@ -7,7 +7,7 @@ import { Fighter } from './Fighter.js'
 import { sfx } from './sfx.js'
 
 const NEUTRAL = 1.25 // половината разстояние между бойците в покой
-const RANGE = { close: 0.62, mid: 0.82, far: null, none: null }
+const RANGE = { close: 0.62, mid: 0.82, leap: 1.15, far: null, none: null }
 
 // ----------------------------------------------------------------- текстури
 function canvasTex(w, h, draw) {
@@ -64,6 +64,8 @@ export class Arena {
     this.hitStop = 0
     this.slowMo = 0
     this.effects = []
+    this.ambientOn = true
+    this.exchanging = false
     this.shakeAmt = 0
     this.zoom = 0
     this.zoomTarget = 0
@@ -151,12 +153,13 @@ export class Arena {
     s.add(fill)
 
     // ринг – кръгла платформа с шахматна повърхност
-    const checker = canvasTex(1024, 1024, (g, w) => {
+    const checker = this._checker('#5b55a6', '#3d3a7a')
+    this._checkerDraw = (light, dark) => canvasTex(1024, 1024, (g, w) => {
       const n = 8
       const sz = w / n
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n; j++) {
-          g.fillStyle = (i + j) % 2 ? '#3d3a7a' : '#5b55a6'
+          g.fillStyle = (i + j) % 2 ? dark : light
           g.fillRect(i * sz, j * sz, sz, sz)
           g.strokeStyle = 'rgba(255,255,255,0.06)'
           g.lineWidth = 4
@@ -168,12 +171,14 @@ export class Arena {
       g.fillStyle = grd
       g.fillRect(0, 0, w, w)
     })
+    checker.dispose()
+    const firstTex = this._checkerDraw('#5b55a6', '#3d3a7a')
     const ringR = 4.6
     const platform = new THREE.Mesh(
       new THREE.CylinderGeometry(ringR, ringR + 0.15, 0.22, 72),
       [
         new THREE.MeshStandardMaterial({ color: '#2a2560', roughness: 0.7 }),
-        new THREE.MeshStandardMaterial({ map: checker, roughness: 0.42, metalness: 0.05 }),
+        (this.floorMat = new THREE.MeshStandardMaterial({ map: firstTex, roughness: 0.42, metalness: 0.05 })),
         new THREE.MeshStandardMaterial({ color: '#1b1842' }),
       ],
     )
@@ -253,6 +258,21 @@ export class Arena {
     s.add(this.motes)
   }
 
+  _checker() {
+    return new THREE.Texture()
+  }
+
+  /** Оцветява пода на ринга като избраната тема на дъската */
+  setFloorColors(light, dark) {
+    if (!this.floorMat) return
+    const old = this.floorMat.map
+    // по-тъмни версии на цветовете, за да остане атмосферата
+    const tone = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString()
+    this.floorMat.map = this._checkerDraw(tone(light, 0.62), tone(dark, 0.55))
+    this.floorMat.needsUpdate = true
+    old?.dispose()
+  }
+
   _addBlobShadow(f) {
     const blob = new THREE.Mesh(
       new THREE.PlaneGeometry(1.1, 1.1),
@@ -282,6 +302,7 @@ export class Arena {
     this.bot.root.position.x = NEUTRAL
     this.zoomTarget = 0
     this.focusOverride = null
+    this.ambientOn = true
   }
 
   // ----------------------------------------------------------------- loop
@@ -319,6 +340,7 @@ export class Arena {
     const list = this.effects
     this.effects = []
     for (const e of list) if (e.update(dt, real) !== false) this.effects.push(e)
+    this._ambient(dt)
     this._updateCamera(real)
     const t = performance.now() / 1000
     this.motes.position.y = Math.sin(t * 0.2) * 0.3
@@ -574,53 +596,163 @@ export class Arena {
     return { x: (v.x * 0.5 + 0.5) * el.clientWidth, y: (-v.y * 0.5 + 0.5) * el.clientHeight }
   }
 
+  // ----------------------------------------------------------------- "жив" бой между ходовете
+  _home(f) {
+    return f === this.player ? -NEUTRAL : NEUTRAL
+  }
+  _pan(f) {
+    return Math.max(-1, Math.min(1, f.root.position.x / 2.6))
+  }
+
+  _ambient(dt) {
+    if (!this.ambientOn || this.exchanging || dt === 0) return
+    for (const f of [this.player, this.bot]) {
+      if (f.holding || f.busy || f.sparring) continue
+      f.nextAmbient = (f.nextAmbient ?? 0.8 + Math.random()) - dt
+      if (f.nextAmbient > 0) continue
+      f.nextAmbient = 0.6 + Math.random() * 1.4
+      const other = f === this.player ? this.bot : this.player
+      const home = this._home(f)
+      const r = Math.random()
+      if (r < 0.3) {
+        const off = (Math.random() - 0.35) * 0.4
+        f.play('shuffle')
+        f.moveTo(home + f.facing * off, 0.35)
+      } else if (r < 0.42) f.play('weave')
+      else if (r < 0.54) f.play('shadowJab', { onEvent: () => sfx.whoosh(0.25, this._pan(f)) })
+      else if (r < 0.86 && !other.busy && !other.holding && !other.sparring) this._spar(f, other)
+      else f.play(Math.random() < 0.5 ? 'shuffle' : 'dash')
+    }
+  }
+
+  async _spar(A, D) {
+    A.sparring = D.sparring = true
+    try {
+      const dir = A.facing
+      sfx.whoosh(0.35, this._pan(A))
+      A.play('dash')
+      await A.moveTo(D.root.position.x - dir * 1.3, 0.18, 'out')
+      if (this.exchanging) return
+      const clip = ['sparJab', 'sparJab', 'sparCross', 'sparKick'][Math.floor(Math.random() * 4)]
+      const parry = Math.random() < 0.6
+      await A.play(clip, {
+        onEvent: (ev) => {
+          if (ev !== 'spar' || this.exchanging) return
+          if (parry) {
+            D.play('parry')
+            sfx.spar(this._pan(D))
+            const p = D.point('chest')
+            p.x -= dir * 0.25
+            this.spark(p, '#d8dcff', 0.12)
+          } else {
+            D.play('duck')
+            sfx.whoosh(0.3, this._pan(D))
+          }
+        },
+      })
+      if (this.exchanging) return
+      await A.moveTo(this._home(A) + (Math.random() - 0.5) * 0.15, 0.32)
+    } finally {
+      A.sparring = D.sparring = false
+      A.nextAmbient = 0.5 + Math.random()
+      D.nextAmbient = 0.4 + Math.random()
+    }
+  }
+
+  quake(x) {
+    const geo = new THREE.RingGeometry(0.2, 0.32, 48)
+    const m = new THREE.MeshBasicMaterial({ color: '#ffe8a8', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    const ring = new THREE.Mesh(geo, m)
+    ring.rotation.x = -Math.PI / 2
+    ring.position.set(x, 0.02, 0)
+    this.scene.add(ring)
+    let t = 0
+    this.effects.push({
+      update: (dt, real) => {
+        t += real
+        const k = t / 0.6
+        ring.scale.setScalar(1 + k * 9)
+        m.opacity = 1 - k
+        if (k >= 1) return this._kill(ring), false
+      },
+    })
+    this.dust(x)
+    this.shake(0.8)
+  }
+
   // ----------------------------------------------------------------- хореография
   /**
    * Изиграва един план от combat.js.
    * hooks.onImpact({ index, last, plan }) – вика се при всеки удар (за HUD/HP)
    */
   async exchange(plan, side, hooks = {}) {
+    this.exchanging = true
+    try {
+      await this._exchange(plan, side, hooks)
+    } finally {
+      this.exchanging = false
+      this.player.nextAmbient = 0.5 + Math.random() * 0.6
+      this.bot.nextAmbient = 0.7 + Math.random() * 0.6
+    }
+  }
+
+  async _exchange(plan, side, hooks) {
     const A = side === 'player' ? this.player : this.bot
     const D = side === 'player' ? this.bot : this.player
     const dir = A.facing
     const color = '#' + A.mats.band.color.getHexString()
-    const defColor = '#' + D.mats.band.color.getHexString()
-    const homeA = -NEUTRAL * dir
-    const homeD = NEUTRAL * dir
+    const homeA = this._home(A)
+    const homeD = this._home(D)
     const onImpact = hooks.onImpact || (() => {})
+    const hits = Math.max(1, plan.hits || 1)
+    const special = ['pawnStorm', 'knightLeap', 'bishopCyclone', 'rookCharge', 'queenStorm', 'kingSlam', 'finisher', 'energyBlast'].includes(plan.action)
+
+    // прекъсваме "фитнеса" и връщаме бойците по местата им
+    const settle = []
+    for (const f of [A, D]) {
+      if (f.holding) continue
+      if (Math.abs(f.root.position.x - this._home(f)) > 0.05) settle.push(f.moveTo(this._home(f), 0.14))
+      if (f.clip && !['hitLight', 'hitHeavy', 'knockdown', 'block', 'dodge'].includes(f.clip.name)) f.play('idle')
+    }
+    await Promise.all(settle)
 
     const reactTo = (index, last) => {
       const p = D.point('chest')
       p.x -= dir * 0.15
       let reaction = last ? plan.reaction : 'hitLight'
       if (plan.reaction === 'block') reaction = 'block'
+      const pan = this._pan(D)
       if (reaction === 'block') {
-        sfx.block()
+        sfx.block(pan)
         this.spark(p, '#9fe8ff', 0.4)
         this.shield(D, '#9fe8ff')
         D.play('block')
         D.moveTo(D.root.position.x + dir * 0.08, 0.12, 'out')
       } else if (reaction === 'dodge') {
         D.play('dodge')
+        sfx.whoosh(0.5, pan)
       } else if (reaction !== 'none') {
         const heavy = reaction === 'hitHeavy' || reaction === 'knockdown' || reaction === 'ko'
-        sfx.hit(heavy)
-        this.spark(p, plan.isSuper ? '#ffe066' : color, heavy ? 1.3 : 0.6)
+        sfx.hit(plan.isSuper || reaction === 'ko' ? 'super' : heavy ? 'heavy' : 'light', pan)
+        this.spark(p, plan.isSuper ? '#ffe066' : color, heavy ? 1.3 : last ? 0.7 : 0.45)
         D.hitFlash(heavy ? 1.4 : 1)
-        this.hitStop = heavy ? 0.11 : 0.05
-        this.shake(heavy ? 0.6 : 0.25)
+        this.hitStop = heavy ? 0.12 : last ? 0.06 : 0.035
+        this.shake(heavy ? 0.65 : 0.22)
         if (reaction === 'ko') {
-          this.slowMo = 1.1
+          this.slowMo = 1.2
           this.zoomTarget = 0.4
+          this.ambientOn = false
           sfx.ko()
-          D.play('ko', { onEvent: (ev) => ev === 'land' && (this.dust(D.root.position.x - dir * 0.7), this.shake(0.7)) })
-          D.moveTo(D.root.position.x + dir * 0.5, 0.6, 'out')
+          sfx.crowd(1.4)
+          D.play('ko', { onEvent: (ev) => ev === 'land' && (sfx.land(pan), this.dust(D.root.position.x - dir * 0.7), this.shake(0.7)) })
+          D.moveTo(D.root.position.x + dir * 0.6, 0.7, 'out')
         } else if (reaction === 'knockdown') {
-          D.play('knockdown', { onEvent: (ev) => ev === 'land' && (sfx.land(), this.dust(D.root.position.x - dir * 0.7), this.shake(0.5)) })
-          D.moveTo(D.root.position.x + dir * 0.35, 0.45, 'out')
+          sfx.crowd(0.7)
+          D.play('knockdown', { onEvent: (ev) => ev === 'land' && (sfx.land(pan), this.dust(D.root.position.x - dir * 0.7), this.shake(0.5)) })
+          D.moveTo(D.root.position.x + dir * 0.4, 0.45, 'out')
         } else {
           D.play(reaction === 'hitHeavy' ? 'hitHeavy' : 'hitLight')
-          D.moveTo(D.root.position.x + dir * (heavy ? 0.28 : 0.1), 0.18, 'out')
+          D.moveTo(D.root.position.x + dir * (heavy ? 0.3 : last ? 0.1 : 0.04), 0.16, 'out')
         }
       }
       onImpact({ index, last, plan })
@@ -631,38 +763,86 @@ export class Arena {
       if (!gap) return
       const targetX = D.root.position.x - dir * gap * 2
       if (dir * (targetX - A.root.position.x) > 0.05) {
-        sfx.whoosh()
+        sfx.whoosh(0.6, this._pan(A))
         A.play('dash')
-        await A.moveTo(targetX, 0.22, 'out')
+        await A.moveTo(targetX, 0.18, 'out')
       }
     }
-    const goHome = async () => {
-      await Promise.all([A.moveTo(homeA, 0.35), D.root.position.x !== homeD ? D.moveTo(homeD, 0.45) : null])
+    const goHome = async (flip = false) => {
+      const backD = D.holding ? null : D.moveTo(homeD, 0.45)
+      if (flip && !A.holding) {
+        sfx.jump()
+        await Promise.all([A.play('backflip', { onEvent: (ev) => ev === 'land' && sfx.land(this._pan(A)) }), A.moveTo(homeA, 0.55), backD])
+      } else await Promise.all([A.moveTo(homeA, 0.32), backD])
     }
+    // общи събития от клиповете на атакуващия
+    const common = (ev) => {
+      if (ev === 'jump') sfx.jump()
+      if (ev === 'land') {
+        sfx.land(this._pan(A))
+        this.dust(A.root.position.x)
+      }
+      if (ev === 'quake') {
+        sfx.quake()
+        this.quake(A.root.position.x + dir * 0.6)
+      }
+      if (ev === 'aura') this.aura(A, color, 0.9)
+    }
+    const done = () => onImpact({ index: 0, last: true, plan })
 
     switch (plan.action) {
-      case 'advance': {
+      // ---------------- футуърк (тихи ходове)
+      case 'advance':
+      case 'march': {
         sfx.move()
-        await Promise.all([A.play('advance'), A.moveTo(homeA + dir * 0.18, 0.3)])
-        await A.moveTo(homeA, 0.35)
-        onImpact({ index: 0, last: true, plan })
-        return
+        await Promise.all([A.play(plan.action === 'march' ? 'march' : 'advance'), A.moveTo(homeA + dir * 0.3, 0.42)])
+        await A.moveTo(homeA, 0.3)
+        return done()
       }
       case 'stepBack': {
-        sfx.move()
-        await Promise.all([A.play('stepBack'), A.moveTo(homeA - dir * 0.2, 0.25)])
+        await Promise.all([A.play('stepBack'), A.moveTo(homeA - dir * 0.25, 0.25)])
         await A.moveTo(homeA, 0.3)
-        onImpact({ index: 0, last: true, plan })
-        return
+        return done()
+      }
+      case 'hop': {
+        sfx.jump()
+        await A.play('hop', { onEvent: (ev) => ev === 'land' && sfx.land(this._pan(A)) })
+        return done()
+      }
+      case 'sidestep': {
+        sfx.whoosh(0.4, this._pan(A))
+        await Promise.all([A.play('sidestep'), A.moveTo(homeA + dir * 0.2, 0.3)])
+        await A.moveTo(homeA, 0.25)
+        return done()
+      }
+      case 'dashIn': {
+        sfx.whoosh(0.7, this._pan(A))
+        await Promise.all([A.play('dashIn'), A.moveTo(homeA + dir * 0.6, 0.16, 'out')])
+        await A.moveTo(homeA, 0.35)
+        return done()
+      }
+      case 'powerStance': {
+        sfx.power()
+        await A.play('powerStance', { onEvent: common })
+        return done()
+      }
+      case 'kingStep': {
+        sfx.move()
+        await Promise.all([A.play('kingStep'), A.moveTo(homeA + dir * 0.15, 0.35)])
+        await A.moveTo(homeA, 0.3)
+        return done()
       }
       case 'taunt': {
         await A.play('taunt')
-        onImpact({ index: 0, last: true, plan })
-        return
+        return done()
       }
-      case 'guard': {
-        await A.play('guardUp', {
+      case 'guard':
+      case 'fortress': {
+        sfx.jump()
+        const back = A.moveTo(homeA - dir * 0.12, 0.45)
+        await A.play('fortress', {
           onEvent: (ev) => {
+            common(ev)
             if (ev === 'shield') {
               sfx.shield()
               this.shield(A, '#7fe7ff')
@@ -670,25 +850,25 @@ export class Arena {
             }
           },
         })
-        onImpact({ index: 0, last: true, plan })
-        return
+        await back
+        await A.moveTo(homeA, 0.3)
+        return done()
       }
       case 'stumble': {
         await A.play('stumble', {
           onEvent: () => {
-            sfx.whoosh()
+            sfx.whoosh(0.4)
             this.dust(A.root.position.x + dir * 0.3)
           },
         })
-        onImpact({ index: 0, last: true, plan })
-        return
+        return done()
       }
       case 'whiff': {
         await approach('mid')
         await A.play('whiff', {
           onEvent: (ev) => {
             if (ev === 'impact') {
-              sfx.whoosh()
+              sfx.whoosh(0.8, this._pan(A))
               reactTo(0, true)
             }
           },
@@ -698,6 +878,7 @@ export class Arena {
       }
       case 'energyBlast': {
         sfx.power()
+        this.emit('flash', { color: '#ffe066' })
         await A.play('powerUp', { onEvent: (ev) => ev === 'aura' && this.aura(A, '#ffe066', 1.3) })
         let flight = null
         await A.play('blast', {
@@ -705,32 +886,36 @@ export class Arena {
             if (ev === 'charge') this.aura(A, color, 0.8)
             if (ev === 'release') {
               sfx.blast()
-              const from = A.point('hands')
-              const to = D.point('chest')
-              flight = this.projectile(from, to, color).then(() => reactTo(0, true))
+              flight = this.projectile(A.point('hands'), D.point('chest'), color).then(() => reactTo(0, true))
             }
           },
         })
         await flight
-        await this.wait(0.35)
+        await this.wait(0.3)
         await goHome()
         return
       }
       default: {
-        // всички удари
+        // удари и специални движения
         if (plan.isSuper || plan.action === 'finisher') {
           sfx.power()
           this.aura(A, plan.action === 'finisher' ? '#ffe066' : color, 1.0)
           this.emit('flash', { color: '#ffe066' })
-          await this.wait(0.35)
-        }
+          await this.wait(0.3)
+        } else if (special) this.aura(A, color, 0.6)
         await approach(plan.range)
-        const hits = Math.max(1, plan.hits || 1)
         await A.play(plan.action, {
-          speed: plan.action === 'finisher' ? 0.85 : 1,
+          speed: plan.action === 'finisher' ? 0.9 : 1,
           onEvent: (ev, i) => {
+            common(ev)
+            if (ev === 'jump' && plan.action === 'knightLeap') A.moveTo(D.root.position.x - dir * 1.95, 0.45, 'inout')
+            if (ev === 'jump' && plan.action === 'finisher') A.moveTo(D.root.position.x - dir * 1.75, 0.4, 'inout')
+            if (ev === 'charge') {
+              sfx.whoosh(1, this._pan(A))
+              A.moveTo(D.root.position.x - dir * 1.0, 0.12, 'in')
+            }
             if (ev === 'impact') {
-              sfx.whoosh()
+              sfx.whoosh(0.5, this._pan(A))
               reactTo(i, i >= hits - 1)
             }
           },
@@ -739,8 +924,8 @@ export class Arena {
           await this.wait(0.6)
           return
         }
-        if (plan.reaction === 'knockdown') await this.wait(0.7)
-        await goHome()
+        if (plan.reaction === 'knockdown') await this.wait(0.6)
+        await goHome(special && Math.random() < 0.55)
       }
     }
   }
@@ -748,19 +933,23 @@ export class Arena {
   async intro() {
     this.resetPositions()
     sfx.bell()
-    await Promise.all([this.player.play('taunt'), this.bot.play('taunt')])
+    sfx.crowd(1)
+    this.ambientOn = false
+    await Promise.all([this.player.play('taunt'), this.bot.play('powerStance')])
+    this.ambientOn = true
   }
 
   /** Край на битката: winner = 'player' | 'bot' | 'draw' */
   async finale(winner, { resign = false } = {}) {
+    this.ambientOn = false
+    await Promise.all([!this.player.holding && this.player.moveTo(-NEUTRAL, 0.3), !this.bot.holding && this.bot.moveTo(NEUTRAL, 0.3)])
     if (winner === 'draw') {
-      await Promise.all([this.player.moveTo(-NEUTRAL, 0.3), this.bot.moveTo(NEUTRAL, 0.3)])
       await Promise.all([this.player.play('bow'), this.bot.play('bow')])
       return
     }
     const W = winner === 'player' ? this.player : this.bot
     const L = winner === 'player' ? this.bot : this.player
-    if (resign) {
+    if (resign && !L.holding) {
       await L.play('resign')
       sfx.land()
     }

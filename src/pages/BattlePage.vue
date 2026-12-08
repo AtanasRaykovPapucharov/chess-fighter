@@ -8,8 +8,9 @@
             :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, ...hud.player }"
             :right="{ name: bot.name, sub: hudSub('bot'), colors: bot.colors, thinking, ...hud.bot }"
             :center="a.status === 'playing' ? 'VS' : 'K.O.'"
-            :center-sub="`Ход ${moveNo}`"
+            :center-sub="a.clock ? `${a.minutes} мин · ход ${moveNo}` : `Ход ${moveNo}`"
           />
+          <div v-if="backlog > 1" class="backlog chip-soft"><q-icon name="fast_forward" /> ×{{ backlog }}</div>
         </FighterArena>
       </div>
 
@@ -19,6 +20,17 @@
           <span class="turn-dot" :class="statusClass" />
           <span class="text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
           <q-space />
+          <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
+            {{ premove.from }}→{{ premove.to }}
+          </q-chip>
+          <q-btn flat round dense icon="palette" class="q-mr-xs">
+            <q-tooltip>Дизайн на дъската</q-tooltip>
+            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+              <div class="q-pa-md" style="width: 360px; max-width: 92vw">
+                <BoardSettings compact />
+              </div>
+            </q-menu>
+          </q-btn>
           <q-btn
             flat
             dense
@@ -30,8 +42,21 @@
             class="q-mr-xs"
             @click="getHint"
           />
-          <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? 'Предай се' : ''" :disable="a.status !== 'playing' || busy" @click="resign" />
+          <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? 'Предай се' : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
         </div>
+
+        <ChessClock
+          v-if="a.clock"
+          class="q-mb-sm"
+          :ms="clock[botColor]"
+          :initial="a.clock.initial"
+          :active="clockRunning && sideToMove === botColor"
+          :name="bot.name"
+          :colors="bot.colors"
+          :side="botColor"
+          :thinking="thinking"
+        />
+
         <div class="row no-wrap board-row">
           <EvalBar class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
           <div class="col">
@@ -39,16 +64,34 @@
               :fen="fen"
               :orientation="orientation"
               :turn="orientation"
-              :interactive="myTurn"
+              :interactive="myTurn || premoveMode"
+              :premove="premoveMode"
+              :premove-squares="premove"
               :legal-moves="legalMoves"
               :last-move="a.lastMove"
               :check-square="checkSquare"
               :badge="badge"
               :hint="hint"
+              :theme="boardCfg.theme"
+              :pieces="boardCfg.pieces"
+              :speed="boardCfg.speed"
+              :coords="boardCfg.coords"
               @move="onPlayerMove"
+              @premove="setPremove"
             />
           </div>
         </div>
+
+        <ChessClock
+          v-if="a.clock"
+          class="q-mt-sm"
+          :ms="clock[a.playerColor]"
+          :initial="a.clock.initial"
+          :active="clockRunning && sideToMove === a.playerColor"
+          :name="playerName"
+          :colors="profile.state.colors"
+          :side="a.playerColor"
+        />
       </div>
 
       <!-- ИНФО + ХОДОВЕ -->
@@ -118,13 +161,21 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, markRaw } from 'vue'
+/**
+ * Битката. Шахът и боят текат паралелно:
+ *  - ходът се появява на дъската веднага (без чакане на анимации)
+ *  - анализът тече в отделен worker, а размените се редят в опашка и се анимират подред
+ *  - ако опашката расте (бърза игра), арената ускорява анимациите
+ */
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { Chess } from 'chess.js'
 import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
+import ChessClock from '@/components/ChessClock.vue'
+import BoardSettings from '@/components/BoardSettings.vue'
 import EvalBar from '@/components/EvalBar.vue'
 import MoveFeed from '@/components/MoveFeed.vue'
 import CoinIcon from '@/components/CoinIcon.vue'
@@ -134,6 +185,7 @@ import { useWalletStore } from '@/stores/wallet'
 import { useAuthStore } from '@/stores/auth'
 import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY } from '@/engine/combat'
+import { BOARD_THEMES } from '@/utils/themes'
 import { fmtNum, fmtUsd } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
 
@@ -150,22 +202,29 @@ const a = computed(() => battle.active)
 const bot = computed(() => battle.bot)
 const coinMeta = computed(() => battle.coinMeta)
 const playerName = computed(() => profile.state.nickname || auth.username)
+const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
+const botColor = computed(() => (a.value?.playerColor === 'w' ? 'b' : 'w'))
 
 const arenaRef = ref(null)
 let game = markRaw(new Chess())
 let alive = true
+let fightChain = Promise.resolve()
 
 const fen = ref(game.fen())
 const sideToMove = ref('w')
 const checkSquare = ref(null)
-const busy = ref(true)
+const started = ref(false) // интрото е минало
+const ended = ref(false)
 const thinking = ref(false)
+const backlog = ref(0)
 const badge = ref(null)
 const hint = ref(null)
+const premove = ref(null)
 const hintsLeft = ref(3)
 const hintLoading = ref(false)
 const showResult = ref(false)
 const hud = reactive({ player: { hp: 100, meter: 0, guard: 0 }, bot: { hp: 100, meter: 0, guard: 0 } })
+const clock = reactive({ w: 0, b: 0 })
 
 const REASONS = {
   checkmate: 'Мат – нокаут!',
@@ -174,21 +233,26 @@ const REASONS = {
   threefold: 'Трикратно повторение',
   insufficient: 'Недостатъчен материал',
   fifty: 'Правило на 50-те хода',
+  timeout: 'Времето изтече',
+  'timeout-draw': 'Времето изтече, но противникът няма материал за мат',
 }
 
 const orientation = computed(() => (a.value?.playerColor === 'b' ? 'black' : 'white'))
-const myTurn = computed(() => !!a.value && a.value.status === 'playing' && !busy.value && sideToMove.value === a.value.playerColor)
+const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
+const myTurn = computed(() => playing.value && !thinking.value && sideToMove.value === a.value.playerColor)
+const premoveMode = computed(() => playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
+const clockRunning = computed(() => playing.value && !!a.value?.clock)
 const moveNo = computed(() => Math.floor((a.value?.sans.length || 0) / 2) + 1)
 const statusText = computed(() => {
   if (!a.value) return ''
-  if (a.value.status !== 'playing') return 'Битката приключи'
+  if (a.value.status !== 'playing' || ended.value) return 'Битката приключи'
+  if (!started.value) return 'Бойците излизат на ринга…'
   if (thinking.value) return `${bot.value.name} мисли…`
-  if (busy.value) return 'Ударите летят…'
   return checkSquare.value && myTurn.value ? 'Шах! Защити се' : 'Твой ход'
 })
-const statusClass = computed(() => (a.value?.status !== 'playing' ? 'over' : myTurn.value ? 'mine' : 'wait'))
+const statusClass = computed(() => (!playing.value ? 'over' : myTurn.value ? 'mine' : 'wait'))
 const hudSub = (side) => {
-  const color = side === 'player' ? a.value.playerColor : a.value.playerColor === 'w' ? 'b' : 'w'
+  const color = side === 'player' ? a.value.playerColor : botColor.value
   return color === 'w' ? '♔ Бели' : '♚ Черни'
 }
 
@@ -204,13 +268,54 @@ const canRematch = computed(() => a.value && (wallet.balances[a.value.coin] || 0
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const arena = () => arenaRef.value?.arena
 
+// подът на ринга следва темата на дъската
+watch(
+  () => boardCfg.value.theme,
+  (t) => {
+    const th = BOARD_THEMES[t]
+    if (th) arena()?.setFloorColors(th.light, th.dark)
+  },
+)
+// при опашка от размени – по-бързи анимации
+watch(backlog, (n) => {
+  const A = arena()
+  if (A) A.timeScale = n > 1 ? Math.min(3, 1 + (n - 1) * 0.5) : 1
+})
+// музиката става по-напрегната при малко HP или време
+watch(
+  () => [hud.player.hp, hud.bot.hp, clock.w, clock.b],
+  () => {
+    const lowTime = a.value?.clock && clock[a.value.playerColor] < 20000
+    sfx.setIntensity(hud.player.hp <= 25 || hud.bot.hp <= 25 || lowTime ? 1 : 0)
+  },
+)
+
 // ------------------------------------------------------------ chess helpers
 function legalMoves(from) {
   try {
-    return game.moves({ square: from, verbose: true }).map((m) => ({ to: m.to, promotion: m.promotion }))
+    if (!premoveMode.value) return game.moves({ square: from, verbose: true }).map((m) => ({ to: m.to, promotion: m.promotion }))
+    // премув: ходове "като че ли сме на ход" в текущата позиция
+    const parts = game.fen().split(' ')
+    parts[1] = a.value.playerColor
+    parts[3] = '-'
+    const ghost = new Chess(parts.join(' '), { skipValidation: true })
+    return ghost.moves({ square: from, verbose: true }).map((m) => ({ to: m.to, promotion: m.promotion }))
   } catch {
     return []
   }
+}
+
+function setPremove(pm) {
+  premove.value = pm
+  sfx.ui()
+}
+
+function tryPremove() {
+  const pm = premove.value
+  premove.value = null
+  if (!pm || !myTurn.value) return
+  const ok = legalMoves(pm.from).some((m) => m.to === pm.to)
+  if (ok) onPlayerMove(pm)
 }
 
 function sync() {
@@ -223,49 +328,125 @@ function sync() {
   }
 }
 
-// ------------------------------------------------------------ флоу на битката
+function moveSound(mv) {
+  if (game.inCheck()) sfx.check()
+  else if (mv.captured) sfx.capture()
+  else sfx.move()
+}
+
+// ------------------------------------------------------------ часовник
+let clockTimer = null
+let lastTs = 0
+let lastSave = 0
+let lastTickSec = -1
+
+function startClockLoop() {
+  stopClockLoop()
+  lastTs = performance.now()
+  clockTimer = setInterval(() => {
+    const now = performance.now()
+    const dt = now - lastTs
+    lastTs = now
+    if (!clockRunning.value) return
+    const side = sideToMove.value
+    clock[side] = Math.max(0, clock[side] - dt)
+    // тиктакане при малко време (само за играча)
+    if (side === a.value.playerColor && clock[side] < 10000) {
+      const sec = Math.ceil(clock[side] / 1000)
+      if (sec !== lastTickSec) {
+        lastTickSec = sec
+        sfx.tick(sec <= 5)
+      }
+    }
+    if (now - lastSave > 2000) {
+      lastSave = now
+      battle.saveClock({ w: clock.w, b: clock.b })
+    }
+    if (clock[side] <= 0) onFlag(side)
+  }, 100)
+}
+function stopClockLoop() {
+  clearInterval(clockTimer)
+  clockTimer = null
+}
+
+function onFlag(side) {
+  if (ended.value) return
+  sfx.timeout()
+  arenaRef.value?.shout('TIME OVER', { color: '#ffc857', duration: 1600 })
+  // ако противникът няма материал за мат -> реми (правило на FIDE)
+  const opp = side === 'w' ? 'b' : 'w'
+  const pieces = game
+    .board()
+    .flat()
+    .filter((p) => p && p.color === opp && p.type !== 'k')
+  const cantMate = pieces.length === 0 || (pieces.length === 1 && ['n', 'b'].includes(pieces[0].type))
+  const winner = cantMate ? 'draw' : side === a.value.playerColor ? 'bot' : 'player'
+  finishGame(winner, cantMate ? 'timeout-draw' : 'timeout', { resign: !cantMate })
+}
+
+// ------------------------------------------------------------ флоу
 async function init() {
   if (!a.value) return router.replace('/')
+  ended.value = false
+  started.value = false
+  thinking.value = false
+  backlog.value = 0
+  fightChain = Promise.resolve()
+  badge.value = null
+  hint.value = null
+  premove.value = null
+  hintsLeft.value = 3
+
+  // възстановяване на партията + ходове, чийто бой още не е изигран (напр. след презареждане)
   game = markRaw(new Chess(a.value.startFen))
-  for (const san of a.value.sans) game.move(san)
+  const pending = []
+  a.value.sans.forEach((san, i) => {
+    const before = game.fen()
+    const mv = game.move(san)
+    if (i >= a.value.log.length) pending.push({ before, mv })
+  })
   sync()
   Object.assign(hud.player, a.value.fighters.player)
   Object.assign(hud.bot, a.value.fighters.bot)
-  badge.value = null
-  hint.value = null
-  hintsLeft.value = 3
-  busy.value = true
+  if (a.value.clock) Object.assign(clock, { w: a.value.clock.w, b: a.value.clock.b })
 
   await nextTick()
-  // изчакваме 3D арената
   for (let i = 0; i < 50 && !arena(); i++) await sleep(30)
   const A = arena()
   if (!A || !alive) return
   A.setFighters({ player: profile.state.colors, bot: bot.value.colors })
+  const th = BOARD_THEMES[boardCfg.value.theme]
+  if (th) A.setFloorColors(th.light, th.dark)
   A.resetPositions()
 
   if (a.value.status === 'finished') {
+    ended.value = true
     await A.finale(a.value.result.winner)
     showResult.value = true
     return
   }
+  sfx.startMusic()
   if (!a.value.introDone) {
     arenaRef.value.shout('ROUND 1', { color: '#8b7cff', sub: `${playerName.value} vs ${bot.value.name}`, duration: 1400 })
+    sfx.announce('Round one')
     await A.intro()
-    await sleep(300)
+    await sleep(200)
     arenaRef.value.shout('FIGHT!', { color: '#ff8a7a', duration: 900 })
-    await sleep(700)
+    sfx.announce('Fight!', { pitch: 0.5, rate: 1 })
+    await sleep(500)
     battle.setIntroDone()
   }
   if (!alive) return
+  started.value = true
+  startClockLoop()
+  for (const p of pending) enqueueFight(p.mv.color === a.value.playerColor ? 'player' : 'bot', p.before, p.mv)
   if (game.isGameOver()) return checkEnd()
-  if (game.turn() !== a.value.playerColor) await botTurn()
-  else busy.value = false
+  if (game.turn() !== a.value.playerColor) botTurn()
 }
 
-async function onPlayerMove({ from, to, promotion }) {
+function onPlayerMove({ from, to, promotion }) {
   if (!myTurn.value) return
-  busy.value = true
   hint.value = null
   sfx.unlock()
   const fenBefore = game.fen()
@@ -274,79 +455,94 @@ async function onPlayerMove({ from, to, promotion }) {
     mv = game.move({ from, to, promotion })
   } catch {
     sync()
-    busy.value = false
     return
   }
+  afterMove('player', fenBefore, mv)
+  if (!checkEnd()) botTurn()
+}
+
+function afterMove(side, fenBefore, mv) {
   sync()
-  sfx.move()
-  await processMove('player', fenBefore, mv)
-  if (!alive) return
-  if (await checkEnd()) return
-  await botTurn()
+  moveSound(mv)
+  badge.value = null
+  battle.pushMove({ san: mv.san, fen: game.fen(), lastMove: { from: mv.from, to: mv.to }, clock: a.value.clock ? { w: clock.w, b: clock.b } : null })
+  enqueueFight(side, fenBefore, mv)
 }
 
 async function botTurn() {
-  if (!alive || a.value.status !== 'playing') return
-  busy.value = true
+  if (!playing.value || game.turn() === a.value.playerColor) return
   thinking.value = true
   const b = bot.value
   const fenBefore = game.fen()
   const t0 = performance.now()
+  // управление на времето: не повече от ~1/25 от оставащото
+  let timeMs = b.timeMs
+  if (a.value.clock) timeMs = Math.max(120, Math.min(b.timeMs, clock[botColor.value] / 25))
   let res
   try {
-    res = await engine.bestMove({ fen: fenBefore, depth: b.depth, timeMs: b.timeMs, randomness: b.randomness, blunderRate: b.blunderRate })
+    res = await engine.bestMove({ fen: fenBefore, depth: b.depth, timeMs, randomness: b.randomness, blunderRate: b.blunderRate })
   } catch (e) {
     console.error(e)
   }
-  await sleep(Math.max(0, 450 - (performance.now() - t0)))
+  // малко "човешко" колебание
+  const minThink = a.value.clock ? 250 : 350 + Math.random() * 350
+  await sleep(Math.max(0, minThink - (performance.now() - t0)))
   thinking.value = false
-  if (!alive || !res) return
+  if (!alive || !playing.value || !res || game.fen() !== fenBefore) return
   const mv = game.move({ from: res.from, to: res.to, promotion: res.promotion })
-  sync()
-  sfx.move()
-  await processMove('bot', fenBefore, mv)
-  if (!alive) return
-  if (await checkEnd()) return
-  busy.value = false
+  afterMove('bot', fenBefore, mv)
+  if (!checkEnd() && premove.value) setTimeout(tryPremove, 40)
+}
+
+/** Анализът започва веднага (паралелно), а анимацията се реди в опашката */
+function enqueueFight(side, fenBefore, mv) {
+  backlog.value++
+  const ply = a.value.sans.length - 1
+  const analysisP = engine
+    .analyze({ fen: fenBefore, from: mv.from, to: mv.to, promotion: mv.promotion, timeMs: 380, maxDepth: 4 })
+    .catch((e) => {
+      console.error('analysis failed – fallback', e)
+      return null
+    })
+  fightChain = fightChain
+    .then(() => runFight(side, mv, analysisP, ply))
+    .catch((e) => console.error(e))
+    .finally(() => backlog.value--)
+  return fightChain
+}
+
+function fallbackAnalysis(mv) {
+  return {
+    quality: 'good',
+    piece: mv.piece,
+    captured: mv.captured || null,
+    isCapture: !!mv.captured,
+    isCheck: /\+|#/.test(mv.san),
+    isMate: /#/.test(mv.san),
+    isPromotion: !!mv.promotion,
+    isCastle: /[kq]/.test(mv.flags),
+    wpBefore: 0.5,
+    wpAfter: 0.5,
+    advance: 1,
+    centralization: 0,
+    evalWhite: null,
+    mateIn: null,
+    bestSan: null,
+    cpLoss: 0,
+  }
 }
 
 /** Сърцето: анализ на хода -> бойна размяна -> анимация */
-async function processMove(side, fenBefore, mv) {
+async function runFight(side, mv, analysisP, ply) {
+  const analysis = (await analysisP) || fallbackAnalysis(mv)
+  if (!alive || !a.value) return
   const other = side === 'player' ? 'bot' : 'player'
-  let analysis
-  try {
-    analysis = await engine.analyze({ fen: fenBefore, from: mv.from, to: mv.to, promotion: mv.promotion, timeMs: 380, maxDepth: 4 })
-  } catch (e) {
-    console.error('analysis failed – using a simple fallback', e)
-    analysis = {
-      quality: 'good',
-      piece: mv.piece,
-      captured: mv.captured || null,
-      isCapture: !!mv.captured,
-      isCheck: game.inCheck(),
-      isMate: game.isCheckmate(),
-      isPromotion: !!mv.promotion,
-      isCastle: /[kq]/.test(mv.flags),
-      wpBefore: 0.5,
-      wpAfter: 0.5,
-      advance: 1,
-      centralization: 0,
-      evalWhite: a.value.evalWhite,
-      mateIn: null,
-      bestSan: null,
-      cpLoss: 0,
-    }
-  }
-  if (!alive) return
   const f = a.value.fighters
   const { plan, atk, def } = resolveExchange(analysis, f[side], f[other])
   const q = QUALITY[plan.quality]
-  badge.value = { square: mv.to, text: q.short, color: q.color }
+  if (a.value.sans.length - 1 === ply) badge.value = { square: mv.to, text: q.short, color: q.color }
 
-  battle.commitMove({
-    san: mv.san,
-    fen: game.fen(),
-    lastMove: { from: mv.from, to: mv.to },
+  battle.addExchange({
     evalWhite: analysis.evalWhite,
     mateIn: analysis.mateIn,
     fighters: { [side]: atk, [other]: def },
@@ -373,14 +569,27 @@ async function processMove(side, fenBefore, mv) {
     Object.assign(hud[other], def)
     return
   }
-  // надпис за качеството над атакуващия
   AR.float(side, `${q.short} ${q.label}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
-  if (plan.quality === 'brilliant') AR.shout('BRILLIANT!!', { color: q.color, sub: plan.actionName })
-  else if (plan.isSuper) AR.shout('SUPER!', { color: '#ffd36e', sub: plan.actionName })
-  else if (plan.quality === 'blunder') AR.shout('ГАФ??', { color: q.color, sub: 'гардата е отворена!', duration: 1000 })
+  // при голяма опашка тихите ходове (без удар) се пропускат, за да настигне боят шаха
+  const quiet = !plan.damage && plan.reaction === 'none' && !['fortress', 'energyBlast', 'stumble'].includes(plan.action)
+  if ((backlog.value > 2 && quiet) || (backlog.value > 4 && plan.reaction === 'dodge')) {
+    Object.assign(hud[side], atk)
+    Object.assign(hud[other], def)
+    await sleep(120)
+    return
+  }
+  const special = ['pawnStorm', 'knightLeap', 'bishopCyclone', 'rookCharge', 'queenStorm', 'kingSlam', 'energyBlast', 'fortress'].includes(plan.action)
+  if (plan.quality === 'brilliant') {
+    AR.shout('BRILLIANT!!', { color: q.color, sub: plan.actionName })
+    sfx.announce('Brilliant!')
+  } else if (plan.isSuper) {
+    AR.shout('SUPER!', { color: '#ffd36e', sub: plan.actionName })
+    sfx.announce('Super combo!')
+  } else if (plan.quality === 'blunder') AR.shout('ГАФ??', { color: q.color, sub: 'гардата е отворена!', duration: 1000 })
+  else if (special && backlog.value <= 1) AR.shout(plan.actionName, { color: q.color === '#b9c9a4' ? '#8b7cff' : q.color, duration: 900, small: true })
 
   await A.exchange(plan, side, {
-    onImpact: ({ last, index }) => {
+    onImpact: ({ last }) => {
       if (!alive) return
       if (!last) {
         AR.float(other, 'HIT', { color: '#fff', size: 0.7, part: 'head' })
@@ -396,15 +605,17 @@ async function processMove(side, fenBefore, mv) {
       plan.tags
         .filter((t) => !['K.O.', 'SUPER!'].includes(t))
         .forEach((t, i) => AR.float(side, t, { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (i + 1) }))
-      if (plan.reaction === 'ko') AR.shout('K.O.', { color: '#ff6b81', duration: 2200 })
-      void index
+      if (plan.reaction === 'ko') {
+        AR.shout('K.O.', { color: '#ff6b81', duration: 2200 })
+        sfx.announce('K.O.!', { pitch: 0.45, rate: 0.8 })
+      }
     },
   })
   Object.assign(hud[side], atk)
   Object.assign(hud[other], def)
 }
 
-async function checkEnd() {
+function checkEnd() {
   if (!game.isGameOver()) return false
   let winner = 'draw'
   let reason = 'stalemate'
@@ -414,22 +625,35 @@ async function checkEnd() {
   } else if (game.isThreefoldRepetition()) reason = 'threefold'
   else if (game.isInsufficientMaterial()) reason = 'insufficient'
   else if (game.isDrawByFiftyMoves()) reason = 'fifty'
-  await endBattle(winner, reason)
+  finishGame(winner, reason)
   return true
 }
 
-async function endBattle(winner, reason, resign = false) {
-  busy.value = true
+/** Край: спираме часовника, изчакваме опашката от размени и тогава финал */
+async function finishGame(winner, reason, { resign = false } = {}) {
+  if (ended.value) return
+  ended.value = true
+  thinking.value = false
+  stopClockLoop()
   const res = battle.finish(winner, reason)
+  battle.saveClock({ w: clock.w, b: clock.b })
+  await fightChain
+  if (!alive) return
   const AR = arenaRef.value
-  if (winner === 'draw') AR?.shout('DRAW', { color: '#7ab8ff', sub: REASONS[reason], duration: 1800 })
+  if (winner === 'draw') {
+    AR?.shout('DRAW', { color: '#7ab8ff', sub: REASONS[reason], duration: 1800 })
+    sfx.announce('Draw')
+  }
   await arena()?.finale(winner, { resign })
   if (!alive) return
+  sfx.stopMusic()
   if (res?.result === 'win') {
     sfx.win()
+    sfx.announce('You win!')
     AR?.shout('YOU WIN!', { color: '#4fe3c1', duration: 1600 })
   } else if (res?.result === 'loss') {
     sfx.lose()
+    sfx.announce('You lose')
     AR?.shout('YOU LOSE', { color: '#ff6b81', duration: 1600 })
   }
   await sleep(1300)
@@ -442,16 +666,19 @@ function resign() {
     message: 'Ще загубиш залога си. Сигурен ли си?',
     cancel: { flat: true, label: 'Не, бием се!', noCaps: true },
     ok: { label: 'Предавам се', color: 'negative', unelevated: true, noCaps: true },
-  }).onOk(() => endBattle('bot', 'resign', true))
+  }).onOk(() => finishGame('bot', 'resign', { resign: true }))
 }
 
 async function getHint() {
   if (!myTurn.value || !hintsLeft.value) return
   hintLoading.value = true
   try {
-    const r = await engine.bestMove({ fen: game.fen(), depth: 4, timeMs: 700 })
-    hint.value = { from: r.from, to: r.to }
-    hintsLeft.value--
+    const fenNow = game.fen()
+    const r = await engine.bestMove({ fen: fenNow, depth: 4, timeMs: 600 })
+    if (game.fen() === fenNow) {
+      hint.value = { from: r.from, to: r.to }
+      hintsLeft.value--
+    }
   } finally {
     hintLoading.value = false
   }
@@ -464,11 +691,11 @@ function leave() {
 }
 
 async function rematch() {
-  const { botId, coin, stake, playerColor } = a.value
+  const { botId, coin, stake, playerColor, minutes } = a.value
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    battle.start({ botId, coin, stake, minutes, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
     sfx.coin()
     await init()
   } catch (e) {
@@ -483,6 +710,9 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
+  stopClockLoop()
+  if (a.value?.clock && a.value.status === 'playing') battle.saveClock({ w: clock.w, b: clock.b })
+  sfx.stopMusic()
 })
 </script>
 
@@ -518,6 +748,13 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 220px;
   max-height: 360px;
+}
+.backlog {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  background: rgba(10, 8, 30, 0.6);
 }
 .status-bar {
   padding: 8px 12px;

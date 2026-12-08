@@ -22,7 +22,7 @@ export const useBattleStore = defineStore('battle', () => {
   const bot = computed(() => (state.value.active ? getBot(state.value.active.botId) : null))
   const isPlaying = computed(() => state.value.active?.status === 'playing')
 
-  function start({ botId, color, coin, stake }) {
+  function start({ botId, color, coin, stake, minutes = 0 }) {
     if (isPlaying.value) throw new Error('Вече имаш активна битка.')
     const b = getBot(botId)
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
@@ -48,20 +48,36 @@ export const useBattleStore = defineStore('battle', () => {
       status: 'playing',
       result: null,
       introDone: false,
+      // шахматен часовник (ms за всеки играч); null = без часовник
+      clock: minutes ? { initial: minutes * 60000, w: minutes * 60000, b: minutes * 60000 } : null,
+      minutes: minutes || 0,
     }
     return state.value.active
   }
 
-  function commitMove({ san, fen, entry, fighters, lastMove, evalWhite, mateIn }) {
+  /** Ходът влиза веднага (дъската не чака боя) */
+  function pushMove({ san, fen, lastMove, clock }) {
     const a = state.value.active
     if (!a) return
     a.sans.push(san)
     a.fen = fen
+    a.lastMove = lastMove
+    if (clock && a.clock) Object.assign(a.clock, clock)
+  }
+
+  /** Резултатът от анализа и боя идва по-късно (опашка от размени) */
+  function addExchange({ entry, fighters, evalWhite, mateIn }) {
+    const a = state.value.active
+    if (!a) return
     a.log.push(entry)
     a.fighters = fighters
-    a.lastMove = lastMove
-    a.evalWhite = evalWhite
-    a.mateIn = mateIn
+    if (evalWhite != null) a.evalWhite = evalWhite
+    a.mateIn = mateIn ?? null
+  }
+
+  function saveClock(clock) {
+    const a = state.value.active
+    if (a?.clock && clock) Object.assign(a.clock, { w: Math.max(0, clock.w), b: Math.max(0, clock.b) })
   }
 
   function setIntroDone() {
@@ -120,7 +136,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   const coinMeta = computed(() => (state.value.active ? COINS[state.value.active.coin] : null))
 
-  return { state, active, bot, isPlaying, coinMeta, start, commitMove, setIntroDone, finish, dismiss }
+  return { state, active, bot, isPlaying, coinMeta, start, pushMove, addExchange, saveClock, setIntroDone, finish, dismiss }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useBattleStore, import.meta.hot))

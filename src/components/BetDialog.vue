@@ -7,6 +7,7 @@ import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
+import { useProfileStore } from '@/stores/profile'
 import { fmtUsd, fmtNum } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
 
@@ -17,10 +18,19 @@ const $q = useQuasar()
 const router = useRouter()
 const wallet = useWalletStore()
 const battle = useBattleStore()
+const profile = useProfileStore()
 
 const coin = ref('USDT')
 const pct = ref(10)
 const color = ref('w')
+const minutes = ref(3)
+const TIME_OPTS = [
+  { label: '∞', value: 0 },
+  { label: '1 мин', value: 1 },
+  { label: '2 мин', value: 2 },
+  { label: '3 мин', value: 3 },
+  { label: '5 мин', value: 5 },
+]
 
 const balance = computed(() => wallet.balances[coin.value] || 0)
 const stake = computed(() => wallet.round(coin.value, (balance.value * pct.value) / 100))
@@ -35,6 +45,7 @@ watch(
       // по подразбиране – монетата с най-голяма стойност
       coin.value = COIN_KEYS.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), 'USDT')
       pct.value = 10
+      minutes.value = profile.state.defaultMinutes ?? 3
     }
   },
 )
@@ -42,7 +53,8 @@ watch(
 function fight() {
   try {
     sfx.unlock()
-    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value })
+    profile.state.defaultMinutes = minutes.value
+    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value })
     sfx.coin()
     emit('update:modelValue', false)
     router.push('/battle')
@@ -125,6 +137,14 @@ function fight() {
                 { label: '🎲 Случаен', value: 'random' },
               ]"
             />
+          </div>
+
+          <div>
+            <div class="row justify-between label">
+              <span>Часовник (за всеки играч)</span>
+              <span>{{ minutes ? minutes + ' мин' : 'без ограничение' }}</span>
+            </div>
+            <q-btn-toggle v-model="minutes" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="color-toggle" :options="TIME_OPTS" />
           </div>
 
           <div class="payout row items-center justify-between">

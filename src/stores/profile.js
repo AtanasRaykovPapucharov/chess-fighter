@@ -15,12 +15,16 @@ const defaults = () => ({
   nickname: '',
   motto: 'Шах и удар!',
   colors: { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff', hair: '#2b2040' },
+  board: { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true },
+  defaultMinutes: 3,
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
 })
 
 export const useProfileStore = defineStore('profile', () => {
   const state = perUserState('profile', defaults)
+  // миграция на стари профили (без настройки на дъската)
+  if (!state.value.board) state.value.board = defaults().board
 
   const winRate = computed(() => (state.value.stats.games ? Math.round((state.value.stats.wins / state.value.stats.games) * 100) : 0))
   const level = computed(() => 1 + Math.floor(Math.sqrt(state.value.stats.wins * 3 + state.value.stats.games)))

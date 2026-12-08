@@ -6,8 +6,9 @@
  *  - диалог за промоция
  *  - маркиране на последния ход, шах и значка за качеството на хода
  */
-import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import 'gchessboard'
+import { boardVars, ensurePieceStyles, ANIM_SPEEDS } from '@/utils/themes'
 
 defineOptions({ name: 'ChessBoard' })
 
@@ -22,8 +23,18 @@ const props = defineProps({
   checkSquare: { type: String, default: null },
   badge: { type: Object, default: null }, // { square, text, color }
   hint: { type: Object, default: null }, // { from, to }
+  theme: { type: String, default: 'lavender' },
+  pieces: { type: String, default: 'classic' },
+  speed: { type: String, default: 'fast' },
+  coords: { type: Boolean, default: true },
+  /** true -> ходът се записва като "премув" (изпълнява се, когато дойде редът ти) */
+  premove: Boolean,
+  premoveSquares: { type: Object, default: null }, // { from, to }
 })
-const emit = defineEmits(['move'])
+ensurePieceStyles()
+const themeStyle = computed(() => boardVars(props.theme))
+const animMs = computed(() => String(ANIM_SPEEDS[props.speed]?.ms ?? 110))
+const emit = defineEmits(['move', 'premove'])
 
 const board = ref(null)
 const promo = ref({ open: false, from: null, to: null, color: 'w' })
@@ -38,6 +49,12 @@ function onMoveEnd(e) {
   const legal = props.legalMoves(from).filter((m) => m.to === to)
   if (!legal.length) {
     e.preventDefault()
+    return
+  }
+  if (props.premove) {
+    emit('premove', { from, to, promotion: legal.some((m) => m.promotion) ? 'q' : undefined })
+    // връщаме фигурата – премувът само се маркира
+    requestAnimationFrame(() => board.value && (board.value.fen = props.fen))
     return
   }
   if (legal.some((m) => m.promotion)) {
@@ -80,6 +97,10 @@ function renderMarks() {
     add(props.lastMove.to, 'last')
   }
   if (props.checkSquare) add(props.checkSquare, 'check')
+  if (props.premoveSquares) {
+    add(props.premoveSquares.from, 'premove')
+    add(props.premoveSquares.to, 'premove')
+  }
   if (props.hint) {
     add(props.hint.from, 'hint')
     add(props.hint.to, 'hint')
@@ -89,7 +110,7 @@ function renderMarks() {
   }
 }
 
-watch(() => [props.lastMove, props.checkSquare, props.badge, props.hint], () => nextTick(renderMarks), { deep: true })
+watch(() => [props.lastMove, props.checkSquare, props.badge, props.hint, props.premoveSquares], () => nextTick(renderMarks), { deep: true })
 watch(
   () => props.fen,
   (f) => {
@@ -122,11 +143,13 @@ const PROMO = [
     <g-chess-board
       ref="board"
       class="cf-board"
+      :class="'pieces-' + pieces"
+      :style="themeStyle"
       :interactive="interactive"
       :orientation="orientation"
       :turn="turn"
-      animation-duration="220"
-      coordinates="inside"
+      :animation-duration="animMs"
+      :coordinates="coords ? 'inside' : 'hidden'"
     />
     <q-dialog v-model="promo.open" @hide="cancelPromotion">
       <q-card class="q-pa-md promo-card">
@@ -167,17 +190,6 @@ const PROMO = [
 .cf-board {
   display: block;
   width: 100%;
-  --square-color-light: hsl(248deg 48% 88%);
-  --square-color-dark: hsl(250deg 32% 63%);
-  --square-color-light-hover: hsl(166deg 70% 80%);
-  --square-color-dark-hover: hsl(166deg 50% 55%);
-  --square-color-light-active: hsl(166deg 75% 76%);
-  --square-color-dark-active: hsl(166deg 55% 52%);
-  --outline-color-light-active: hsl(166deg 85% 60% / 95%);
-  --outline-color-dark-active: hsl(166deg 85% 60% / 95%);
-  --outline-color-focus: hsl(260deg 90% 75% / 90%);
-  --move-target-marker-color-dark-square: hsl(250deg 60% 20% / 55%);
-  --move-target-marker-color-light-square: hsl(250deg 60% 25% / 45%);
   --coords-font-family: 'Manrope', sans-serif;
   --coords-font-size: 0.68rem;
   --inner-border-color: transparent;
@@ -208,6 +220,10 @@ const PROMO = [
 }
 .cf-mark.check {
   background: radial-gradient(circle, rgba(255, 70, 100, 0.9) 0%, rgba(255, 70, 100, 0.45) 45%, transparent 72%);
+}
+.cf-mark.premove {
+  background: rgba(122, 184, 255, 0.55);
+  box-shadow: inset 0 0 0 3px rgba(160, 205, 255, 0.95);
 }
 .cf-mark.hint {
   background: rgba(79, 227, 193, 0.45);

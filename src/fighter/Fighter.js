@@ -13,6 +13,9 @@ const EASE = {
   smooth: (t) => t * t * (3 - 2 * t),
 }
 
+const TAU = Math.PI * 2
+const WRAP = ['fx', 'fy']
+
 export const DEFAULT_COLORS = { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff' }
 
 function mat(color, opts = {}) {
@@ -42,6 +45,7 @@ export class Fighter {
     }
     this._build()
 
+    this.baseZ = 0
     this.cur = { ...GUARD }
     this.clip = null
     this.time = Math.random() * 10
@@ -68,9 +72,13 @@ export class Fighter {
     const sph = (r) => new THREE.SphereGeometry(r, 22, 16)
 
     const J = (this.joints = {})
+    // "spinner" – въртене около таза (салта, пируети), без да мести стъпалата при падане
+    const spinner = (J.spinner = new THREE.Group())
+    spinner.position.y = 0.95
+    spinner.rotation.order = 'YXZ'
+    this.body.add(spinner)
     const hipsBase = (J.hipsBase = new THREE.Group())
-    hipsBase.position.y = 0.95
-    this.body.add(hipsBase)
+    spinner.add(hipsBase)
 
     const hips = (J.hips = new THREE.Group())
     hipsBase.add(hips)
@@ -194,7 +202,7 @@ export class Fighter {
     if (this.clip?.resolve) this.clip.resolve()
     this.holding = false
     return new Promise((resolve) => {
-      this.clip = { def: clip, i: 0, t: 0, from: { ...this.cur }, onEvent, resolve, speed, evCount: 0 }
+      this.clip = { name, def: clip, i: 0, t: 0, from: { ...this.cur }, onEvent, resolve, speed: speed * (clip.speed || 1), evCount: 0 }
     })
   }
 
@@ -203,6 +211,10 @@ export class Fighter {
     return new Promise((resolve) => {
       this.move = { from: this.root.position.x, to: x, t: 0, d: Math.max(0.001, duration), ease, resolve }
     })
+  }
+
+  get busy() {
+    return !!this.clip || !!this.move
   }
 
   hitFlash(strength = 1) {
@@ -233,6 +245,13 @@ export class Fighter {
         if (key.ev && c.onEvent) c.onEvent(key.ev, c.evCount++)
         c.i++
         c.t = 0
+        // нормализираме въртенията (салто от 0 до 2π не трябва да се "развива" обратно)
+        for (const ch of WRAP) {
+          let v = this.cur[ch] % TAU
+          if (v > Math.PI) v -= TAU
+          if (v < -Math.PI) v += TAU
+          this.cur[ch] = v
+        }
         c.from = { ...this.cur }
         if (c.i >= c.def.keys.length) {
           this.holding = !!c.def.hold
@@ -294,6 +313,7 @@ export class Fighter {
     J.rFoot.rotation.x = c.rfx - bob * 0.05
     this.body.position.set(c.bx, c.by - bob * 0.035, c.bz)
     this.body.rotation.set(c.brx, c.bry, 0)
+    J.spinner.rotation.set(c.fx, c.fy, 0)
     for (let i = 0; i < J.tails.length; i++) {
       J.tails[i].rotation.set(-0.5 + Math.sin(t * 7 + i) * 0.18, Math.sin(t * 5 + i * 2) * 0.25, 0)
     }

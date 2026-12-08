@@ -21,8 +21,27 @@
           <span>{{ fmtUsd(wallet.totalUsd) }}</span>
         </router-link>
 
-        <q-btn flat round dense class="q-ml-sm" :icon="muted ? 'volume_off' : 'volume_up'" @click="toggleMute">
-          <q-tooltip>Звук</q-tooltip>
+        <q-btn flat round dense class="q-ml-sm" :icon="snd.muted ? 'volume_off' : 'volume_up'">
+          <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+            <q-list style="min-width: 230px" class="q-py-sm">
+              <q-item-label header>Звук</q-item-label>
+              <q-item tag="label">
+                <q-item-section avatar><q-icon name="volume_up" /></q-item-section>
+                <q-item-section>Звукови ефекти</q-item-section>
+                <q-item-section side><q-toggle :model-value="!snd.muted" color="secondary" @update:model-value="setSnd('muted', !$event)" /></q-item-section>
+              </q-item>
+              <q-item tag="label" :disable="snd.muted">
+                <q-item-section avatar><q-icon name="music_note" /></q-item-section>
+                <q-item-section>Музика в битка</q-item-section>
+                <q-item-section side><q-toggle :model-value="snd.music" color="secondary" @update:model-value="setSnd('music', $event)" /></q-item-section>
+              </q-item>
+              <q-item tag="label" :disable="snd.muted">
+                <q-item-section avatar><q-icon name="record_voice_over" /></q-item-section>
+                <q-item-section>Диктор</q-item-section>
+                <q-item-section side><q-toggle :model-value="snd.voice" color="secondary" @update:model-value="setSnd('voice', $event)" /></q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
         </q-btn>
 
         <q-btn flat no-caps class="user-btn q-ml-xs" padding="4px 8px">
@@ -71,7 +90,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import AppLogo from '@/components/AppLogo.vue'
@@ -92,7 +111,7 @@ const auth = useAuthStore()
 const wallet = useWalletStore()
 const profile = useProfileStore()
 const battle = useBattleStore()
-const muted = ref(sfx.muted)
+const snd = reactive({ muted: sfx.muted, music: sfx.musicOn, voice: sfx.voiceOn })
 
 const nav = computed(() => [
   { to: '/', label: 'Арена', icon: 'sports_kabaddi', exact: true },
@@ -102,9 +121,16 @@ const nav = computed(() => [
 ])
 const isActive = (n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))
 
-function toggleMute() {
-  muted.value = !muted.value
-  sfx.setMuted(muted.value)
+function setSnd(k, v) {
+  snd[k] = v
+  sfx.unlock()
+  if (k === 'muted') sfx.setMuted(v)
+  if (k === 'music') {
+    sfx.setMusic(v)
+    if (v && route.name === 'battle' && battle.isPlaying) sfx.startMusic()
+  }
+  if (k === 'voice') sfx.setVoice(v)
+  if (!snd.muted) sfx.ui()
 }
 
 function logout() {

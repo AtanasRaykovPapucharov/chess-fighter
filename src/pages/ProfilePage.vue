@@ -63,6 +63,12 @@
           </div>
         </section>
 
+        <!-- дизайн на дъската -->
+        <section class="glass q-pa-lg">
+          <div class="section-title q-mb-md">Дизайн на дъската и фигурите</div>
+          <BoardSettings />
+        </section>
+
         <!-- история -->
         <section class="glass q-pa-lg">
           <div class="section-title q-mb-md">Последни битки</div>
@@ -118,6 +124,7 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import FighterPreview from '@/components/FighterPreview.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
+import BoardSettings from '@/components/BoardSettings.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore, FIGHTER_PALETTE } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
@@ -143,7 +150,7 @@ const parts = [
   { key: 'skin', label: 'Кожа' },
   { key: 'hair', label: 'Коса' },
 ]
-const REASONS = { checkmate: 'мат', resign: 'предаване', stalemate: 'пат', threefold: 'повторение', insufficient: 'материал', fifty: '50 хода' }
+const REASONS = { checkmate: 'мат', resign: 'предаване', stalemate: 'пат', threefold: 'повторение', insufficient: 'материал', fifty: '50 хода', timeout: 'време', 'timeout-draw': 'време' }
 
 const stats = computed(() => {
   const s = p.value.stats

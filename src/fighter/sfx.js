@@ -1,13 +1,39 @@
 /**
- * Синтезирани звукови ефекти с Web Audio API (без аудио файлове).
+ * Звук: синтезирани ефекти + процедурна музика + диктор (Web Audio + SpeechSynthesis).
+ * Без аудио файлове – всичко се генерира в реално време.
+ *
+ * Верига:  източници ─► dry ─┐
+ *                     └► reverb (конволюция) ─┴► компресор ─► master ─► изход
  */
 let ctx = null
-let master = null
-let muted = false
-try {
-  muted = localStorage.getItem('cf_muted') === '1'
-} catch {
-  /* ignore */
+let master, comp, dry, verbSend, musicBus, noiseBuf, shaper
+const prefs = (() => {
+  try {
+    return {
+      muted: localStorage.getItem('cf_muted') === '1',
+      music: localStorage.getItem('cf_music') !== '0',
+      voice: localStorage.getItem('cf_voice') !== '0',
+    }
+  } catch {
+    return { muted: false, music: true, voice: true }
+  }
+})()
+const save = (k, v) => {
+  try {
+    localStorage.setItem(k, v ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+}
+
+function impulse(c, seconds = 1.8, decay = 3.2) {
+  const len = Math.floor(c.sampleRate * seconds)
+  const b = c.createBuffer(2, len, c.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay)
+  }
+  return b
 }
 
 function ac() {
@@ -15,121 +41,347 @@ function ac() {
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return null
     ctx = new AC()
+    comp = ctx.createDynamicsCompressor()
+    comp.threshold.value = -14
+    comp.knee.value = 10
+    comp.ratio.value = 5
+    comp.attack.value = 0.003
+    comp.release.value = 0.2
     master = ctx.createGain()
-    master.gain.value = 0.55
-    master.connect(ctx.destination)
+    master.gain.value = prefs.muted ? 0 : 0.8
+    comp.connect(master).connect(ctx.destination)
+    dry = ctx.createGain()
+    dry.connect(comp)
+    const verb = ctx.createConvolver()
+    verb.buffer = impulse(ctx)
+    verbSend = ctx.createGain()
+    verbSend.gain.value = 0.35
+    verbSend.connect(verb).connect(comp)
+    musicBus = ctx.createGain()
+    musicBus.gain.value = 0.16
+    musicBus.connect(comp)
+    const len = ctx.sampleRate * 2
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const d = noiseBuf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+    shaper = ctx.createWaveShaper()
+    const curve = new Float32Array(1024)
+    for (let i = 0; i < 1024; i++) {
+      const x = (i / 1023) * 2 - 1
+      curve[i] = Math.tanh(x * 3)
+    }
+    shaper.curve = curve
+    shaper.connect(dry)
   }
   if (ctx.state === 'suspended') ctx.resume()
   return ctx
 }
 
-function noiseBuffer(c, dur) {
-  const len = Math.floor(c.sampleRate * dur)
-  const b = c.createBuffer(1, len, c.sampleRate)
-  const d = b.getChannelData(0)
-  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
-  return b
+// ------------------------------------------------------------ строителни блокове
+function out(node, { pan = 0, verb = 0.2, drive = false } = {}) {
+  let n = node
+  if (pan && ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner()
+    p.pan.value = Math.max(-1, Math.min(1, pan))
+    n.connect(p)
+    n = p
+  }
+  n.connect(drive ? shaper : dry)
+  if (verb > 0) {
+    const g = ctx.createGain()
+    g.gain.value = verb
+    n.connect(g).connect(verbSend)
+  }
 }
 
-function env(g, t, a, peak, dur) {
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(peak, t + a)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+function env(param, t, a, peak, d, sustain = 0.0001) {
+  param.cancelScheduledValues(t)
+  param.setValueAtTime(0.0001, t)
+  param.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a)
+  param.exponentialRampToValueAtTime(Math.max(0.0001, sustain), t + a + d)
 }
 
-function noise({ dur = 0.2, freq = 1000, q = 1, type = 'bandpass', peak = 0.5, sweepTo = null, delay = 0 }) {
+function tone({ f = 220, f2 = null, dur = 0.2, type = 'sine', peak = 0.5, at = 0, a = 0.004, pan = 0, verb = 0.15, drive = false, dest = null }) {
   const c = ac()
-  if (!c || muted) return
-  const t = c.currentTime + delay
-  const src = c.createBufferSource()
-  src.buffer = noiseBuffer(c, dur)
-  const f = c.createBiquadFilter()
-  f.type = type
-  f.frequency.setValueAtTime(freq, t)
-  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur)
-  f.Q.value = q
-  const g = c.createGain()
-  env(g, t, 0.005, peak, dur)
-  src.connect(f).connect(g).connect(master)
-  src.start(t)
-  src.stop(t + dur + 0.05)
-}
-
-function tone({ freq = 120, to = 40, dur = 0.2, type = 'sine', peak = 0.6, delay = 0 }) {
-  const c = ac()
-  if (!c || muted) return
-  const t = c.currentTime + delay
+  if (!c || prefs.muted) return
+  const t = c.currentTime + at
   const o = c.createOscillator()
   o.type = type
-  o.frequency.setValueAtTime(freq, t)
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur)
+  o.frequency.setValueAtTime(f, t)
+  if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur)
   const g = c.createGain()
-  env(g, t, 0.005, peak, dur)
-  o.connect(g).connect(master)
+  env(g.gain, t, a, peak, dur)
+  o.connect(g)
+  if (dest) g.connect(dest)
+  else out(g, { pan, verb, drive })
   o.start(t)
-  o.stop(t + dur + 0.05)
+  o.stop(t + a + dur + 0.05)
 }
 
+function noise({ dur = 0.2, f = 1000, f2 = null, q = 1, type = 'bandpass', peak = 0.4, at = 0, a = 0.003, pan = 0, pan2 = null, verb = 0.15, dest = null }) {
+  const c = ac()
+  if (!c || prefs.muted) return
+  const t = c.currentTime + at
+  const src = c.createBufferSource()
+  src.buffer = noiseBuf
+  src.loop = true
+  const fl = c.createBiquadFilter()
+  fl.type = type
+  fl.Q.value = q
+  fl.frequency.setValueAtTime(f, t)
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur)
+  const g = c.createGain()
+  env(g.gain, t, a, peak, dur)
+  src.connect(fl).connect(g)
+  if (dest) g.connect(dest)
+  else if (pan2 != null && c.createStereoPanner) {
+    const p = c.createStereoPanner()
+    p.pan.setValueAtTime(pan, t)
+    p.pan.linearRampToValueAtTime(pan2, t + dur)
+    g.connect(p)
+    out(p, { verb })
+  } else out(g, { pan, verb })
+  src.start(t, Math.random())
+  src.stop(t + a + dur + 0.05)
+}
+
+// ------------------------------------------------------------ музика
+const music = {
+  on: false,
+  timer: null,
+  step: 0,
+  next: 0,
+  intensity: 0,
+  bpm: 118,
+}
+// A-минор, синтуейв прогресия: Am – F – C – G
+const CHORDS = [
+  [57, 60, 64],
+  [53, 57, 60],
+  [48, 52, 55],
+  [55, 59, 62],
+]
+const BASS = [45, 45, 57, 45, 41, 41, 53, 41, 48, 48, 60, 48, 43, 43, 55, 47]
+const midi = (n) => 440 * Math.pow(2, (n - 69) / 12)
+
+function scheduleStep(i, t) {
+  const at = t - ctx.currentTime
+  const bar = Math.floor(i / 16) % 4
+  const s = i % 16
+  const lvl = music.intensity
+  // kick
+  if (s % 4 === 0 || (lvl > 0 && s === 14)) {
+    tone({ f: 150, f2: 40, dur: 0.22, peak: 0.9, at, verb: 0, dest: musicBus })
+  }
+  // clap
+  if (s === 4 || s === 12) {
+    noise({ dur: 0.12, f: 1500, q: 0.8, peak: 0.45, at, verb: 0, dest: musicBus })
+    noise({ dur: 0.08, f: 2400, q: 1.2, peak: 0.25, at: at + 0.012, verb: 0, dest: musicBus })
+  }
+  // хай-хет
+  if (s % 2 === 1 || lvl > 0) noise({ dur: 0.035, f: 8000, type: 'highpass', peak: s % 2 ? 0.14 : 0.07, at, verb: 0, dest: musicBus })
+  // бас
+  const bn = BASS[(bar * 4 + Math.floor(s / 4)) % 16]
+  if (s % 2 === 0) {
+    tone({ f: midi(bn - 12), dur: 0.16, type: 'sawtooth', peak: 0.22, at, verb: 0, dest: musicBus })
+    tone({ f: midi(bn), dur: 0.12, type: 'square', peak: 0.05, at, verb: 0, dest: musicBus })
+  }
+  // арпеджио
+  const ch = CHORDS[bar]
+  if (s % (lvl > 0 ? 1 : 2) === 0) {
+    const n = ch[(s / (lvl > 0 ? 1 : 2)) % 3 | 0] + 12 + (s >= 8 ? 12 : 0)
+    tone({ f: midi(n), dur: 0.09, type: 'triangle', peak: 0.08, at, verb: 0, dest: musicBus })
+  }
+}
+
+function musicTick() {
+  const spb = 60 / music.bpm / 4 // 16-ти
+  while (music.next < ctx.currentTime + 0.12) {
+    scheduleStep(music.step++, music.next)
+    music.next += spb
+  }
+}
+
+// ------------------------------------------------------------ диктор
+function say(text, { pitch = 0.55, rate = 0.92 } = {}) {
+  if (prefs.muted || !prefs.voice || !('speechSynthesis' in window)) return
+  try {
+    const u = new SpeechSynthesisUtterance(text)
+    const voices = speechSynthesis.getVoices()
+    u.voice = voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /male|daniel|fred|alex|google uk english male/i.test(v.name)) || voices.find((v) => /^en/i.test(v.lang)) || null
+    u.lang = 'en-US'
+    u.pitch = pitch
+    u.rate = rate
+    u.volume = 0.9
+    speechSynthesis.cancel()
+    speechSynthesis.speak(u)
+  } catch {
+    /* ignore */
+  }
+}
+
+// ------------------------------------------------------------ публично API
 export const sfx = {
   get muted() {
-    return muted
+    return prefs.muted
+  },
+  get musicOn() {
+    return prefs.music
+  },
+  get voiceOn() {
+    return prefs.voice
   },
   setMuted(v) {
-    muted = v
-    try {
-      localStorage.setItem('cf_muted', v ? '1' : '0')
-    } catch {
-      /* ignore */
-    }
+    prefs.muted = v
+    save('cf_muted', v)
+    if (master) master.gain.setTargetAtTime(v ? 0 : 0.8, ctx.currentTime, 0.05)
+    if (v && 'speechSynthesis' in window) speechSynthesis.cancel()
+  },
+  setMusic(v) {
+    prefs.music = v
+    save('cf_music', v)
+    if (!v) this.stopMusic()
+  },
+  setVoice(v) {
+    prefs.voice = v
+    save('cf_voice', v)
   },
   unlock() {
     ac()
   },
-  whoosh() {
-    noise({ dur: 0.18, freq: 600, sweepTo: 2600, q: 0.8, peak: 0.25 })
+
+  // ---- музика
+  startMusic() {
+    if (!prefs.music || music.on) return
+    const c = ac()
+    if (!c) return
+    music.on = true
+    music.step = 0
+    music.next = c.currentTime + 0.1
+    musicBus.gain.setTargetAtTime(0.16, c.currentTime, 0.4)
+    music.timer = setInterval(musicTick, 25)
   },
-  hit(heavy = false) {
-    tone({ freq: heavy ? 150 : 210, to: heavy ? 38 : 60, dur: heavy ? 0.28 : 0.16, peak: heavy ? 0.9 : 0.6 })
-    noise({ dur: heavy ? 0.14 : 0.08, freq: heavy ? 900 : 1600, q: 0.7, peak: heavy ? 0.6 : 0.4 })
+  stopMusic() {
+    if (!music.on) return
+    music.on = false
+    clearInterval(music.timer)
+    if (musicBus) musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2)
   },
-  block() {
-    tone({ freq: 880, to: 620, dur: 0.12, type: 'square', peak: 0.12 })
-    noise({ dur: 0.1, freq: 3500, type: 'highpass', peak: 0.3 })
+  setIntensity(level) {
+    music.intensity = level
+    music.bpm = level > 0 ? 132 : 118
   },
-  land() {
-    tone({ freq: 90, to: 30, dur: 0.35, peak: 0.8 })
-    noise({ dur: 0.25, freq: 300, type: 'lowpass', peak: 0.4 })
+
+  // ---- диктор
+  announce(text, opts) {
+    say(text, opts)
+  },
+
+  // ---- бой
+  whoosh(power = 1, pan = 0) {
+    noise({ dur: 0.16 + power * 0.08, f: 500, f2: 3200 + power * 800, q: 1.4, peak: 0.18 + power * 0.1, pan: pan * 0.3, pan2: pan, verb: 0.1 })
+    noise({ dur: 0.12, f: 1800, f2: 700, q: 2, peak: 0.08, at: 0.06, verb: 0 })
+  },
+  hit(level = 'light', pan = 0) {
+    const heavy = level !== 'light'
+    // транзиент
+    noise({ dur: 0.02, f: 4000, type: 'highpass', peak: 0.7, pan, verb: 0 })
+    // "плясък"
+    noise({ dur: heavy ? 0.09 : 0.06, f: heavy ? 1100 : 1600, q: 0.9, peak: heavy ? 0.7 : 0.5, pan, verb: heavy ? 0.25 : 0.12 })
+    // тяло с дисторшън
+    tone({ f: heavy ? 190 : 240, f2: heavy ? 45 : 70, dur: heavy ? 0.22 : 0.13, peak: heavy ? 0.9 : 0.6, pan, drive: true, verb: 0.1 })
+    if (heavy) tone({ f: 75, f2: 30, dur: 0.35, peak: 0.8, verb: 0.3 })
+    if (level === 'super') {
+      tone({ f: 900, f2: 2400, dur: 0.18, type: 'sawtooth', peak: 0.12, at: 0.01, verb: 0.4 })
+      noise({ dur: 0.5, f: 6000, f2: 2000, q: 0.7, peak: 0.15, at: 0.03, verb: 0.6 })
+    }
+  },
+  spar(pan = 0) {
+    noise({ dur: 0.03, f: 3000, q: 1, peak: 0.25, pan, verb: 0.05 })
+    tone({ f: 320, f2: 160, dur: 0.06, peak: 0.18, pan, verb: 0.05 })
+  },
+  block(pan = 0) {
+    noise({ dur: 0.02, f: 5000, type: 'highpass', peak: 0.6, pan, verb: 0 })
+    for (const [f, p] of [
+      [620, 0.18],
+      [1130, 0.12],
+      [1870, 0.09],
+      [2740, 0.06],
+    ])
+      tone({ f, f2: f * 0.98, dur: 0.35, type: 'sine', peak: p, pan, verb: 0.4 })
+    tone({ f: 160, f2: 90, dur: 0.1, peak: 0.4, pan, drive: true, verb: 0 })
+  },
+  jump() {
+    noise({ dur: 0.2, f: 300, f2: 1400, q: 1, peak: 0.2, verb: 0.1 })
+  },
+  land(pan = 0) {
+    tone({ f: 110, f2: 32, dur: 0.38, peak: 0.95, pan, drive: true, verb: 0.3 })
+    noise({ dur: 0.35, f: 400, f2: 120, type: 'lowpass', peak: 0.5, pan, verb: 0.3 })
+  },
+  quake() {
+    tone({ f: 60, f2: 25, dur: 0.8, peak: 1, verb: 0.5, drive: true })
+    noise({ dur: 0.7, f: 250, f2: 80, type: 'lowpass', peak: 0.6, verb: 0.5 })
   },
   power() {
-    tone({ freq: 160, to: 640, dur: 0.6, type: 'sawtooth', peak: 0.08 })
-    tone({ freq: 240, to: 960, dur: 0.6, type: 'triangle', peak: 0.12 })
+    tone({ f: 110, f2: 880, dur: 0.75, type: 'sawtooth', peak: 0.1, verb: 0.5 })
+    tone({ f: 165, f2: 1320, dur: 0.75, type: 'square', peak: 0.05, verb: 0.5 })
+    noise({ dur: 0.8, f: 800, f2: 6000, q: 3, peak: 0.12, verb: 0.5 })
   },
   blast() {
-    noise({ dur: 0.5, freq: 400, sweepTo: 4000, q: 0.6, peak: 0.4 })
-    tone({ freq: 300, to: 90, dur: 0.5, type: 'triangle', peak: 0.3 })
+    noise({ dur: 0.6, f: 300, f2: 5000, q: 0.8, peak: 0.55, verb: 0.5 })
+    tone({ f: 420, f2: 70, dur: 0.6, type: 'sawtooth', peak: 0.25, verb: 0.5, drive: true })
   },
   ko() {
-    tone({ freq: 120, to: 25, dur: 1.2, peak: 1 })
-    noise({ dur: 0.9, freq: 200, type: 'lowpass', peak: 0.6 })
+    tone({ f: 140, f2: 22, dur: 1.6, peak: 1, verb: 0.8, drive: true })
+    noise({ dur: 1.2, f: 600, f2: 60, type: 'lowpass', peak: 0.7, verb: 0.8 })
+    for (const [i, f] of [523, 659, 784].entries()) tone({ f, dur: 1.4, type: 'triangle', peak: 0.08, at: 0.25 + i * 0.05, verb: 0.9 })
   },
   shield() {
-    tone({ freq: 520, to: 1040, dur: 0.25, type: 'triangle', peak: 0.18 })
-    tone({ freq: 780, to: 1560, dur: 0.25, type: 'sine', peak: 0.12, delay: 0.05 })
+    tone({ f: 523, f2: 1046, dur: 0.3, type: 'triangle', peak: 0.2, verb: 0.6 })
+    tone({ f: 784, f2: 1568, dur: 0.3, type: 'sine', peak: 0.14, at: 0.06, verb: 0.6 })
+    noise({ dur: 0.4, f: 7000, type: 'highpass', peak: 0.06, verb: 0.6 })
   },
+  crowd(power = 1) {
+    // "публика" – филтриран шум с бавна вълна
+    noise({ dur: 1.4 + power * 0.6, f: 900, f2: 1300, q: 0.5, peak: 0.12 * power, a: 0.25, verb: 0.6 })
+    noise({ dur: 1.2 + power * 0.5, f: 2200, f2: 1600, q: 0.6, peak: 0.06 * power, a: 0.3, verb: 0.6 })
+  },
+
+  // ---- шах
   move() {
-    tone({ freq: 420, to: 300, dur: 0.07, type: 'triangle', peak: 0.12 })
+    noise({ dur: 0.018, f: 2600, q: 2, peak: 0.45, verb: 0.05 })
+    tone({ f: 820, f2: 560, dur: 0.06, type: 'sine', peak: 0.22, verb: 0.08 })
+  },
+  capture() {
+    noise({ dur: 0.02, f: 2200, q: 2, peak: 0.5, verb: 0.05 })
+    tone({ f: 700, f2: 420, dur: 0.06, peak: 0.22 })
+    tone({ f: 520, f2: 260, dur: 0.09, peak: 0.25, at: 0.05, verb: 0.15 })
+  },
+  check() {
+    tone({ f: 988, dur: 0.12, type: 'square', peak: 0.08, verb: 0.3 })
+    tone({ f: 1319, dur: 0.18, type: 'square', peak: 0.08, at: 0.1, verb: 0.3 })
+  },
+  tick(urgent = false) {
+    tone({ f: urgent ? 1760 : 1320, dur: 0.03, type: 'square', peak: urgent ? 0.09 : 0.05, verb: 0 })
+  },
+  timeout() {
+    for (let i = 0; i < 3; i++) tone({ f: 220, dur: 0.18, type: 'square', peak: 0.15, at: i * 0.22, verb: 0.3 })
   },
   bell() {
-    for (const [i, f] of [880, 1320, 1760].entries()) tone({ freq: f, to: f * 0.98, dur: 1.2, type: 'sine', peak: 0.12 / (i + 1) })
+    for (const [i, f] of [880, 1320, 1760, 2637].entries()) tone({ f, f2: f * 0.995, dur: 1.6, type: 'sine', peak: 0.16 / (i + 1), verb: 0.6 })
   },
   win() {
-    ;[523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, to: f, dur: 0.25, type: 'triangle', peak: 0.18, delay: i * 0.11 }))
+    ;[523, 659, 784, 1046, 1318].forEach((f, i) => tone({ f, dur: 0.3, type: 'triangle', peak: 0.2, at: i * 0.1, verb: 0.5 }))
+    this.crowd(1.2)
   },
   lose() {
-    ;[392, 330, 262].forEach((f, i) => tone({ freq: f, to: f * 0.97, dur: 0.35, type: 'triangle', peak: 0.16, delay: i * 0.16 }))
+    ;[392, 349, 311, 262].forEach((f, i) => tone({ f, f2: f * 0.97, dur: 0.4, type: 'triangle', peak: 0.17, at: i * 0.18, verb: 0.5 }))
   },
   coin() {
-    tone({ freq: 988, to: 988, dur: 0.08, type: 'square', peak: 0.08 })
-    tone({ freq: 1319, to: 1319, dur: 0.25, type: 'square', peak: 0.08, delay: 0.08 })
+    tone({ f: 988, dur: 0.08, type: 'square', peak: 0.08, verb: 0.2 })
+    tone({ f: 1319, dur: 0.3, type: 'square', peak: 0.08, at: 0.08, verb: 0.3 })
+  },
+  ui() {
+    tone({ f: 660, f2: 880, dur: 0.05, type: 'triangle', peak: 0.08, verb: 0.1 })
   },
 }

@@ -31,9 +31,9 @@ function float(side, text, { color = '#fff', size = 1, part = 'top', dy = 0, del
   }, delay)
 }
 
-function shout(text, { sub = '', color = '#fff', duration = 1300 } = {}) {
+function shout(text, { sub = '', color = '#fff', duration = 1300, small = false } = {}) {
   clearTimeout(annTimer)
-  announce.value = { text, sub, color, key: ++fid }
+  announce.value = { text, sub, color, small, key: ++fid }
   annTimer = setTimeout(() => (announce.value = null), duration)
 }
 
@@ -78,7 +78,7 @@ defineExpose({
       </transition-group>
       <transition name="ann">
         <div v-if="announce" :key="announce.key" class="announce">
-          <div class="ann-text font-display" :style="{ '--c': announce.color }">{{ announce.text }}</div>
+          <div class="ann-text font-display" :class="{ small: announce.small }" :style="{ '--c': announce.color }">{{ announce.text }}</div>
           <div v-if="announce.sub" class="ann-sub">{{ announce.sub }}</div>
         </div>
       </transition>
@@ -156,6 +156,11 @@ defineExpose({
     0 4px 0 rgba(10, 8, 30, 0.8),
     0 0 60px var(--c);
   white-space: nowrap;
+}
+.ann-text.small {
+  font-size: clamp(1.1rem, 3vw, 2rem);
+  letter-spacing: 0.08em;
+  opacity: 0.95;
 }
 .ann-sub {
   margin-top: 6px;
