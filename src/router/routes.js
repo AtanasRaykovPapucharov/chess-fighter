@@ -1,0 +1,22 @@
+const routes = [
+  {
+    path: '/auth',
+    component: () => import('@/layouts/AuthLayout.vue'),
+    meta: { guest: true },
+    children: [{ path: '', name: 'auth', component: () => import('@/pages/AuthPage.vue') }],
+  },
+  {
+    path: '/',
+    component: () => import('@/layouts/MainLayout.vue'),
+    meta: { auth: true },
+    children: [
+      { path: '', name: 'lobby', component: () => import('@/pages/LobbyPage.vue') },
+      { path: 'battle', name: 'battle', component: () => import('@/pages/BattlePage.vue') },
+      { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
+      { path: 'profile', name: 'profile', component: () => import('@/pages/ProfilePage.vue') },
+    ],
+  },
+  { path: '/:catchAll(.*)*', component: () => import('@/pages/ErrorNotFound.vue') },
+]
+
+export default routes

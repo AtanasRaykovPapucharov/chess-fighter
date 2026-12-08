@@ -1,0 +1,49 @@
+/** Профил: външен вид на бойца, статистика, история на битките */
+import { defineStore, acceptHMRUpdate } from 'pinia'
+import { computed } from 'vue'
+import { perUserState } from './perUser'
+
+export const FIGHTER_PALETTE = {
+  primary: ['#4fe3c1', '#8b7cff', '#ff8a7a', '#ffc857', '#7ab8ff', '#ff6b8b', '#f4f1ff', '#2f2d5c'],
+  band: ['#8b7cff', '#ff2d55', '#4fe3c1', '#ffb020', '#2f7dff', '#e04fff', '#1b1733', '#ffffff'],
+  secondary: ['#eafff8', '#ffffff', '#ffe0e7', '#fff1d6', '#dfe8ff', '#1b1733'],
+  skin: ['#f7d7bd', '#f0c7a3', '#d9a47c', '#b57b55', '#8d5f45', '#5e3d2c'],
+  hair: ['#2b2040', '#5a3a22', '#c9a26a', '#e9e4ff', '#ff6b8b', '#4fe3c1'],
+}
+
+const defaults = () => ({
+  nickname: '',
+  motto: 'Шах и удар!',
+  colors: { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff', hair: '#2b2040' },
+  stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
+  history: [],
+})
+
+export const useProfileStore = defineStore('profile', () => {
+  const state = perUserState('profile', defaults)
+
+  const winRate = computed(() => (state.value.stats.games ? Math.round((state.value.stats.wins / state.value.stats.games) * 100) : 0))
+  const level = computed(() => 1 + Math.floor(Math.sqrt(state.value.stats.wins * 3 + state.value.stats.games)))
+
+  function recordGame(g) {
+    const s = state.value.stats
+    s.games++
+    if (g.result === 'win') s.wins++
+    else if (g.result === 'loss') s.losses++
+    else s.draws++
+    s.wageredUsd += g.stakeUsd || 0
+    s.wonUsd += g.payoutUsd || 0
+    s.profitUsd += (g.payoutUsd || 0) - (g.stakeUsd || 0)
+    s.bestStreak = Math.max(s.bestStreak, g.bestStreak || 0)
+    s.brilliants += g.brilliants || 0
+    s.blunders += g.blunders || 0
+    s.damage += g.damage || 0
+    if (g.result === 'win' && g.reason === 'checkmate') s.knockouts++
+    state.value.history.unshift(g)
+    if (state.value.history.length > 50) state.value.history.length = 50
+  }
+
+  return { state, winRate, level, recordGame }
+})
+
+if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))

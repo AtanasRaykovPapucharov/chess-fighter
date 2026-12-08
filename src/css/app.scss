@@ -1,0 +1,166 @@
+// ---------------------------------------------------------------- CHESS FIGHTER global styles
+:root {
+  --cf-bg: #0f1026;
+  --cf-card: rgba(255, 255, 255, 0.055);
+  --cf-card-strong: rgba(255, 255, 255, 0.09);
+  --cf-border: rgba(255, 255, 255, 0.09);
+  --cf-text: #ecebff;
+  --cf-muted: #a5a3cc;
+  --cf-primary: #{$primary};
+  --cf-secondary: #{$secondary};
+  --cf-accent: #{$accent};
+  --cf-radius: 22px;
+  --cf-shadow: 0 18px 50px -20px rgba(5, 3, 30, 0.8);
+}
+
+html,
+body {
+  /* стандартни (не локализирани) кирилски глифове – по-четими в UI */
+  font-feature-settings: 'locl' 0;
+  background: var(--cf-bg);
+  color: var(--cf-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(139, 124, 255, 0.22), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(79, 227, 193, 0.13), transparent 60%),
+    radial-gradient(900px 700px at 50% 120%, rgba(255, 138, 122, 0.12), transparent 60%),
+    var(--cf-bg);
+  background-attachment: fixed;
+}
+
+.font-display {
+  font-family: 'Unbounded', 'Manrope', sans-serif;
+  font-feature-settings: 'locl' 0;
+  letter-spacing: 0.01em;
+}
+
+.text-muted {
+  color: var(--cf-muted);
+}
+
+.glass {
+  background: var(--cf-card);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius);
+  box-shadow: var(--cf-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.glass-strong {
+  @extend .glass;
+  background: var(--cf-card-strong);
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, #b7acff 0%, #4fe3c1 50%, #ffb3a7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.soft-btn {
+  border-radius: 16px !important;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.btn-glow {
+  background: linear-gradient(110deg, #8b7cff, #5fd7e8 60%, #4fe3c1) !important;
+  color: #0f1026 !important;
+  box-shadow: 0 10px 30px -8px rgba(110, 200, 255, 0.55);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 36px -8px rgba(110, 200, 255, 0.75);
+  }
+}
+
+.chip-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--cf-border);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.section-title {
+  font-family: 'Unbounded', sans-serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.q-field--outlined .q-field__control {
+  border-radius: 16px;
+}
+.q-field--filled .q-field__control {
+  border-radius: 16px;
+}
+.q-dialog__inner > .q-card {
+  border-radius: 24px;
+}
+.q-card {
+  background: #1d1e42;
+}
+.q-menu {
+  background: #1f2046;
+  border-radius: 16px;
+  border: 1px solid var(--cf-border);
+}
+.q-notification {
+  border-radius: 16px;
+  font-weight: 600;
+}
+
+// мек скролбар
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+// влизане на страниците
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-leave-to {
+  opacity: 0;
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 6deg));
+  }
+}
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

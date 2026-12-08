@@ -1,0 +1,145 @@
+<script setup>
+/** Малка 3D сцена с един боец – за профила и лобито. Може да се върти с мишката/пръста. */
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import * as THREE from 'three'
+import { Fighter } from '@/fighter/Fighter'
+
+const props = defineProps({
+  colors: { type: Object, required: true },
+  moves: { type: Boolean, default: true },
+})
+const host = ref(null)
+let renderer, scene, camera, fighter, raf, ro, timer, last
+let angle = 0.5
+let dragging = false
+let lastX = 0
+const SHOWCASE = ['jab', 'cross', 'hook', 'uppercut', 'frontKick', 'roundhouse', 'knee', 'combo', 'taunt', 'powerUp']
+
+function init() {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  renderer.shadowMap.enabled = true
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  host.value.appendChild(renderer.domElement)
+  scene = new THREE.Scene()
+  camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30)
+  camera.position.set(0, 1.25, 4.4)
+  camera.lookAt(0, 0.92, 0)
+  scene.add(new THREE.HemisphereLight('#d4ceff', '#221b4d', 1.4))
+  const key = new THREE.DirectionalLight('#fff3e6', 2.2)
+  key.position.set(-2, 4, 3)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.radius = 4
+  scene.add(key)
+  const rim = new THREE.PointLight(props.colors.band, 18, 8, 2)
+  rim.position.set(1.8, 2.2, -1.6)
+  scene.add(rim)
+  const disc = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.1, 1.2, 0.08, 64),
+    new THREE.MeshStandardMaterial({ color: '#3b367a', roughness: 0.5 }),
+  )
+  disc.position.y = -0.04
+  disc.receiveShadow = true
+  scene.add(disc)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 8, 80), new THREE.MeshBasicMaterial({ color: '#a99cff' }))
+  ring.rotation.x = Math.PI / 2
+  scene.add(ring)
+  fighter = new Fighter({ colors: props.colors, facing: 1 })
+  scene.add(fighter.root)
+  fighter.rim = rim
+
+  const resize = () => {
+    const w = host.value.clientWidth || 1
+    const h = host.value.clientHeight || 1
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  ro = new ResizeObserver(resize)
+  ro.observe(host.value)
+  resize()
+  last = performance.now()
+  const loop = (now) => {
+    raf = requestAnimationFrame(loop)
+    const dt = Math.min(0.05, (now - last) / 1000)
+    last = now
+    if (!dragging) angle += dt * 0.25
+    fighter.root.rotation.y = angle
+    fighter.update(dt)
+    renderer.render(scene, camera)
+  }
+  raf = requestAnimationFrame(loop)
+  if (props.moves) {
+    timer = setInterval(() => {
+      if (!fighter.clip) fighter.play(SHOWCASE[Math.floor(Math.random() * SHOWCASE.length)])
+    }, 2600)
+  }
+}
+
+function down(e) {
+  dragging = true
+  lastX = e.clientX ?? e.touches?.[0]?.clientX ?? 0
+}
+function move(e) {
+  if (!dragging) return
+  const x = e.clientX ?? e.touches?.[0]?.clientX ?? 0
+  angle += (x - lastX) * 0.012
+  lastX = x
+}
+function up() {
+  dragging = false
+}
+
+watch(
+  () => props.colors,
+  (c) => {
+    if (!fighter) return
+    fighter.setColors(c)
+    fighter.rim.color.set(c.band)
+  },
+  { deep: true },
+)
+
+defineExpose({
+  play: (name) => fighter?.play(name),
+})
+
+onMounted(init)
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  clearInterval(timer)
+  ro?.disconnect()
+  fighter?.dispose()
+  scene?.traverse((o) => {
+    o.geometry?.dispose?.()
+    o.material?.dispose?.()
+  })
+  renderer?.dispose()
+  renderer?.domElement.remove()
+})
+</script>
+
+<template>
+  <div
+    ref="host"
+    class="preview"
+    @pointerdown="down"
+    @pointermove="move"
+    @pointerup="up"
+    @pointerleave="up"
+  />
+</template>
+
+<style scoped>
+.preview {
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.preview:active {
+  cursor: grabbing;
+}
+</style>

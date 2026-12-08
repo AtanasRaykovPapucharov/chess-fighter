@@ -1,0 +1,320 @@
+<template>
+  <q-page class="page q-pa-md q-pa-md-lg">
+    <div class="profile-grid">
+      <!-- боец -->
+      <section class="fighter-card glass">
+        <div class="preview-box">
+          <FighterPreview ref="preview" :colors="p.colors" />
+          <div class="preview-hint text-caption">Завърти бойца с мишката</div>
+        </div>
+        <div class="q-pa-lg">
+          <div class="row items-center q-mb-md">
+            <div>
+              <div class="font-display text-h6 text-weight-bold">{{ p.nickname || auth.username }}</div>
+              <div class="text-muted">@{{ auth.username }} · Ниво {{ profile.level }}</div>
+            </div>
+            <q-space />
+            <q-btn round unelevated class="act" icon="sports_mma" @click="preview?.play('combo')"><q-tooltip>Покажи комбо</q-tooltip></q-btn>
+          </div>
+
+          <q-input v-model="p.nickname" outlined dense label="Боен псевдоним" maxlength="18" class="q-mb-sm" />
+          <q-input v-model="p.motto" outlined dense label="Девиз" maxlength="40" class="q-mb-md" />
+
+          <div v-for="part in parts" :key="part.key" class="q-mb-sm">
+            <div class="label">{{ part.label }}</div>
+            <div class="row q-gutter-xs">
+              <button
+                v-for="c in FIGHTER_PALETTE[part.key]"
+                :key="c"
+                type="button"
+                class="swatch"
+                :class="{ on: p.colors[part.key] === c }"
+                :style="{ background: c }"
+                :aria-label="c"
+                @click="p.colors[part.key] = c"
+              />
+              <label class="swatch custom" :style="{ background: p.colors[part.key] }">
+                <input v-model="p.colors[part.key]" type="color" />
+                <q-icon name="colorize" size="14px" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="right-col">
+        <!-- статистика -->
+        <section class="glass q-pa-lg">
+          <div class="section-title q-mb-md">Статистика</div>
+          <div class="stats">
+            <div v-for="s in stats" :key="s.label" class="stat">
+              <q-icon :name="s.icon" :color="s.color" size="22px" />
+              <div class="font-display val">{{ s.value }}</div>
+              <div class="text-caption text-muted">{{ s.label }}</div>
+            </div>
+          </div>
+          <div class="wl q-mt-md">
+            <div class="wl-w" :style="{ flex: p.stats.wins || 0.0001 }" />
+            <div class="wl-d" :style="{ flex: p.stats.draws || 0.0001 }" />
+            <div class="wl-l" :style="{ flex: p.stats.losses || 0.0001 }" />
+          </div>
+          <div class="row justify-between text-caption text-muted q-mt-xs">
+            <span>{{ p.stats.wins }} победи</span><span>{{ p.stats.draws }} реми</span><span>{{ p.stats.losses }} загуби</span>
+          </div>
+        </section>
+
+        <!-- история -->
+        <section class="glass q-pa-lg">
+          <div class="section-title q-mb-md">Последни битки</div>
+          <q-list separator>
+            <q-item v-for="g in p.history.slice(0, 12)" :key="g.id" class="q-px-none">
+              <q-item-section avatar>
+                <BotAvatar :colors="getBot(g.botId).colors" :size="40" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label class="text-weight-bold">{{ g.botName }}</q-item-label>
+                <q-item-label caption>{{ fmtDate(g.date) }} · {{ g.moves }} хода · {{ REASONS[g.reason] || g.reason }}</q-item-label>
+              </q-item-section>
+              <q-item-section side class="text-right">
+                <span class="res" :class="g.result">{{ g.result === 'win' ? 'ПОБЕДА' : g.result === 'draw' ? 'РЕМИ' : 'ЗАГУБА' }}</span>
+                <span class="text-caption" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">
+                  {{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsd(g.payoutUsd - g.stakeUsd) }}
+                </span>
+              </q-item-section>
+            </q-item>
+            <div v-if="!p.history.length" class="text-muted text-center q-pa-md">
+              Още нямаш битки. <router-link to="/" class="text-secondary">Влез в арената →</router-link>
+            </div>
+          </q-list>
+        </section>
+
+        <!-- сигурност -->
+        <section class="glass q-pa-lg">
+          <div class="section-title q-mb-md">Акаунт</div>
+          <q-form class="row q-col-gutter-sm items-start" @submit="changePass">
+            <div class="col-12 col-sm-5">
+              <q-input v-model="oldPass" outlined dense type="password" label="Текуща парола" autocomplete="current-password" />
+            </div>
+            <div class="col-12 col-sm-5">
+              <q-input v-model="newPass" outlined dense type="password" label="Нова парола" autocomplete="new-password" />
+            </div>
+            <div class="col-12 col-sm-2">
+              <q-btn type="submit" unelevated no-caps color="primary" class="soft-btn full-width" label="Смени" :disable="!oldPass || !newPass" />
+            </div>
+          </q-form>
+          <div class="row q-gutter-sm q-mt-md">
+            <q-btn outline no-caps class="soft-btn" icon="logout" label="Изход" @click="logout" />
+            <q-btn flat no-caps class="soft-btn" color="negative" icon="delete_forever" label="Изтрий акаунта" @click="remove" />
+          </div>
+        </section>
+      </div>
+    </div>
+  </q-page>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
+import FighterPreview from '@/components/FighterPreview.vue'
+import BotAvatar from '@/components/BotAvatar.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useProfileStore, FIGHTER_PALETTE } from '@/stores/profile'
+import { useBattleStore } from '@/stores/battle'
+import { getBot } from '@/engine/bots'
+import { fmtUsd, fmtDate } from '@/utils/format'
+
+defineOptions({ name: 'ProfilePage' })
+
+const $q = useQuasar()
+const router = useRouter()
+const auth = useAuthStore()
+const profile = useProfileStore()
+const battle = useBattleStore()
+const p = computed(() => profile.state)
+const preview = ref(null)
+const oldPass = ref('')
+const newPass = ref('')
+
+const parts = [
+  { key: 'primary', label: 'Кимоно' },
+  { key: 'band', label: 'Лента и ръкавици' },
+  { key: 'secondary', label: 'Кантове и обувки' },
+  { key: 'skin', label: 'Кожа' },
+  { key: 'hair', label: 'Коса' },
+]
+const REASONS = { checkmate: 'мат', resign: 'предаване', stalemate: 'пат', threefold: 'повторение', insufficient: 'материал', fifty: '50 хода' }
+
+const stats = computed(() => {
+  const s = p.value.stats
+  return [
+    { label: 'битки', value: s.games, icon: 'sports_kabaddi', color: 'primary' },
+    { label: 'успеваемост', value: profile.winRate + '%', icon: 'percent', color: 'secondary' },
+    { label: 'нокаути', value: s.knockouts, icon: 'bolt', color: 'warning' },
+    { label: 'брилянтни', value: s.brilliants, icon: 'auto_awesome', color: 'info' },
+    { label: 'най-дълга серия', value: s.bestStreak, icon: 'local_fire_department', color: 'accent' },
+    { label: 'нанесена щета', value: s.damage, icon: 'sports_mma', color: 'negative' },
+    { label: 'заложено', value: fmtUsd(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
+    { label: 'нетно', value: (s.profitUsd >= 0 ? '+' : '') + fmtUsd(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
+  ]
+})
+
+async function changePass() {
+  try {
+    await auth.changePassword(oldPass.value, newPass.value)
+    oldPass.value = newPass.value = ''
+    $q.notify({ type: 'positive', message: 'Паролата е сменена.' })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e.message })
+  }
+}
+function logout() {
+  auth.logout()
+  router.replace('/auth')
+}
+function remove() {
+  $q.dialog({
+    title: 'Изтриване на акаунта',
+    message: 'Всички данни (портфейл, статистика, битки) ще бъдат изтрити завинаги. Напиши потребителското си име, за да потвърдиш.',
+    prompt: { model: '', type: 'text', outlined: true },
+    cancel: { flat: true, label: 'Отказ', noCaps: true },
+    ok: { label: 'Изтрий', color: 'negative', unelevated: true, noCaps: true },
+  }).onOk((v) => {
+    if (v !== auth.username) return $q.notify({ type: 'warning', message: 'Името не съвпада.' })
+    if (battle.isPlaying) battle.state.active = null
+    auth.deleteAccount()
+    router.replace('/auth')
+  })
+}
+</script>
+
+<style scoped lang="scss">
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+.fighter-card {
+  overflow: hidden;
+  position: sticky;
+  top: 80px;
+}
+.preview-box {
+  position: relative;
+  height: 340px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(139, 124, 255, 0.35), transparent 65%),
+    linear-gradient(180deg, #27256a, #191842);
+}
+.preview-hint {
+  position: absolute;
+  bottom: 8px;
+  width: 100%;
+  text-align: center;
+  color: #cbc6ff;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.act {
+  background: rgba(255, 255, 255, 0.08);
+}
+.label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  margin-bottom: 6px;
+}
+.swatch {
+  all: unset;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  transition: transform 0.15s;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  &:hover {
+    transform: scale(1.1);
+  }
+  &.on {
+    border-color: #fff;
+    box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.6);
+  }
+  &.custom input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  &.custom .q-icon {
+    color: #fff;
+    filter: drop-shadow(0 1px 2px #000);
+  }
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+}
+.stat {
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  .val {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+}
+.wl {
+  display: flex;
+  height: 10px;
+  border-radius: 6px;
+  overflow: hidden;
+  gap: 2px;
+  .wl-w {
+    background: #4fe3c1;
+  }
+  .wl-d {
+    background: #7ab8ff;
+  }
+  .wl-l {
+    background: #ff8a9b;
+  }
+}
+.res {
+  font-weight: 800;
+  font-size: 0.75rem;
+  &.win {
+    color: #4fe3c1;
+  }
+  &.loss {
+    color: #ff8a9b;
+  }
+  &.draw {
+    color: #7ab8ff;
+  }
+}
+@media (max-width: 1023px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fighter-card {
+    position: static;
+  }
+}
+</style>

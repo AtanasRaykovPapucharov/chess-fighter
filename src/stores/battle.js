@@ -1,0 +1,126 @@
+/**
+ * Активна битка (пази се в localStorage -> може да се продължи след презареждане).
+ */
+import { defineStore, acceptHMRUpdate } from 'pinia'
+import { computed } from 'vue'
+import { perUserState } from './perUser'
+import { useWalletStore, COINS } from './wallet'
+import { useProfileStore } from './profile'
+import { getBot } from '@/engine/bots'
+import { freshFighterState } from '@/engine/combat'
+import { getFens } from '@/utils/fens'
+import { uid } from '@/utils/format'
+
+const defaults = () => ({ active: null })
+
+export const useBattleStore = defineStore('battle', () => {
+  const state = perUserState('battle', defaults)
+  const wallet = useWalletStore()
+  const profile = useProfileStore()
+
+  const active = computed(() => state.value.active)
+  const bot = computed(() => (state.value.active ? getBot(state.value.active.botId) : null))
+  const isPlaying = computed(() => state.value.active?.status === 'playing')
+
+  function start({ botId, color, coin, stake }) {
+    if (isPlaying.value) throw new Error('Вече имаш активна битка.')
+    const b = getBot(botId)
+    const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
+    const id = uid()
+    const locked = wallet.placeBet(coin, stake, id, `Залог срещу ${b.name}`)
+    state.value.active = {
+      id,
+      botId,
+      playerColor,
+      coin,
+      stake: locked,
+      stakeUsd: wallet.usd(coin, locked),
+      multiplier: b.multiplier,
+      startedAt: Date.now(),
+      startFen: getFens().start,
+      sans: [],
+      fen: getFens().start,
+      log: [],
+      fighters: { player: freshFighterState(), bot: freshFighterState() },
+      lastMove: null,
+      evalWhite: 0,
+      mateIn: null,
+      status: 'playing',
+      result: null,
+      introDone: false,
+    }
+    return state.value.active
+  }
+
+  function commitMove({ san, fen, entry, fighters, lastMove, evalWhite, mateIn }) {
+    const a = state.value.active
+    if (!a) return
+    a.sans.push(san)
+    a.fen = fen
+    a.log.push(entry)
+    a.fighters = fighters
+    a.lastMove = lastMove
+    a.evalWhite = evalWhite
+    a.mateIn = mateIn
+  }
+
+  function setIntroDone() {
+    if (state.value.active) state.value.active.introDone = true
+  }
+
+  /** winner: 'player' | 'bot' | 'draw' */
+  function finish(winner, reason) {
+    const a = state.value.active
+    if (!a || a.status !== 'playing') return a?.result
+    const result = winner === 'player' ? 'win' : winner === 'bot' ? 'loss' : 'draw'
+    const b = getBot(a.botId)
+    const payout = wallet.settle({
+      coin: a.coin,
+      stake: a.stake,
+      multiplier: a.multiplier,
+      result,
+      battleId: a.id,
+      note: `${result === 'win' ? 'Победа' : result === 'draw' ? 'Реми' : 'Загуба'} срещу ${b.name}`,
+    })
+    const mine = a.log.filter((e) => e.side === 'player')
+    let streak = 0
+    let bestStreak = 0
+    for (const e of mine) {
+      streak = ['brilliant', 'great', 'best'].includes(e.quality) ? streak + 1 : 0
+      bestStreak = Math.max(bestStreak, streak)
+    }
+    a.status = 'finished'
+    a.result = { winner, reason, result, payout, payoutUsd: wallet.usd(a.coin, payout), endedAt: Date.now() }
+    profile.recordGame({
+      id: a.id,
+      date: Date.now(),
+      botId: a.botId,
+      botName: b.name,
+      result,
+      reason,
+      moves: Math.ceil(a.sans.length / 2),
+      coin: a.coin,
+      stake: a.stake,
+      stakeUsd: a.stakeUsd,
+      payout,
+      payoutUsd: wallet.usd(a.coin, payout),
+      color: a.playerColor,
+      bestStreak,
+      brilliants: mine.filter((e) => e.quality === 'brilliant').length,
+      blunders: mine.filter((e) => e.quality === 'blunder').length,
+      damage: a.log.filter((e) => e.side === 'player').reduce((s, e) => s + (e.damage || 0), 0),
+    })
+    return a.result
+  }
+
+  function dismiss() {
+    if (state.value.active?.status === 'playing') return
+    state.value.active = null
+  }
+
+  const coinMeta = computed(() => (state.value.active ? COINS[state.value.active.coin] : null))
+
+  return { state, active, bot, isPlaying, coinMeta, start, commitMove, setIntroDone, finish, dismiss }
+})
+
+if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useBattleStore, import.meta.hot))

@@ -1,0 +1,156 @@
+<script setup>
+/** Лента с ходовете: качество, превърнато в удар, щета и най-добър ход */
+import { ref, watch, nextTick } from 'vue'
+import { QUALITY, PIECE_NAMES } from '@/engine/combat'
+
+const props = defineProps({
+  log: { type: Array, default: () => [] },
+  playerName: { type: String, default: 'Ти' },
+  botName: { type: String, default: 'Бот' },
+})
+const list = ref(null)
+watch(
+  () => props.log.length,
+  () => nextTick(() => list.value && (list.value.scrollTop = list.value.scrollHeight)),
+)
+const ICON = {
+  jab: 'sports_mma',
+  cross: 'sports_mma',
+  hook: 'sports_mma',
+  uppercut: 'north',
+  knee: 'directions_run',
+  flyingKick: 'flight_takeoff',
+  frontKick: 'directions_run',
+  roundhouse: 'autorenew',
+  combo: 'bolt',
+  headbutt: 'face',
+  energyBlast: 'flare',
+  finisher: 'workspace_premium',
+  feint: 'swap_horiz',
+  advance: 'east',
+  stepBack: 'west',
+  guard: 'shield',
+  stumble: 'sentiment_dissatisfied',
+  whiff: 'air',
+  taunt: 'waving_hand',
+}
+</script>
+
+<template>
+  <div ref="list" class="feed">
+    <div v-if="!log.length" class="empty text-muted">
+      <q-icon name="sports_kabaddi" size="28px" class="q-mb-sm" />
+      <div>Всеки ход става удар. Направи първия!</div>
+    </div>
+    <transition-group name="feed">
+      <div v-for="(e, i) in log" :key="i" class="entry" :class="e.side">
+        <div class="num">{{ Math.floor(i / 2) + 1 }}{{ e.color === 'w' ? '.' : '…' }}</div>
+        <div class="body">
+          <div class="row items-center no-wrap q-gutter-x-xs">
+            <span class="san font-display">{{ e.san }}</span>
+            <span class="q-badge-soft" :style="{ background: QUALITY[e.quality]?.color }">
+              {{ QUALITY[e.quality]?.short }} {{ QUALITY[e.quality]?.label }}
+            </span>
+          </div>
+          <div class="action row items-center no-wrap">
+            <q-icon :name="ICON[e.action] || 'sports_mma'" size="15px" class="q-mr-xs" />
+            <span class="ellipsis">{{ e.actionName }}</span>
+            <span v-if="e.damage" class="dmg">−{{ e.damage }}</span>
+            <span v-if="e.reaction === 'block'" class="tag">БЛОК</span>
+            <span v-if="e.reaction === 'dodge'" class="tag">ИЗБЯГВА</span>
+          </div>
+          <div class="meta text-muted">
+            {{ e.side === 'player' ? playerName : botName }} · {{ PIECE_NAMES[e.piece] }}
+            <template v-if="e.bestSan && e.bestSan !== e.san && ['inaccuracy', 'mistake', 'blunder'].includes(e.quality)">
+              · по-добре: <b>{{ e.bestSan }}</b>
+            </template>
+          </div>
+        </div>
+      </div>
+    </transition-group>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.feed {
+  height: 100%;
+  overflow-y: auto;
+  padding: 6px 4px 6px 0;
+}
+.empty {
+  height: 100%;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.entry {
+  display: flex;
+  gap: 10px;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid var(--side);
+}
+.entry.player {
+  --side: #4fe3c1;
+}
+.entry.bot {
+  --side: #ff8a9b;
+}
+.num {
+  font-size: 0.72rem;
+  color: var(--cf-muted);
+  width: 26px;
+  padding-top: 3px;
+  flex-shrink: 0;
+}
+.body {
+  min-width: 0;
+  flex: 1;
+}
+.san {
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+.q-badge-soft {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #10112a;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.action {
+  font-size: 0.78rem;
+  margin-top: 3px;
+  color: #dcd9ff;
+}
+.dmg {
+  margin-left: 8px;
+  font-weight: 800;
+  color: #ff8a9b;
+}
+.tag {
+  margin-left: 6px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(122, 184, 255, 0.25);
+}
+.meta {
+  font-size: 0.7rem;
+  margin-top: 2px;
+}
+.feed-enter-active {
+  transition: all 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.feed-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+}
+</style>

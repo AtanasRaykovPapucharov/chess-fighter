@@ -1,0 +1,231 @@
+<template>
+  <q-page class="auth-page row">
+    <!-- Hero -->
+    <div class="hero col-12 col-md-7 column justify-center">
+      <div class="floating">
+        <span v-for="(p, i) in pieces" :key="i" class="fp" :style="p.style">{{ p.ch }}</span>
+      </div>
+      <div class="hero-inner">
+        <AppLogo big />
+        <h1 class="font-display headline">
+          Всеки ход е<br />
+          <span class="gradient-text">удар.</span>
+        </h1>
+        <p class="lead">
+          Играй шах, докато твоят 3D боец се бие в реално време. Алгоритъмът оценява всеки ход и го превръща в
+          джаб, ъперкът или летящ ритник. Заложи виртуално крипто и докажи, че мислиш и удряш най-бързо.
+        </p>
+        <div class="row q-gutter-sm features">
+          <div class="chip-soft"><q-icon name="psychology" color="primary" /> Оценка на всеки ход</div>
+          <div class="chip-soft"><q-icon name="sports_mma" color="accent" /> 3D бойци</div>
+          <div class="chip-soft"><q-icon name="currency_bitcoin" color="warning" /> Залози с виртуално крипто</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form -->
+    <div class="col-12 col-md-5 flex flex-center q-pa-lg">
+      <div class="auth-card glass-strong q-pa-xl">
+        <q-tabs v-model="tab" dense no-caps class="tabs q-mb-lg" indicator-color="transparent" active-class="tab-active">
+          <q-tab name="login" label="Вход" />
+          <q-tab name="register" label="Регистрация" />
+        </q-tabs>
+
+        <q-form class="column q-gutter-md" @submit="submit">
+          <q-input
+            v-model="username"
+            outlined
+            label="Потребителско име"
+            autocomplete="username"
+            :rules="[(v) => !!v || 'Задължително']"
+            lazy-rules
+          >
+            <template #prepend><q-icon name="person" /></template>
+          </q-input>
+          <q-input
+            v-model="password"
+            outlined
+            :type="show ? 'text' : 'password'"
+            label="Парола"
+            :autocomplete="tab === 'login' ? 'current-password' : 'new-password'"
+            :rules="[(v) => !!v || 'Задължително']"
+            lazy-rules
+          >
+            <template #prepend><q-icon name="lock" /></template>
+            <template #append>
+              <q-icon :name="show ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="show = !show" />
+            </template>
+          </q-input>
+          <q-slide-transition>
+            <q-input
+              v-if="tab === 'register'"
+              v-model="password2"
+              outlined
+              :type="show ? 'text' : 'password'"
+              label="Повтори паролата"
+              autocomplete="new-password"
+              :rules="[(v) => v === password || 'Паролите не съвпадат']"
+              lazy-rules
+            >
+              <template #prepend><q-icon name="lock_reset" /></template>
+            </q-input>
+          </q-slide-transition>
+
+          <q-slide-transition>
+            <div v-if="tab === 'register'" class="bonus row items-center no-wrap">
+              <q-icon name="redeem" size="22px" color="warning" class="q-mr-sm" />
+              <div>Получаваш стартов портфейл: BTC, ETH, SOL и USDT (виртуални)</div>
+            </div>
+          </q-slide-transition>
+
+          <q-btn
+            type="submit"
+            :loading="loading"
+            class="soft-btn btn-glow full-width q-mt-sm"
+            size="lg"
+            unelevated
+            :label="tab === 'login' ? 'Влез в ринга' : 'Създай боец'"
+          />
+          <div class="text-caption text-muted text-center">
+            Демо: акаунтите се пазят само в този браузър (localStorage).
+          </div>
+        </q-form>
+      </div>
+    </div>
+  </q-page>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
+import AppLogo from '@/components/AppLogo.vue'
+import { useAuthStore } from '@/stores/auth'
+import { sfx } from '@/fighter/sfx'
+
+defineOptions({ name: 'AuthPage' })
+
+const $q = useQuasar()
+const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
+
+const tab = ref(Object.keys(auth.users).length ? 'login' : 'register')
+const username = ref('')
+const password = ref('')
+const password2 = ref('')
+const show = ref(false)
+const loading = ref(false)
+
+const pieces = computed(() =>
+  ['♞', '♛', '♜', '♝', '♚', '♟', '♘', '♕'].map((ch, i) => ({
+    ch,
+    style: {
+      left: `${(i * 13 + 6) % 92}%`,
+      top: `${(i * 29 + 10) % 85}%`,
+      fontSize: `${2.2 + (i % 3) * 1.4}rem`,
+      animationDelay: `${i * 0.7}s`,
+      animationDuration: `${6 + (i % 4)}s`,
+      '--r': `${(i % 2 ? -1 : 1) * (8 + i * 3)}deg`,
+      opacity: 0.12 + (i % 3) * 0.06,
+    },
+  })),
+)
+
+async function submit() {
+  loading.value = true
+  sfx.unlock()
+  try {
+    if (tab.value === 'register') {
+      if (password.value !== password2.value) throw new Error('Паролите не съвпадат.')
+      await auth.register(username.value, password.value)
+      $q.notify({ type: 'positive', message: `Добре дошъл в ринга, ${auth.username}!`, icon: 'celebration' })
+    } else {
+      await auth.login(username.value, password.value)
+      $q.notify({ type: 'positive', message: `Здравей отново, ${auth.username}!`, icon: 'waving_hand' })
+    }
+    sfx.coin()
+    router.replace(route.query.next || '/')
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e.message, icon: 'error_outline' })
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.auth-page {
+  min-height: 100vh;
+}
+.hero {
+  position: relative;
+  padding: 48px clamp(24px, 6vw, 96px);
+  overflow: hidden;
+}
+.hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 620px;
+}
+.headline {
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  line-height: 1.05;
+  font-weight: 800;
+  margin: 36px 0 18px;
+}
+.lead {
+  font-size: 1.08rem;
+  line-height: 1.65;
+  color: var(--cf-muted);
+  max-width: 540px;
+}
+.features {
+  margin-top: 18px;
+}
+.floating {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fp {
+  position: absolute;
+  color: #b9b0ff;
+  animation: floaty 7s ease-in-out infinite;
+  filter: blur(0.3px);
+}
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+}
+.tabs {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  padding: 4px;
+  :deep(.q-tab) {
+    border-radius: 12px;
+    font-weight: 700;
+    min-height: 40px;
+  }
+  :deep(.tab-active) {
+    background: rgba(139, 124, 255, 0.25);
+  }
+}
+.bonus {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 200, 87, 0.1);
+  border: 1px solid rgba(255, 200, 87, 0.25);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+@media (max-width: 1023px) {
+  .hero {
+    padding-top: 32px;
+    padding-bottom: 0;
+  }
+  .headline {
+    margin-top: 22px;
+  }
+}
+</style>
