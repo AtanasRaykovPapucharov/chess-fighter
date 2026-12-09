@@ -64,13 +64,15 @@
             <div class="text-caption text-muted q-mt-xs">{{ $t('school.doneText', { name: combo.name }) }} · {{ $t('school.mistakes', { n: mistakes }) }} · {{ $t('school.hints', { n: hints }) }}</div>
             <div class="row q-gutter-sm q-mt-sm">
               <q-btn unelevated no-caps class="cf-btn cf-btn--ghost col-auto" icon="replay" :label="$t('school.again')" @click="restart" />
+              <q-btn unelevated no-caps class="cf-btn cf-btn--ghost col-auto" icon="slow_motion_video" :label="$t('school.replay')" data-drill-replay @click="replay" />
               <q-btn v-if="nextDrill" unelevated no-caps class="cf-btn btn-glow col-auto" icon="arrow_forward" :label="$t('school.next')" :to="'/school/' + nextDrill.id" data-drill-next />
               <q-btn unelevated no-caps class="cf-btn col-auto" :class="nextDrill ? 'cf-btn--ghost' : 'btn-glow'" icon="sports_kabaddi" :label="$t('school.toArena')" to="/" />
             </div>
           </div>
           <div v-else class="reward q-mt-md row items-center no-wrap" :class="{ done: learned }">
             <q-icon :name="learned ? 'check_circle' : 'redeem'" size="20px" class="q-mr-sm" />
-            <span>{{ learned ? $t('school.learned') + ' · ' + combo.name : $t('school.reward', { n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) }}</span>
+            <span class="col">{{ learned ? $t('school.learned') + ' · ' + combo.name : $t('school.reward', { n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) }}</span>
+            <q-btn v-if="learned && state === 'play' && idx === 0 && !busy" flat dense no-caps icon="slow_motion_video" :label="$t('school.replay')" data-drill-replay-start @click="replay" />
           </div>
         </div>
         </Teleport>
@@ -80,10 +82,12 @@
         <div class="board-area">
           <div class="status-bar glass q-mb-sm row items-center no-wrap">
             <span class="turn-dot" :class="state" />
+            <q-icon v-if="state === 'replay'" name="slow_motion_video" size="18px" class="q-ml-sm text-accent" />
             <span class="text-weight-bold q-ml-sm ellipsis" data-drill-status>{{ statusText }}</span>
             <q-space />
-            <q-btn flat dense no-caps icon="lightbulb" :label="$q.screen.gt.xs ? $t('school.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" data-drill-hint @click="showHint" />
-            <q-btn flat dense no-caps icon="restart_alt" :label="$q.screen.gt.xs ? $t('school.restart') : ''" :disable="busy" @click="restart" />
+            <q-btn v-if="state !== 'replay'" flat dense no-caps icon="lightbulb" :label="$q.screen.gt.xs ? $t('school.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" data-drill-hint @click="showHint" />
+            <q-btn v-if="state === 'replay'" flat dense no-caps icon="stop" :label="$q.screen.gt.xs ? $t('school.stop') : ''" data-drill-stop @click="stopReplay" />
+            <q-btn v-else flat dense no-caps icon="restart_alt" :label="$q.screen.gt.xs ? $t('school.restart') : ''" :disable="busy" @click="restart" />
           </div>
           <ChessBoard
             :fen="fen"
@@ -103,6 +107,7 @@
           >
             <template #mate-actions>
               <q-btn unelevated no-caps class="cf-btn cf-btn--ghost" icon="replay" :label="$t('school.again')" @click="restart" />
+              <q-btn unelevated no-caps class="cf-btn cf-btn--ghost" icon="slow_motion_video" :label="$t('school.replay')" data-drill-replay-board @click="replay" />
               <q-btn v-if="nextDrill" unelevated no-caps class="cf-btn btn-glow" icon="arrow_forward" :label="$t('school.next')" :to="'/school/' + nextDrill.id" />
               <q-btn unelevated no-caps class="cf-btn" :class="nextDrill ? 'cf-btn--ghost' : 'btn-glow'" icon="sports_kabaddi" :label="$t('school.toArena')" to="/" data-drill-arena />
             </template>
@@ -180,7 +185,7 @@ let run = 0 // номер на опита (рестартът спира ста�
 let played = [] // приетите ходове (за отговорите, зависещи от хода)
 
 const total = computed(() => drill.value.steps.length)
-const lit = computed(() => (state.value === 'done' ? combo.value.chain.length : Math.floor((idx.value / total.value) * combo.value.chain.length)))
+const lit = computed(() => (state.value === 'done' || (state.value === 'replay' && idx.value >= total.value) ? combo.value.chain.length : Math.floor((idx.value / total.value) * combo.value.chain.length)))
 const taskText = (i) => t(`drill.${drill.value.id}.s${i + 1}`)
 const coachIcon = computed(() => ({ good: 'check_circle', wrong: 'error_outline', also: 'info', done: 'emoji_events' })[coachMsg.value.kind] || 'sports')
 const checkSquare = computed(() => {
@@ -190,7 +195,9 @@ const checkSquare = computed(() => {
   return null
 })
 const statusText = computed(() =>
-  state.value === 'done'
+  state.value === 'replay'
+    ? t('school.replayOf', { n: Math.max(1, idx.value), total: total.value })
+    : state.value === 'done'
     ? t('school.doneTitle')
     : busy.value
       ? phase.value === 'defend'
@@ -307,7 +314,7 @@ async function complete() {
   stars.value = drillStars(mistakes.value, hints.value)
   // скрити противници, които се отключват от Школата (за съобщение, ако току-що са се появили)
   const hiddenBefore = BOTS.filter((b) => b.unlock && !profile.isUnlocked(b.id)).map((b) => b.id)
-  const { first } = profile.saveDrill(drill.value.id, stars.value)
+  const { first } = profile.saveDrill(drill.value.id, stars.value, { line: [...played], mistakes: mistakes.value, hints: hints.value })
   if (first) {
     wallet.grant(DRILL_REWARD.coin, DRILL_REWARD.amount, 'tx.drill')
     const got = [profile.grantAchievement('combo') && t('ach.combo.name'), DRILLS.every((d) => profile.isDrillDone(d.id)) && profile.grantAchievement('sensei') && t('ach.sensei.name')].filter(Boolean)
@@ -343,6 +350,70 @@ function restart() {
   A()?.resetPositions?.()
 }
 
+/**
+ * ПОВТОРЕНИЕ на урока: изиграните ходове (или основният вариант), ударите,
+ * обясненията на треньора и накрая цялото комбо – без да се записва нищо.
+ */
+async function replay() {
+  restart()
+  const my = run
+  const alive2 = () => alive && my === run
+  const d = drill.value
+  const saved = profile.state.combos?.[d.id]
+  const line = saved?.line?.length === d.steps.length ? saved.line : d.steps.map((st) => st.ok[0])
+  state.value = 'replay'
+  busy.value = true
+  say('task', t('school.replayStart'))
+  arenaRef.value?.shout('REPLAY', { color: '#8b7cff', sub: t('drill.' + d.id + '.title'), duration: 1100 })
+  await sleep(1100)
+  for (let i = 0; i < line.length; i++) {
+    if (!alive2()) return
+    const uci = line[i]
+    const mv = game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    fen.value = game.fen()
+    lastMove.value = { from: mv.from, to: mv.to }
+    idx.value = i + 1
+    phase.value = 'strike'
+    sfx[mv.captured ? 'capture' : 'move']?.()
+    say(i === line.length - 1 ? 'done' : 'good', `${i + 1}. ${mv.san} – ` + t(`drill.${d.id}.w${i + 1}`))
+    const feats = moveFeatures(game, mv)
+    await fight('player', quickAnalysis(mv, 'best', { isFork: feats.fork }))
+    if (!alive2()) return
+    const st = d.steps[i]
+    const reply = typeof st.reply === 'string' ? st.reply : st.reply?.[uci]
+    if (reply) {
+      phase.value = 'defend'
+      await sleep(350)
+      if (!alive2()) return
+      const r = game.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] })
+      fen.value = game.fen()
+      lastMove.value = { from: r.from, to: r.to }
+      sfx.move?.()
+      await fight('bot', quickAnalysis(r, 'forced'))
+    }
+    await sleep(500)
+  }
+  if (!alive2()) return
+  const c = combo.value
+  await playComboChain(A(), arenaRef.value, c, 'player', c.bonus, {
+    shout: t('school.done'),
+    isAlive: alive2,
+    onHit: (dm) => (hud.bot.hp = Math.max(1, hud.bot.hp - dm)),
+  })
+  if (!alive2()) return
+  // резултатът от записаното минаване
+  stars.value = saved?.stars || 1
+  mistakes.value = saved?.mistakes ?? 0
+  hints.value = saved?.hints ?? 0
+  busy.value = false
+  state.value = 'done'
+}
+
+/** Спира повторението и връща урока в началото */
+function stopReplay() {
+  restart()
+}
+
 function showHint() {
   const u = drill.value.steps[idx.value]?.ok[0]
   if (!u) return
@@ -359,6 +430,7 @@ watch(
     if (!d) return router.replace('/school')
     drill.value = d
     restart()
+    if (route.query.replay && profile.isDrillDone(d.id)) replay()
   },
 )
 
@@ -373,6 +445,11 @@ onMounted(async () => {
   const th = BOARD_THEMES[boardCfg.value.theme]
   if (th) a.setFloorColors(th.light, th.dark)
   a.resetPositions()
+  // /school/<id>?replay=1 – направо повторението (от картата в Школата)
+  if (route.query.replay && learned.value) {
+    await sleep(400)
+    replay()
+  }
 })
 onBeforeUnmount(() => (alive = false))
 </script>
@@ -401,6 +478,10 @@ onBeforeUnmount(() => (alive = false))
   &.done {
     background: #ffd36e;
     box-shadow: 0 0 10px #ffd36e;
+  }
+  &.replay {
+    background: #8b7cff;
+    box-shadow: 0 0 10px #8b7cff;
   }
 }
 .idea {

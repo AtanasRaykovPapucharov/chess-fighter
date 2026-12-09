@@ -563,6 +563,10 @@ export default {
     continue: 'Or continue with a hero from this device',
   },
   school: {
+    replay: 'Replay',
+    replayOf: 'Replay · move {n} of {total}',
+    replayStart: 'Lesson replay: watch the moves, the strikes and the explanations.',
+    stop: 'Stop',
     progress: '{n} of {total} lessons · {c} of {ct} combos',
     comboKnown: 'Combo already learned',
     secretUnlocked: 'A secret opponent appeared in the Arena: {name}!',

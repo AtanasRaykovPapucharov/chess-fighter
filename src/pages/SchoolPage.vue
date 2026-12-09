@@ -65,6 +65,9 @@
           <span v-else-if="profile.isComboLearned(comboOfDrill(d).id)" class="state ok">{{ $t('school.comboKnown') }}</span>
           <span v-else class="state">{{ $t('school.notLearned') }}</span>
           <q-space />
+          <q-btn v-if="profile.isDrillDone(d.id)" flat round dense icon="slow_motion_video" class="q-mr-xs" :data-drill-replay="d.id" @click.prevent.stop="router.push('/school/' + d.id + '?replay=1')">
+            <q-tooltip>{{ $t('school.replay') }}</q-tooltip>
+          </q-btn>
           <q-btn unelevated no-caps dense class="cf-btn go" :class="profile.isDrillDone(d.id) ? 'cf-btn--ghost' : 'btn-glow'" :icon-right="profile.isDrillDone(d.id) ? 'replay' : 'arrow_forward'" :label="profile.isDrillDone(d.id) ? $t('school.again') : $t('school.start')" />
         </div>
       </router-link>
@@ -76,6 +79,7 @@
 <script setup>
 /** Школа на комбинациите: всички уроци + книгата с комботата */
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import StarRow from '@/components/StarRow.vue'
 import { useProfileStore } from '@/stores/profile'
 import { DRILLS, DRILL_GROUPS, COMBOS, comboOfDrill } from '@/engine/combos'
@@ -83,6 +87,7 @@ import { ACTIONS } from '@/engine/combat'
 
 defineOptions({ name: 'SchoolPage' })
 const profile = useProfileStore()
+const router = useRouter()
 const GROUP_ICON = { open: 'flag', tactic: 'bolt', end: 'flag_circle' }
 const byGroup = (g) => DRILLS.filter((d) => d.group === g)
 const groupDone = (g) => byGroup(g).filter((d) => profile.isDrillDone(d.id)).length

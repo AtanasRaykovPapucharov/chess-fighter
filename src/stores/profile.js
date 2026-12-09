@@ -193,12 +193,14 @@ export const useProfileStore = defineStore('profile', () => {
   const learnedCombos = computed(() => COMBOS.filter((c) => isComboLearned(c.id)).map((c) => c.id))
   const drillsDone = computed(() => DRILLS.filter((d) => isDrillDone(d.id)).length)
   /** записва минат урок; връща { first, better } */
-  function saveDrill(id, stars) {
+  /** extra: { line, mistakes, hints } – изиграните ходове (за повторението) */
+  function saveDrill(id, stars, extra = {}) {
     if (!state.value.combos) state.value.combos = {}
     const cur = state.value.combos[id]
     const first = !cur
-    const better = !cur || stars > cur.stars
-    if (better) state.value.combos[id] = { stars, at: Date.now() }
+    const better = !cur || stars >= cur.stars
+    // пазим най-доброто минаване; при равни звезди – последното (повторението е "свежо")
+    if (better) state.value.combos[id] = { stars, at: Date.now(), ...extra }
     return { first, better }
   }
 
