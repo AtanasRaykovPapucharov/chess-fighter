@@ -62,6 +62,7 @@ export default {
     nameMismatch: "The name doesn't match.",
     locked: 'This opponent is still locked. Beat the previous one!',
     betLimit: 'Your record against this opponent is +3 – betting is closed.',
+    heroName: 'The hero name must be 2 to 20 characters long.',
   },
   lobby: {
     hello: 'Hi, {name} 👋',
@@ -529,6 +530,7 @@ export default {
     play: 'Solve',
     today: 'Today',
     done: 'Solved ✓',
+    strike: 'Strike!',
   },
   lb: {
     title: 'Leaderboard',
@@ -536,6 +538,13 @@ export default {
     fighter: 'Fighter',
     wins: 'Wins',
     profit: 'Profit',
+  },
+  hero: {
+    title: "What's your hero's name?",
+    sub: 'Just a name – and you are in the ring. You can change it any time in Profile.',
+    name: 'Hero name',
+    start: 'TO THE RING!',
+    continue: 'Or continue with a hero from this device',
   },
   notFound: { text: 'This piece is off the board.', back: 'Back to the arena' },
 }

@@ -6,6 +6,17 @@ import { ref, watch } from 'vue'
 import { storage } from '@/utils/storage'
 import { useAuthStore } from './auth'
 
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+/**
+ * Записаното състояние върху стойностите по подразбиране – и за вложените обекти
+ * (напр. нови настройки в fight/board/stats се появяват и при стари профили).
+ */
+function merge(def, saved) {
+  const out = { ...def, ...saved }
+  for (const k of Object.keys(def)) if (isObj(def[k]) && isObj(saved?.[k])) out[k] = { ...def[k], ...saved[k] }
+  return out
+}
+
 export function perUserState(prefix, defaults) {
   const auth = useAuthStore()
   const state = ref(defaults())
@@ -16,7 +27,7 @@ export function perUserState(prefix, defaults) {
     () => auth.username,
     (u) => {
       loading = true
-      state.value = u ? { ...defaults(), ...storage.get(keyOf(u), {}) } : defaults()
+      state.value = u ? merge(defaults(), storage.get(keyOf(u), {})) : defaults()
       queueMicrotask(() => (loading = false))
     },
     { immediate: true },

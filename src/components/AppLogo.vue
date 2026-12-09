@@ -50,7 +50,16 @@ defineProps({ big: Boolean, compact: Boolean })
     height: 64px;
   }
   .word {
-    font-size: 2rem;
+    font-size: clamp(1.25rem, 6vw, 2rem);
+  }
+}
+@media (max-width: 420px) {
+  .big {
+    gap: 10px;
+    .mark {
+      width: 48px;
+      height: 48px;
+    }
   }
 }
 </style>

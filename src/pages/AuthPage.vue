@@ -24,6 +24,46 @@
     <div class="col-12 col-md-5 flex flex-center q-pa-lg">
       <div class="auth-card glass-strong q-pa-xl">
         <div class="row justify-end q-mb-sm"><LangSwitch /></div>
+
+        <!-- БЪРЗ СТАРТ: само име на героя (входът с парола е временно скрит, виж src/config.js) -->
+        <template v-if="!AUTH_ENABLED">
+          <div class="font-display hero-title">{{ $t('hero.title') }}</div>
+          <div class="text-muted q-mb-lg">{{ $t('hero.sub') }}</div>
+          <q-form class="column q-gutter-md" @submit="startHero">
+            <q-input
+              v-model="heroName"
+              outlined
+              autofocus
+              maxlength="20"
+              counter
+              :label="$t('hero.name')"
+              :rules="[(v) => (v || '').trim().length >= 2 || $t('err.heroName')]"
+              lazy-rules="ondemand"
+              data-hero-name
+            >
+              <template #prepend><q-icon name="sports_martial_arts" /></template>
+            </q-input>
+            <div class="bonus row items-center no-wrap">
+              <q-icon name="redeem" size="22px" color="warning" class="q-mr-sm" />
+              <div>{{ $t('auth.bonus') }}</div>
+            </div>
+            <q-btn type="submit" :loading="loading" class="soft-btn btn-glow full-width" size="lg" unelevated :label="$t('hero.start')" data-hero-start />
+          </q-form>
+          <div v-if="heroes.length" class="q-mt-lg">
+            <div class="cf-label">{{ $t('hero.continue') }}</div>
+            <div class="heroes">
+              <button v-for="h in heroes" :key="h.key" type="button" class="hero-btn" :data-hero="h.key" @click="continueHero(h.key)">
+                <BotAvatar :colors="h.colors" :look="h.look" :size="30" />
+                <span class="ellipsis">{{ h.name }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="text-caption text-center q-mt-lg">
+            <router-link to="/licenses" class="text-muted">{{ $t('lic.link') }} · Stockfish GPL-3.0</router-link>
+          </div>
+        </template>
+
+        <template v-else>
         <q-tabs v-model="tab" dense no-caps class="tabs q-mb-lg" indicator-color="transparent" active-class="tab-active">
           <q-tab name="login" :label="$t('auth.login')" />
           <q-tab name="register" :label="$t('auth.register')" />
@@ -91,17 +131,22 @@
             <router-link to="/licenses" class="text-muted">{{ $t('lic.link') }} · Stockfish GPL-3.0</router-link>
           </div>
         </q-form>
+        </template>
       </div>
     </div>
   </q-page>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import AppLogo from '@/components/AppLogo.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
+import BotAvatar from '@/components/BotAvatar.vue'
+import { AUTH_ENABLED } from '@/config'
+import { storage } from '@/utils/storage'
+import { useProfileStore } from '@/stores/profile'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { sfx } from '@/fighter/sfx'
@@ -135,6 +180,42 @@ const pieces = computed(() =>
   })),
 )
 
+// ---- бърз старт с име на героя
+const profile = useProfileStore()
+const heroName = ref('')
+const heroes = computed(() =>
+  Object.entries(auth.users)
+    .map(([key, u]) => {
+      const pr = storage.get('profile:' + key, null) || {}
+      return { key, name: pr.nickname || u.hero || u.username, colors: pr.colors || {}, look: pr.look || {}, last: u.lastLogin || u.createdAt || 0 }
+    })
+    .sort((a, b) => b.last - a.last)
+    .slice(0, 8),
+)
+async function startHero() {
+  loading.value = true
+  sfx.unlock()
+  try {
+    const name = heroName.value.trim()
+    auth.quickStart(name)
+    await nextTick()
+    profile.state.nickname = name
+    $q.notify({ type: 'positive', message: t('auth.welcome', { name }), icon: 'celebration' })
+    sfx.coin()
+    router.replace(route.query.next || '/')
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e.message, icon: 'error_outline' })
+  } finally {
+    loading.value = false
+  }
+}
+function continueHero(key) {
+  sfx.unlock()
+  auth.continueAs(key)
+  $q.notify({ type: 'positive', message: t('auth.welcomeBack', { name: heroes.value.find((h) => h.key === key)?.name || '' }), icon: 'waving_hand' })
+  router.replace(route.query.next || '/')
+}
+
 async function submit() {
   loading.value = true
   sfx.unlock()
@@ -158,18 +239,51 @@ async function submit() {
 </script>
 
 <style scoped lang="scss">
+.hero-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.heroes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.hero-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 0.86rem;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.2s;
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
 .auth-page {
   min-height: 100vh;
 }
 .hero {
   position: relative;
-  padding: 48px clamp(24px, 6vw, 96px);
+  padding: 48px clamp(20px, 6vw, 96px);
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 .hero-inner {
   position: relative;
   z-index: 1;
   max-width: 620px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .headline {
   font-size: clamp(2.4rem, 5vw, 4.2rem);
@@ -221,6 +335,14 @@ async function submit() {
   border: 1px solid rgba(255, 200, 87, 0.25);
   font-size: 0.86rem;
   font-weight: 600;
+}
+@media (max-width: 599px) {
+  .headline {
+    font-size: 2.1rem;
+  }
+  .lead {
+    font-size: 0.98rem;
+  }
 }
 @media (max-width: 1023px) {
   .hero {

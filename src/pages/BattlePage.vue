@@ -319,7 +319,7 @@ const replays = useReplaysStore()
 const a = computed(() => battle.active)
 const bot = computed(() => battle.bot)
 const coinMeta = computed(() => battle.coinMeta)
-const playerName = computed(() => profile.state.nickname || auth.username)
+const playerName = computed(() => profile.state.nickname || auth.displayName)
 const botName = computed(() => (bot.value ? t('botNames.' + bot.value.id) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
 const botColor = computed(() => (a.value?.playerColor === 'w' ? 'b' : 'w'))
@@ -1002,11 +1002,12 @@ function leave() {
 async function rematch() {
   const { botId, coin, stake, playerColor, minutes, mode, place } = a.value
   // ако балансът вече е +3 -> реваншът е приятелски
-  const friendly = !!a.value.friendly || !profile.canBet(botId)
+  const training = !!a.value.training
+  const friendly = training || !!a.value.friendly || !profile.canBet(botId)
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake: friendly ? 0 : stake, friendly, place, minutes, mode, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    battle.start({ botId, coin, stake: friendly ? 0 : stake, friendly, training, place, minutes, mode, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
     if (!friendly) sfx.coin()
     await init()
   } catch (e) {

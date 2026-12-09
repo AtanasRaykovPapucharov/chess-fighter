@@ -15,7 +15,7 @@
             :fight="fightCfg"
           >
             <BattleHud
-              :left="{ name: profile.state.nickname || auth.username, sub: $t('daily.you'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
+              :left="{ name: profile.state.nickname || auth.displayName, sub: $t('daily.you'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
               :right="{ name: $t('botNames.' + master.id), sub: $t('daily.master'), colors: master.colors, fstyle: master.style, look: master.look, ...hud.bot }"
               center="DAILY"
               :center-sub="$t('daily.mateIn', { n: pz.mate })"
@@ -107,6 +107,7 @@ const hint = ref(null)
 const step = ref(0)
 const state = ref('play') // play | wrong | solved
 const busy = ref(false)
+const phase = ref('') // strike – твоят удар | defend – противникът се защитава
 const arenaRef = ref(null)
 const hud = reactive({ player: freshFighterState(), bot: freshFighterState() })
 let alive = true
@@ -119,7 +120,7 @@ const checkSquare = computed(() => {
   return null
 })
 const statusText = computed(() =>
-  state.value === 'solved' ? t('daily.solved') : state.value === 'wrong' ? t('daily.wrong') : busy.value ? t('daily.wait') : t('daily.yourMove', { n: pz.mate - step.value }),
+  state.value === 'solved' ? t('daily.solved') : state.value === 'wrong' ? t('daily.wrong') : busy.value ? (phase.value === 'defend' ? t('daily.wait') : t('daily.strike')) : t('daily.yourMove', { n: pz.mate - step.value }),
 )
 const legalMoves = (from) => game.moves({ square: from, verbose: true }).map((m) => ({ to: m.to, promotion: m.promotion }))
 const A = () => arenaRef.value?.arena
@@ -174,12 +175,14 @@ async function onMove({ from, to, promotion }) {
     return
   }
   step.value++
+  phase.value = 'strike'
   sfx[mv.captured ? 'capture' : 'move']?.()
   await fight('player', quickAnalysis(mv, mated && pz.mate > 1 ? 'brilliant' : 'best'))
   if (!alive) return
   if (mated) return solved()
   // защитата на противника (главният вариант на Stockfish)
   const reply = pz.replies?.[uci]
+  phase.value = 'defend'
   await sleep(300)
   const r = game.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] })
   fen.value = game.fen()

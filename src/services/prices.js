@@ -8,7 +8,9 @@
  *   4. Симулация                        – ако няма интернет
  * Графиките се зареждат с 1-минутни свещи (klines) от последния час.
  *
- * Курс EUR/USD: Binance (EURUSDT) -> CoinGecko (usd/eur) -> Frankfurter (ЕЦБ, безплатно, без ключ).
+ * Курс EUR/USD: Binance (EURUSDT) -> CoinGecko (usd/eur) -> Frankfurter (ЕЦБ, api.frankfurter.dev, с CORS)
+ *               -> open.er-api.com (безплатно, без ключ). Старият домейн api.frankfurter.app пренасочва
+ *               (301) без CORS заглавки, затова не се използва.
  */
 import { reactive } from 'vue'
 
@@ -247,15 +249,28 @@ function startSim() {
 
 // ---------------------------------------------------------------- EUR от ЕЦБ (Frankfurter)
 async function pollEcb() {
-  if (market.eurSource === 'binance') return
-  const d = await fetchJson('https://api.frankfurter.app/latest?from=EUR&to=USD')
-  if (d?.rates?.USD) setEur(+d.rates.USD, 'ecb')
+  // Binance / CoinGecko вече дават курса -> не правим излишни заявки
+  if (market.eurSource === 'binance' || market.eurSource === 'coingecko') return
+  const sources = [
+    async () => (await fetchJson('https://api.frankfurter.dev/v2/rate/eur/usd'))?.rate,
+    async () => (await fetchJson('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD'))?.rates?.USD,
+    async () => (await fetchJson('https://open.er-api.com/v6/latest/EUR'))?.rates?.USD,
+  ]
+  for (const get of sources) {
+    try {
+      const v = +(await get())
+      if (v > 0) return setEur(v, 'ecb')
+    } catch {
+      /* следващ източник */
+    }
+  }
 }
 
 export async function startPriceFeed() {
   if (started || typeof window === 'undefined') return
   started = true
-  pollEcb().catch(() => {})
+  // курсът на ЕЦБ се пита само ако след няколко секунди Binance/CoinGecko още не са го дали
+  setTimeout(() => pollEcb().catch(() => {}), 8000)
   setInterval(() => pollEcb().catch(() => {}), 10 * 60 * 1000)
   try {
     await loadHistory()

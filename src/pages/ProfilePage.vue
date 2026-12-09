@@ -10,14 +10,14 @@
         <div class="q-pa-lg">
           <div class="row items-center q-mb-md">
             <div>
-              <div class="font-display text-h6 text-weight-bold">{{ p.nickname || auth.username }}</div>
-              <div class="text-muted">@{{ auth.username }} · {{ $t('common.level', { n: profile.level }) }}</div>
+              <div class="font-display text-h6 text-weight-bold">{{ p.nickname || auth.displayName }}</div>
+              <div class="text-muted"><template v-if="AUTH_ENABLED && !auth.user?.guest">@{{ auth.username }} · </template>{{ $t('common.level', { n: profile.level }) }}</div>
             </div>
             <q-space />
             <q-btn round unelevated class="act" icon="sports_mma" @click="preview?.play('combo')"><q-tooltip>{{ $t('profile.combo') }}</q-tooltip></q-btn>
           </div>
 
-          <q-input v-model="p.nickname" outlined dense :label="$t('profile.nickname')" maxlength="18" class="q-mb-sm" />
+          <q-input v-model="p.nickname" outlined dense :label="$t('hero.name')" maxlength="20" class="q-mb-sm" data-hero-edit @update:model-value="auth.setHero" />
           <q-input v-model="p.motto" outlined dense :label="$t('profile.motto')" :placeholder="$t('profile.mottoPh')" maxlength="40" class="q-mb-md" />
 
           <div class="label">{{ $t('styles.title') }}</div>
@@ -177,7 +177,7 @@
         <!-- сигурност -->
         <section class="glass q-pa-lg">
           <div class="section-title q-mb-md">{{ $t('profile.account') }}</div>
-          <q-form class="row q-col-gutter-sm items-start" @submit="changePass">
+          <q-form v-if="AUTH_ENABLED && !auth.user?.guest" class="row q-col-gutter-sm items-start" @submit="changePass">
             <div class="col-12 col-sm-5">
               <q-input v-model="oldPass" outlined dense type="password" :label="$t('profile.curPass')" autocomplete="current-password" />
             </div>
@@ -189,7 +189,7 @@
             </div>
           </q-form>
           <div class="row q-gutter-sm q-mt-md">
-            <q-btn outline no-caps class="soft-btn" icon="logout" :label="$t('profile.logout')" @click="logout" />
+            <q-btn v-if="AUTH_ENABLED" outline no-caps class="soft-btn" icon="logout" :label="$t('profile.logout')" @click="logout" />
             <q-btn flat no-caps class="soft-btn" color="negative" icon="delete_forever" :label="$t('profile.delete')" @click="remove" />
           </div>
         </section>
@@ -211,6 +211,7 @@ import { useReplaysStore } from '@/stores/replays'
 import { LOOK_OPTIONS, DEFAULT_LOOK } from '@/fighter/Fighter'
 import { ACHIEVEMENTS } from '@/engine/progress'
 import { storage } from '@/utils/storage'
+import { AUTH_ENABLED } from '@/config'
 import { FIGHTER_PALETTE } from '@/stores/profile'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
@@ -238,7 +239,7 @@ const leaderboard = computed(() => {
       const pr = key === auth.username.toLowerCase() ? p.value : storage.get('profile:' + key, null) || {}
       const st = pr.stats || {}
       const stars = Object.values(pr.stars || {}).reduce((n, s) => n + ['win', 'clean', 'ko'].filter((k) => s?.[k]).length, 0)
-      return { key, name: pr.nickname || u.username, stars, wins: st.wins || 0, profit: st.profitUsd || 0, me: key === auth.username.toLowerCase() }
+      return { key, name: pr.nickname || u.hero || u.username, stars, wins: st.wins || 0, profit: st.profitUsd || 0, me: key === auth.username.toLowerCase() }
     })
     .sort((a, b) => b.stars - a.stars || b.wins - a.wins || b.profit - a.profit)
     .slice(0, 10)
@@ -302,11 +303,11 @@ function remove() {
     icon: 'delete_forever',
     tone: 'danger',
     prompt: true,
-    promptLabel: auth.username,
+    promptLabel: p.value.nickname || auth.displayName,
     cancelLabel: t('common.cancel'),
     okLabel: t('profile.deleteOk'),
   }).onOk((v) => {
-    if (v !== auth.username) return $q.notify({ type: 'warning', message: t('err.nameMismatch') })
+    if ((v || '').trim() !== (p.value.nickname || auth.displayName).trim() && v !== auth.username) return $q.notify({ type: 'warning', message: t('err.nameMismatch') })
     if (battle.isPlaying) battle.state.active = null
     auth.deleteAccount()
     router.replace('/auth')
@@ -435,7 +436,7 @@ function remove() {
 }
 .lb-row {
   display: grid;
-  grid-template-columns: 34px 1fr 50px 70px 110px;
+  grid-template-columns: 34px minmax(0, 1fr) 50px 70px 110px;
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
@@ -454,6 +455,14 @@ function remove() {
   .pos {
     font-family: 'Unbounded', sans-serif;
     font-weight: 700;
+  }
+}
+@media (max-width: 480px) {
+  .lb-row {
+    grid-template-columns: 22px minmax(0, 1fr) 26px 44px 70px;
+    gap: 4px;
+    padding: 6px;
+    font-size: 0.76rem;
   }
 }
 .look-row {

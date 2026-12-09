@@ -19,6 +19,29 @@ export const useAuthStore = defineStore('auth', () => {
   const user = computed(() => (session.value ? users.value[session.value.toLowerCase()] || null : null))
   const isLoggedIn = computed(() => !!user.value)
   const username = computed(() => user.value?.username || '')
+  /** името за показване: героят (бърз старт) или потребителското име */
+  const displayName = computed(() => user.value?.hero || user.value?.username || '')
+
+  /** Бърз старт без парола: само име на героя (докато входът е скрит) */
+  function quickStart(heroName) {
+    const hero = (heroName || '').trim().replace(/\s+/g, ' ')
+    if (hero.length < 2 || hero.length > 20) throw new Error(t('err.heroName'))
+    let key
+    do key = 'hero_' + Math.random().toString(36).slice(2, 8)
+    while (users.value[key])
+    users.value[key] = { username: key, hero, guest: true, createdAt: Date.now() }
+    session.value = key
+    return users.value[key]
+  }
+  /** Продължи с вече създаден герой на това устройство */
+  function continueAs(key) {
+    if (!users.value[key]) throw new Error(t('err.noUser'))
+    users.value[key].lastLogin = Date.now()
+    session.value = users.value[key].username
+  }
+  function setHero(name) {
+    if (user.value && name?.trim()) user.value.hero = name.trim().slice(0, 20)
+  }
 
   function validate(name, password) {
     if (!USERNAME_RE.test(name || '')) return t('err.username')
@@ -72,7 +95,7 @@ export const useAuthStore = defineStore('auth', () => {
     session.value = null
   }
 
-  return { users, user, username, isLoggedIn, register, login, logout, changePassword, deleteAccount }
+  return { users, user, username, displayName, quickStart, continueAs, setHero, isLoggedIn, register, login, logout, changePassword, deleteAccount }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useAuthStore, import.meta.hot))

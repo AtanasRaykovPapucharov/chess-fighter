@@ -3,7 +3,7 @@
     <!-- поздрав -->
     <section class="hello row items-center q-col-gutter-lg q-mb-lg">
       <div class="col-12 col-md">
-        <div class="text-muted text-weight-bold">{{ $t('lobby.hello', { name: profile.state.nickname || auth.username }) }}</div>
+        <div class="text-muted text-weight-bold">{{ $t('lobby.hello', { name: profile.state.nickname || auth.displayName }) }}</div>
         <h2 class="font-display title">{{ $t('lobby.title') }}<span class="gradient-text">.</span></h2>
         <div class="row q-gutter-sm">
           <div class="chip-soft"><q-icon name="military_tech" color="warning" /> {{ $t('common.level', { n: profile.level }) }}</div>
@@ -39,8 +39,8 @@
             {{
               $t('lobby.resumeInfo', {
                 move: Math.ceil((battle.active.sans.length + 1) / 2),
-                stake: fmtNum(battle.active.stake, 6),
-                coin: battle.active.coin,
+                stake: battle.active.friendly ? '—' : fmtNum(battle.active.stake, 6),
+                coin: battle.active.training ? $t('train.title') : battle.active.friendly ? $t('bet.friendlyShort') : battle.active.coin,
                 hp1: battle.active.fighters.player.hp,
                 hp2: battle.active.fighters.bot.hp,
               })

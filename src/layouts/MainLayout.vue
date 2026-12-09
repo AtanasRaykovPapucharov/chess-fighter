@@ -31,7 +31,7 @@
 
         <q-btn flat no-caps class="user-btn q-ml-xs" padding="4px 8px">
           <BotAvatar :colors="profile.state.colors" :fstyle="profile.state.style" :look="profile.state.look" :size="32" />
-          <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold">{{ auth.username }}</span>
+          <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold">{{ profile.state.nickname || auth.displayName }}</span>
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
             <q-list style="min-width: 200px" class="q-py-sm">
               <q-item-label header>{{ $t('menu.levelInfo', { level: profile.level, rate: profile.winRate }) }}</q-item-label>
@@ -52,7 +52,7 @@
                 <q-item-section avatar><q-icon name="gavel" /></q-item-section>
                 <q-item-section>{{ $t('lic.link') }}</q-item-section>
               </q-item>
-              <q-item v-close-popup clickable @click="logout">
+              <q-item v-if="AUTH_ENABLED" v-close-popup clickable @click="logout">
                 <q-item-section avatar><q-icon name="logout" color="negative" /></q-item-section>
                 <q-item-section>{{ $t('nav.logout') }}</q-item-section>
               </q-item>
@@ -89,6 +89,7 @@
 <script setup>
 import { computed } from 'vue'
 import LangSwitch from '@/components/LangSwitch.vue'
+import { AUTH_ENABLED } from '@/config'
 import SoundSettings from '@/components/SoundSettings.vue'
 import { soundState } from '@/fighter/soundState'
 import { t } from '@/i18n'
