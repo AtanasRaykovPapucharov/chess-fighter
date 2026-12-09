@@ -2,6 +2,7 @@ import { defineRouter } from '#q-app'
 import { createMemoryHistory, createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import routes from './routes.js'
 import { useAuthStore } from '@/stores/auth'
+import { installChunkReload } from '@/utils/chunkReload'
 
 export default defineRouter(({ store }) => {
   const createHistory = import.meta.env.QUASAR_SERVER
@@ -22,6 +23,9 @@ export default defineRouter(({ store }) => {
     if (to.matched.some((r) => r.meta.auth) && !auth.isLoggedIn) return { name: 'auth', query: { next: to.fullPath } }
     if (to.matched.some((r) => r.meta.guest) && auth.isLoggedIn) return { name: 'lobby' }
   })
+
+  // след нов deploy: липсващ модул -> презареждане (вместо празен екран)
+  if (!import.meta.env.QUASAR_SERVER) installChunkReload(Router)
 
   return Router
 })
