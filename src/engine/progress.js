@@ -30,6 +30,9 @@ export const ACHIEVEMENTS = [
   { id: 'allClubs', icon: 'castle', color: '#d01f3c' },
   { id: 'boss', icon: 'workspace_premium', color: '#b98cff' },
   { id: 'daily', icon: 'today', color: '#4f8bff' },
+  { id: 'combo', icon: 'school', color: '#4fe3c1' },
+  { id: 'comboHit', icon: 'whatshot', color: '#ff8a5b' },
+  { id: 'sensei', icon: 'military_tech', color: '#ffd36e' },
 ]
 
 /** Кои постижения изпълнява дадена игра (без вече взетите) */

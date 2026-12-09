@@ -34,6 +34,10 @@
             <q-icon :name="doneToday ? 'check_circle' : 'redeem'" size="22px" class="q-mr-sm" />
             <span>{{ doneToday ? $t('daily.claimed') : $t('daily.reward', { n: DAILY_REWARD.amount, coin: DAILY_REWARD.coin }) }}</span>
           </div>
+          <div v-if="state === 'solved'" class="row q-gutter-sm q-mt-md">
+            <q-btn unelevated no-caps class="cf-btn btn-glow col" icon="sports_kabaddi" :label="$t('daily.toArena')" to="/" data-daily-arena-panel />
+            <q-btn unelevated no-caps class="cf-btn cf-btn--ghost col" icon="school" :label="$t('school.short')" to="/school" />
+          </div>
         </div>
       </template>
 
@@ -61,7 +65,12 @@
             :coords="boardCfg.coords"
             :mate="state === 'solved' ? { title: $t('board.mate'), sub: $t('daily.solved'), win: true } : null"
             @move="onMove"
-          />
+          >
+            <template #mate-actions>
+              <q-btn unelevated no-caps class="cf-btn btn-glow" icon="sports_kabaddi" :label="$t('daily.toArena')" to="/" data-daily-arena />
+              <q-btn unelevated no-caps class="cf-btn cf-btn--ghost" icon="school" :label="$t('school.short')" to="/school" />
+            </template>
+          </ChessBoard>
         </div>
       </template>
     </BattleLayout>

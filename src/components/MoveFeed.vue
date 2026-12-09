@@ -2,6 +2,7 @@
 /** Лента с ходовете: качество, превърнато в удар, щета и най-добър ход */
 import { ref, watch, nextTick } from 'vue'
 import { QUALITY } from '@/engine/combat'
+import { getCombo } from '@/engine/combos'
 
 const props = defineProps({
   showQuality: { type: Boolean, default: true },
@@ -82,6 +83,7 @@ const ICON = {
             <span v-if="e.damage" class="dmg">−{{ e.damage }}</span>
             <span v-if="e.reaction === 'block'" class="tag">{{ $t('battle.tagBlock') }}</span>
             <span v-if="e.reaction === 'dodge'" class="tag">{{ $t('battle.tagDodge') }}</span>
+            <span v-if="e.combo" class="tag combo" :style="{ '--cc': getCombo(e.combo.id)?.color }" data-feed-combo>{{ getCombo(e.combo.id)?.name }} −{{ e.combo.dmg }}</span>
           </div>
           <div class="meta text-muted">
             {{ e.side === 'player' ? playerName : botName }} · {{ $t('piece.' + e.piece) }}
@@ -177,6 +179,11 @@ const ICON = {
   padding: 1px 6px;
   border-radius: 6px;
   background: rgba(122, 184, 255, 0.25);
+}
+.tag.combo {
+  flex-shrink: 0;
+  color: #10112a;
+  background: var(--cc, #ffd36e);
 }
 .meta {
   font-size: 0.7rem;

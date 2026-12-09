@@ -45,7 +45,9 @@ const pct = computed(() => (props.initial ? Math.max(0, Math.min(100, (props.ms 
 
 <style scoped lang="scss">
 .clock {
-  padding: 6px 8px;
+  height: 46px;
+  padding: 0 8px;
+  overflow: hidden;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid transparent;
@@ -62,6 +64,9 @@ const pct = computed(() => (props.initial ? Math.max(0, Math.min(100, (props.ms 
 .sub {
   font-size: 0.68rem;
   color: var(--cf-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dots span {
   animation: pulse-soft 1s infinite;

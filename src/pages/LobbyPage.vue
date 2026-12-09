@@ -24,6 +24,17 @@
           <q-btn round unelevated :icon="dailyDone ? 'check' : 'arrow_forward'" class="go" />
         </router-link>
       </div>
+      <!-- школа на комбинациите -->
+      <div class="col-12 col-md-auto">
+        <router-link to="/school" class="daily school glass row items-center no-wrap" data-school-card>
+          <div class="cf-dialog__icon" style="--dlg-accent: #4fe3c1"><q-icon name="school" size="24px" /></div>
+          <div class="q-mx-md">
+            <div class="text-weight-bold">{{ $t('school.title') }}</div>
+            <div class="text-caption text-muted">{{ $t('school.lobby', { n: profile.learnedCombos.length, total: DRILLS.length }) }}</div>
+          </div>
+          <q-btn round unelevated icon="arrow_forward" class="go" />
+        </router-link>
+      </div>
     </section>
 
     <!-- активна битка -->
@@ -137,6 +148,7 @@ import BotAvatar from '@/components/BotAvatar.vue'
 import { locationOf, locKey } from '@/engine/locations'
 import StarRow from '@/components/StarRow.vue'
 import { dailyPuzzle, todayKey, DAILY_REWARD } from '@/engine/puzzles'
+import { DRILLS } from '@/engine/combos'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 import { STYLES } from '@/fighter/styles'

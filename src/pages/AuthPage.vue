@@ -47,7 +47,7 @@
               <q-icon name="redeem" size="22px" color="warning" class="q-mr-sm" />
               <div>{{ $t('auth.bonus') }}</div>
             </div>
-            <q-btn type="submit" :loading="loading" class="soft-btn btn-glow full-width" size="lg" unelevated :label="$t('hero.start')" data-hero-start />
+            <q-btn type="submit" class="soft-btn btn-glow full-width" size="lg" unelevated icon="sports_esports" :label="$t('hero.start')" data-hero-start />
           </q-form>
           <div v-if="heroes.length" class="q-mt-lg">
             <div class="cf-label">{{ $t('hero.continue') }}</div>
@@ -138,7 +138,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import AppLogo from '@/components/AppLogo.vue'
@@ -183,16 +183,19 @@ const pieces = computed(() =>
 // ---- бърз старт с име на героя
 const profile = useProfileStore()
 const heroName = ref('')
-const heroes = computed(() =>
+// списъкът се взима веднъж при отваряне – новосъздаденият герой не "проблясва" в него
+const heroes = ref([])
+onMounted(() => (heroes.value = listHeroes()))
+const listHeroes = () =>
   Object.entries(auth.users)
     .map(([key, u]) => {
       const pr = storage.get('profile:' + key, null) || {}
-      return { key, name: pr.nickname || u.hero || u.username, colors: pr.colors || {}, look: pr.look || {}, last: u.lastLogin || u.createdAt || 0 }
+      return { key, name: pr.nickname || u.hero || u.username, colors: { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff', hair: '#2b2040', ...(pr.colors || {}) }, look: pr.look || {}, last: u.lastLogin || u.createdAt || 0 }
     })
     .sort((a, b) => b.last - a.last)
-    .slice(0, 8),
-)
+    .slice(0, 8)
 async function startHero() {
+  if (loading.value) return // без спинър/мигане – просто игнорираме двойно натискане
   loading.value = true
   sfx.unlock()
   try {
@@ -200,9 +203,9 @@ async function startHero() {
     auth.quickStart(name)
     await nextTick()
     profile.state.nickname = name
+    await router.replace(route.query.next || '/')
     $q.notify({ type: 'positive', message: t('auth.welcome', { name }), icon: 'celebration' })
     sfx.coin()
-    router.replace(route.query.next || '/')
   } catch (e) {
     $q.notify({ type: 'negative', message: e.message, icon: 'error_outline' })
   } finally {

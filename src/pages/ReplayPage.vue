@@ -122,6 +122,8 @@ import { fmtDate } from '@/utils/format'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 import { getMode } from '@/engine/modes'
+import { getCombo } from '@/engine/combos'
+import { playComboChain } from '@/fighter/comboFx'
 import { DEFAULT_FIGHT } from '@/stores/profile'
 
 defineOptions({ name: 'ReplayPage' })
@@ -245,6 +247,8 @@ async function stepOnce() {
           .forEach((tag, k) => AR.float(side, t(...tagKey(tag)), { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (k + 1) }))
       },
     })
+    const cmb = e.combo && getCombo(e.combo.id)
+    if (cmb) await playComboChain(A, AR, cmb, side, e.combo.dmg, { shout: t('school.battleShout') })
   }
   Object.assign(hud.player, target.player)
   Object.assign(hud.bot, target.bot)

@@ -51,6 +51,7 @@ const defaults = () => ({
   winStreak: 0,
   seenBots: [], // отключени противници, които играчът вече е видял ("Нов!" значка)
   dailyDone: null, // 'YYYY-MM-DD' – решено ежедневно предизвикателство
+  combos: {}, // { comboId: { stars, at } } – минати уроци в Школата (наученото комбо)
 })
 
 export const useProfileStore = defineStore('profile', () => {
@@ -178,6 +179,19 @@ export const useProfileStore = defineStore('profile', () => {
     return true
   }
 
+  // ---- Школа на комбинациите
+  const isComboLearned = (id) => !!state.value.combos?.[id]
+  const learnedCombos = computed(() => Object.keys(state.value.combos || {}))
+  /** записва минат урок; връща { first, better } */
+  function saveDrill(id, stars) {
+    if (!state.value.combos) state.value.combos = {}
+    const cur = state.value.combos[id]
+    const first = !cur
+    const better = !cur || stars > cur.stars
+    if (better) state.value.combos[id] = { stars, at: Date.now() }
+    return { first, better }
+  }
+
   // ---- "Нов!" противник
   const isNew = (botId) => botIndex(botId) > 0 && isUnlocked(botId) && !isBeaten(botId) && !(state.value.seenBots || []).includes(botId)
   function markSeen(botId) {
@@ -185,7 +199,7 @@ export const useProfileStore = defineStore('profile', () => {
     if (!state.value.seenBots.includes(botId)) state.value.seenBots.push(botId)
   }
 
-  return { state, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
+  return { state, isComboLearned, learnedCombos, saveDrill, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))

@@ -82,10 +82,10 @@
 
       <div class="right-col">
         <!-- статистика -->
-        <section class="glass q-pa-lg">
+        <section class="glass q-pa-lg stats-wrap">
           <div class="section-title q-mb-md">{{ $t('profile.stats') }}</div>
           <div class="stats">
-            <div v-for="s in stats" :key="s.label" class="stat">
+            <div v-for="s in stats" :key="s.label" class="stat" :class="{ wide: s.wide }" :data-stat="s.key">
               <q-icon :name="s.icon" :color="s.color" size="22px" />
               <div class="font-display val">{{ s.value }}</div>
               <div class="text-caption text-muted">{{ s.label }}</div>
@@ -259,8 +259,8 @@ const stats = computed(() => {
     { label: t('profile.s.brilliants'), value: s.brilliants, icon: 'auto_awesome', color: 'info' },
     { label: t('profile.s.streak'), value: s.bestStreak, icon: 'local_fire_department', color: 'accent' },
     { label: t('profile.s.damage'), value: s.damage, icon: 'sports_mma', color: 'negative' },
-    { label: t('profile.s.wagered'), value: fmtUsdEur(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
-    { label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsdEur(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
+    { key: 'wagered', wide: true, label: t('profile.s.wagered'), value: fmtUsdEur(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
+    { key: 'net', wide: true, label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsdEur(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
   ]
 })
 
@@ -531,10 +531,36 @@ function remove() {
     background: rgba(79, 227, 193, 0.1);
   }
 }
+/* 6 колони на широко (заложено и нетно – по 3 кутийки, един ред),
+   3 колони на тясно (заложено и нетно – по цял ред) */
+.stats-wrap {
+  container-type: inline-size;
+}
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+}
+@container (min-width: 640px) {
+  .stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.stat.wide {
+  grid-column: span 3;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: center;
+  .q-icon {
+    grid-row: span 2;
+  }
+  .val {
+    margin-top: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .stat {
   padding: 14px;

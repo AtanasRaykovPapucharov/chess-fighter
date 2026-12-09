@@ -6,15 +6,17 @@
           <AppLogo :compact="$q.screen.xs" />
         </router-link>
 
-        <nav v-if="$q.screen.gt.xs" class="nav row no-wrap q-ml-lg">
+        <nav v-if="$q.screen.gt.xs" class="nav row no-wrap q-ml-lg" :class="{ compact: compactNav }" data-nav>
           <router-link v-for="n in nav" :key="n.to" :to="n.to" class="nav-link" :class="{ active: isActive(n) }">
             <q-icon :name="n.icon" size="18px" />
-            <span>{{ n.label }}</span>
+            <span class="nav-label">{{ n.label }}</span>
             <span v-if="n.to === '/battle' && battle.isPlaying" class="live-dot" />
+            <q-tooltip v-if="compactNav && !isActive(n)">{{ n.label }}</q-tooltip>
           </router-link>
         </nav>
 
-        <q-space />
+        <!-- ако няма място, навигацията става само с икони (етикет остава само на активната) -->
+        <div ref="spacer" class="col" />
 
         <router-link to="/wallet" class="balance chip-soft no-decoration">
           <q-icon name="account_balance_wallet" size="16px" color="secondary" />
@@ -31,7 +33,7 @@
 
         <q-btn flat no-caps class="user-btn q-ml-xs" padding="4px 8px">
           <BotAvatar :colors="profile.state.colors" :fstyle="profile.state.style" :look="profile.state.look" :size="32" />
-          <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold">{{ profile.state.nickname || auth.displayName }}</span>
+          <span v-if="$q.screen.gt.sm" class="q-ml-sm text-weight-bold user-name">{{ profile.state.nickname || auth.displayName }}</span>
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
             <q-list style="min-width: 200px" class="q-py-sm">
               <q-item-label header>{{ $t('menu.levelInfo', { level: profile.level, rate: profile.winRate }) }}</q-item-label>
@@ -68,7 +70,7 @@
 
     <q-footer v-if="$q.screen.xs" class="cf-footer">
       <nav class="row no-wrap justify-around">
-        <router-link v-for="n in nav" :key="n.to" :to="n.to" class="foot-link" :class="{ active: isActive(n) }">
+        <router-link v-for="n in footNav" :key="n.to" :to="n.to" class="foot-link" :class="{ active: isActive(n) }">
           <q-icon :name="n.icon" size="22px" />
           <span>{{ n.label }}</span>
           <span v-if="n.to === '/battle' && battle.isPlaying" class="live-dot" />
@@ -87,7 +89,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import LangSwitch from '@/components/LangSwitch.vue'
 import { AUTH_ENABLED } from '@/config'
 import SoundSettings from '@/components/SoundSettings.vue'
@@ -118,12 +120,33 @@ const sndState = soundState
 const nav = computed(() => [
   { to: '/', label: t('nav.arena'), icon: 'sports_kabaddi', exact: true },
   { to: '/map', label: t('nav.map'), icon: 'map' },
+  { to: '/school', label: t('nav.school'), icon: 'school' },
   ...(battle.active ? [{ to: '/battle', label: t('nav.battle'), icon: 'local_fire_department' }] : []),
   { to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' },
   { to: '/profile', label: t('nav.profile'), icon: 'person' },
   { to: '/settings', label: t('nav.settings'), icon: 'tune' },
 ])
+// на телефона "Настройки" са в менюто на аватара – долната лента остава широка
+const footNav = computed(() => nav.value.filter((n) => n.to !== '/settings'))
 const isActive = (n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))
+
+// навигацията се свива до икони, когато не се побира (напр. с бутона "Битка" на по-тесен екран)
+const spacer = ref(null)
+const compactNav = ref(false)
+let fitSeq = 0
+async function fitNav() {
+  const my = ++fitSeq
+  compactNav.value = false
+  await nextTick()
+  await new Promise((r) => requestAnimationFrame(r))
+  if (my !== fitSeq) return
+  compactNav.value = !!spacer.value && spacer.value.offsetWidth < 16
+}
+watch(() => [nav.value.length, route.path, $q.screen.width, profile.state.nickname], fitNav)
+onMounted(() => {
+  fitNav()
+  document.fonts?.ready?.then(fitNav)
+})
 
 function logout() {
   confirmDialog($q, {
@@ -186,6 +209,26 @@ function logout() {
 }
 .nav {
   gap: 4px;
+  flex-shrink: 0;
+}
+.nav.compact .nav-link:not(.active) {
+  padding: 8px 10px;
+  .nav-label {
+    display: none;
+  }
+}
+.nav-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.user-btn :deep(.q-btn__content) {
+  flex-wrap: nowrap;
+}
+.user-name {
+  white-space: nowrap;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .nav-link {
   position: relative;

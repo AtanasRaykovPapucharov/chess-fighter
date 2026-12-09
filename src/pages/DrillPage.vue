@@ -1,0 +1,471 @@
+<template>
+  <q-page class="drill-page q-pa-sm q-pa-md-md">
+    <BattleLayout>
+      <template #arena>
+        <div class="arena-area">
+          <FighterArena
+            ref="arenaRef"
+            :player-colors="profile.state.colors"
+            :bot-colors="coach.colors"
+            arena-id="temple"
+            :player-style="profile.state.style || 'mixed'"
+            :bot-style="coach.style"
+            :player-look="profile.state.look"
+            :bot-look="coach.look"
+            :fight="fightCfg"
+          >
+            <BattleHud
+              :left="{ name: profile.state.nickname || auth.displayName, sub: $t('daily.you'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
+              :right="{ name: $t('botNames.' + coach.id), sub: $t('school.coach'), colors: coach.colors, fstyle: coach.style, look: coach.look, ...hud.bot }"
+              center="SCHOOL"
+              :center-sub="combo.name"
+            />
+          </FighterArena>
+        </div>
+
+        <div id="drill-under-arena" />
+        <!-- урокът: под арената (компютър) или под дъската (телефон – дъската остава близо до арената) -->
+        <Teleport defer :to="$q.screen.lt.md ? '#drill-under-board' : '#drill-under-arena'">
+        <div class="glass q-pa-md q-mt-md lesson" data-drill-info>
+          <div class="row items-center no-wrap">
+            <div class="cf-dialog__icon" :style="{ '--dlg-accent': combo.color }"><q-icon :name="combo.icon" size="24px" /></div>
+            <div class="q-ml-md col min-w-0">
+              <div class="text-caption text-muted">{{ $t('school.lesson', { n: drillNo }) }} · {{ $t('drill.' + drill.id + '.motif') }}</div>
+              <div class="section-title ellipsis">{{ $t('drill.' + drill.id + '.title') }}</div>
+            </div>
+            <q-btn flat round dense icon="list" to="/school"><q-tooltip>{{ $t('school.all') }}</q-tooltip></q-btn>
+          </div>
+
+          <div class="idea q-mt-md">
+            <div class="text-caption text-weight-bold text-secondary q-mb-xs">{{ $t('school.idea') }}</div>
+            {{ $t('drill.' + drill.id + '.idea') }}
+          </div>
+
+          <!-- верига от удари: свети с напредъка -->
+          <div class="chain q-mt-md row items-center no-wrap" data-chain>
+            <template v-for="(act, i) in combo.chain" :key="act">
+              <div class="link" :class="{ lit: i < lit }" :style="{ '--lc': combo.color }">{{ ACTIONS[act].name }}</div>
+              <q-icon v-if="i < combo.chain.length - 1" name="chevron_right" class="text-muted" />
+            </template>
+          </div>
+
+          <transition name="fade" mode="out-in">
+            <div :key="coachKey" class="coach q-mt-md row no-wrap" :class="coachMsg.kind" data-coach>
+              <q-icon :name="coachIcon" size="20px" class="q-mr-sm q-mt-xs" />
+              <div>{{ coachMsg.text }}</div>
+            </div>
+          </transition>
+
+          <div v-if="state === 'done'" class="result q-mt-md" data-drill-result>
+            <div class="row items-center no-wrap">
+              <StarRow :n="stars" size="22px" />
+              <div class="q-ml-sm text-weight-bold">{{ $t('school.doneTitle') }}</div>
+            </div>
+            <div class="text-caption text-muted q-mt-xs">{{ $t('school.doneText', { name: combo.name }) }} · {{ $t('school.mistakes', { n: mistakes }) }} · {{ $t('school.hints', { n: hints }) }}</div>
+            <div class="row q-gutter-sm q-mt-sm">
+              <q-btn unelevated no-caps class="cf-btn cf-btn--ghost col-auto" icon="replay" :label="$t('school.again')" @click="restart" />
+              <q-btn v-if="nextDrill" unelevated no-caps class="cf-btn btn-glow col-auto" icon="arrow_forward" :label="$t('school.next')" :to="'/school/' + nextDrill.id" data-drill-next />
+              <q-btn unelevated no-caps class="cf-btn col-auto" :class="nextDrill ? 'cf-btn--ghost' : 'btn-glow'" icon="sports_kabaddi" :label="$t('school.toArena')" to="/" />
+            </div>
+          </div>
+          <div v-else class="reward q-mt-md row items-center no-wrap" :class="{ done: learned }">
+            <q-icon :name="learned ? 'check_circle' : 'redeem'" size="20px" class="q-mr-sm" />
+            <span>{{ learned ? $t('school.learned') + ' · ' + combo.name : $t('school.reward', { n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) }}</span>
+          </div>
+        </div>
+        </Teleport>
+      </template>
+
+      <template #board>
+        <div class="board-area">
+          <div class="status-bar glass q-mb-sm row items-center no-wrap">
+            <span class="turn-dot" :class="state" />
+            <span class="text-weight-bold q-ml-sm ellipsis" data-drill-status>{{ statusText }}</span>
+            <q-space />
+            <q-btn flat dense no-caps icon="lightbulb" :label="$q.screen.gt.xs ? $t('school.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" data-drill-hint @click="showHint" />
+            <q-btn flat dense no-caps icon="restart_alt" :label="$q.screen.gt.xs ? $t('school.restart') : ''" :disable="busy" @click="restart" />
+          </div>
+          <ChessBoard
+            :fen="fen"
+            :orientation="me === 'b' ? 'black' : 'white'"
+            :turn="me === 'b' ? 'black' : 'white'"
+            :interactive="state === 'play' && !busy && game.turn() === me"
+            :legal-moves="legalMoves"
+            :last-move="lastMove"
+            :check-square="checkSquare"
+            :hint="hint"
+            :theme="boardCfg.theme"
+            :pieces="boardCfg.pieces"
+            :speed="boardCfg.speed"
+            :coords="boardCfg.coords"
+            :mate="state === 'done' ? { title: $t('school.done'), sub: combo.name, win: true, icon: combo.icon } : null"
+            @move="onMove"
+          >
+            <template #mate-actions>
+              <q-btn unelevated no-caps class="cf-btn cf-btn--ghost" icon="replay" :label="$t('school.again')" @click="restart" />
+              <q-btn v-if="nextDrill" unelevated no-caps class="cf-btn btn-glow" icon="arrow_forward" :label="$t('school.next')" :to="'/school/' + nextDrill.id" />
+              <q-btn unelevated no-caps class="cf-btn" :class="nextDrill ? 'cf-btn--ghost' : 'btn-glow'" icon="sports_kabaddi" :label="$t('school.toArena')" to="/" data-drill-arena />
+            </template>
+          </ChessBoard>
+          <div id="drill-under-board" />
+        </div>
+      </template>
+    </BattleLayout>
+  </q-page>
+</template>
+
+<script setup>
+/**
+ * Урок от Школата на комбинациите: поредица от ходове -> поредица от удари -> КОМБО.
+ * Грешният ход не връща урока в началото – треньорът обяснява и ходът се връща.
+ */
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
+import { Chess } from 'chess.js'
+import BattleLayout from '@/components/BattleLayout.vue'
+import FighterArena from '@/components/FighterArena.vue'
+import BattleHud from '@/components/BattleHud.vue'
+import ChessBoard from '@/components/ChessBoard.vue'
+import StarRow from '@/components/StarRow.vue'
+import { useProfileStore, DEFAULT_FIGHT } from '@/stores/profile'
+import { useWalletStore } from '@/stores/wallet'
+import { useAuthStore } from '@/stores/auth'
+import { getBot } from '@/engine/bots'
+import { resolveExchange, freshFighterState, ACTIONS } from '@/engine/combat'
+import { playComboChain } from '@/fighter/comboFx'
+import { quickAnalysis } from '@/engine/quickAnalysis'
+import { DRILLS, getDrill, getCombo, moveFeatures, DRILL_REWARD, drillStars } from '@/engine/combos'
+import { BOARD_THEMES } from '@/utils/themes'
+import { sfx } from '@/fighter/sfx'
+import { t } from '@/i18n'
+
+defineOptions({ name: 'DrillPage' })
+const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
+const profile = useProfileStore()
+const wallet = useWalletStore()
+const auth = useAuthStore()
+const coach = getBot('sensei')
+const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || {}) }))
+const boardCfg = computed(() => profile.state.board || {})
+
+const drill = ref(getDrill(route.params.id) || DRILLS[0])
+const combo = computed(() => getCombo(drill.value.id))
+const drillIdx = computed(() => DRILLS.findIndex((d) => d.id === drill.value.id))
+const drillNo = computed(() => drillIdx.value + 1)
+const nextDrill = computed(() => DRILLS[drillIdx.value + 1] || null)
+const learned = computed(() => profile.isComboLearned(drill.value.id))
+const me = computed(() => drill.value.fen.split(' ')[1])
+
+let game = new Chess(drill.value.fen)
+const fen = ref(drill.value.fen)
+const lastMove = ref(null)
+const hint = ref(null)
+const idx = ref(0) // текуща стъпка
+const state = ref('play') // play | done
+const busy = ref(false)
+const phase = ref('')
+const mistakes = ref(0)
+const hints = ref(0)
+const stars = ref(0)
+const coachMsg = ref({ kind: 'task', text: '' })
+const coachKey = ref(0)
+const arenaRef = ref(null)
+const hud = reactive({ player: freshFighterState(), bot: freshFighterState() })
+let alive = true
+let run = 0 // номер на опита (рестартът спира старата анимация на комбото)
+let played = [] // приетите ходове (за отговорите, зависещи от хода)
+
+const total = computed(() => drill.value.steps.length)
+const lit = computed(() => (state.value === 'done' ? combo.value.chain.length : Math.floor((idx.value / total.value) * combo.value.chain.length)))
+const taskText = (i) => t(`drill.${drill.value.id}.s${i + 1}`)
+const coachIcon = computed(() => ({ good: 'check_circle', wrong: 'error_outline', also: 'info', done: 'emoji_events' })[coachMsg.value.kind] || 'sports')
+const checkSquare = computed(() => {
+  void fen.value
+  if (!game.inCheck()) return null
+  for (const row of game.board()) for (const p of row) if (p && p.type === 'k' && p.color === game.turn()) return p.square
+  return null
+})
+const statusText = computed(() =>
+  state.value === 'done'
+    ? t('school.doneTitle')
+    : busy.value
+      ? phase.value === 'defend'
+        ? t('school.wait')
+        : t('school.strike')
+      : t('school.step', { n: idx.value + 1, total: total.value }) + ' · ' + taskText(idx.value),
+)
+const legalMoves = (from) => game.moves({ square: from, verbose: true }).map((m) => ({ to: m.to, promotion: m.promotion }))
+const A = () => arenaRef.value?.arena
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+function say(kind, text) {
+  coachMsg.value = { kind, text }
+  coachKey.value++
+}
+
+async function fight(side, analysis) {
+  const other = side === 'player' ? 'bot' : 'player'
+  const { plan, atk, def } = resolveExchange(analysis, hud[side], hud[other], 'classic')
+  if (!A()) {
+    Object.assign(hud[side], atk)
+    Object.assign(hud[other], def)
+    return plan
+  }
+  await A().exchange(plan, side, {
+    onImpact: ({ last }) => {
+      if (!last) return
+      Object.assign(hud[side], atk)
+      Object.assign(hud[other], def)
+    },
+  })
+  Object.assign(hud[side], atk)
+  Object.assign(hud[other], def)
+  return plan
+}
+
+function takeBack() {
+  game.undo()
+  fen.value = game.fen()
+  const h = game.history({ verbose: true })
+  const lm = h[h.length - 1]
+  lastMove.value = lm ? { from: lm.from, to: lm.to } : null
+}
+
+async function onMove({ from, to, promotion }) {
+  if (state.value !== 'play' || busy.value) return
+  let mv
+  try {
+    mv = game.move({ from, to, promotion })
+  } catch {
+    fen.value = game.fen()
+    return
+  }
+  sfx.unlock()
+  busy.value = true
+  hint.value = null
+  fen.value = game.fen()
+  lastMove.value = { from: mv.from, to: mv.to }
+  const uci = mv.from + mv.to + (mv.promotion || '')
+  const st = drill.value.steps[idx.value]
+  const AR = arenaRef.value
+
+  if (!st.ok.includes(uci)) {
+    const also = (st.also || []).includes(uci)
+    if (also) {
+      // добър ход, но не е целта на урока – без наказание
+      say('also', t('school.also') + (t(`drill.${drill.value.id}.also`) || '') + ' ' + taskText(idx.value))
+      AR?.shout(t('school.alsoShout'), { color: '#7ab8ff', duration: 900 })
+      sfx.ui?.()
+      await sleep(700)
+    } else {
+      mistakes.value++
+      say('wrong', t('school.wrong') + taskText(idx.value))
+      AR?.shout(t('school.wrongShout'), { color: '#ff6b81', duration: 900 })
+      sfx.block()
+      await fight('player', quickAnalysis(mv, 'mistake'))
+    }
+    if (!alive) return
+    takeBack()
+    busy.value = false
+    return
+  }
+
+  // верен ход: удар
+  played.push(uci)
+  const feats = moveFeatures(game, mv)
+  phase.value = 'strike'
+  sfx[mv.captured ? 'capture' : 'move']?.()
+  idx.value++
+  const isLast = idx.value >= total.value
+  say(isLast ? 'done' : 'good', t('school.good') + t(`drill.${drill.value.id}.w${idx.value}`) + (isLast ? '' : ' → ' + taskText(idx.value)))
+  await fight('player', quickAnalysis(mv, 'best', { isFork: feats.fork }))
+  if (!alive) return
+  if (isLast) return complete()
+
+  // отговорът на противника
+  const reply = typeof st.reply === 'string' ? st.reply : st.reply?.[uci]
+  phase.value = 'defend'
+  await sleep(250)
+  if (reply) {
+    const r = game.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] })
+    fen.value = game.fen()
+    lastMove.value = { from: r.from, to: r.to }
+    sfx.move?.()
+    await fight('bot', quickAnalysis(r, 'forced'))
+  }
+  busy.value = false
+}
+
+/** КОМБО: веригата от удари + запис + награда */
+async function complete() {
+  state.value = 'done'
+  busy.value = false
+  const c = combo.value
+  stars.value = drillStars(mistakes.value, hints.value)
+  const { first } = profile.saveDrill(drill.value.id, stars.value)
+  if (first) {
+    wallet.grant(DRILL_REWARD.coin, DRILL_REWARD.amount, 'tx.drill')
+    const got = [profile.grantAchievement('combo') && t('ach.combo.name'), DRILLS.every((d) => profile.isComboLearned(d.id)) && profile.grantAchievement('sensei') && t('ach.sensei.name')].filter(Boolean)
+    sfx.coin()
+    $q.notify({ type: 'positive', icon: c.icon, message: t('school.rewardGot', { name: c.name, n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) + (got.length ? ' · ' + got.join(' · ') : '') })
+  }
+  const my = run
+  await playComboChain(A(), arenaRef.value, c, 'player', c.bonus, {
+    shout: t('school.done'),
+    isAlive: () => alive && my === run,
+    onHit: (d) => (hud.bot.hp = Math.max(1, hud.bot.hp - d)),
+  })
+}
+
+function restart() {
+  run++
+  game = new Chess(drill.value.fen)
+  fen.value = drill.value.fen
+  lastMove.value = null
+  hint.value = null
+  idx.value = 0
+  state.value = 'play'
+  busy.value = false
+  mistakes.value = 0
+  hints.value = 0
+  played = []
+  say('task', t('school.task', { t: taskText(0) }))
+  Object.assign(hud.player, freshFighterState())
+  Object.assign(hud.bot, freshFighterState())
+  A()?.resetPositions?.()
+}
+
+function showHint() {
+  const u = drill.value.steps[idx.value]?.ok[0]
+  if (!u) return
+  hints.value++
+  hint.value = { from: u.slice(0, 2), to: u.slice(2, 4) }
+}
+
+// следващ урок – същата страница с друг :id
+watch(
+  () => route.params.id,
+  (id) => {
+    if (!id || route.name !== 'drill') return
+    const d = getDrill(id)
+    if (!d) return router.replace('/school')
+    drill.value = d
+    restart()
+  },
+)
+
+onMounted(async () => {
+  if (!getDrill(route.params.id)) return router.replace('/school')
+  say('task', t('school.task', { t: taskText(0) }))
+  await nextTick()
+  for (let i = 0; i < 50 && !A(); i++) await sleep(30)
+  const a = A()
+  if (!a) return
+  a.setFighters({ player: profile.state.colors, bot: coach.colors })
+  const th = BOARD_THEMES[boardCfg.value.theme]
+  if (th) a.setFloorColors(th.light, th.dark)
+  a.resetPositions()
+})
+onBeforeUnmount(() => (alive = false))
+</script>
+
+<style scoped lang="scss">
+.arena-area {
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
+}
+.min-w-0 {
+  min-width: 0;
+}
+.status-bar {
+  height: 48px;
+  padding: 0 6px 0 14px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.turn-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4fe3c1;
+  box-shadow: 0 0 10px #4fe3c1;
+  &.done {
+    background: #ffd36e;
+    box-shadow: 0 0 10px #ffd36e;
+  }
+}
+.idea {
+  padding: 12px 14px;
+  border-radius: 14px;
+  line-height: 1.5;
+  background: rgba(255, 255, 255, 0.04);
+}
+.chain {
+  gap: 4px;
+  overflow-x: auto;
+  .link {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 99px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    color: var(--cf-muted);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition:
+      background 0.3s,
+      color 0.3s,
+      box-shadow 0.3s;
+    &.lit {
+      color: #10112a;
+      background: var(--lc);
+      border-color: transparent;
+      box-shadow: 0 0 16px -4px var(--lc);
+    }
+  }
+}
+.coach {
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  line-height: 1.45;
+  background: rgba(139, 124, 255, 0.08);
+  border: 1px solid rgba(139, 124, 255, 0.25);
+  &.good,
+  &.done {
+    background: rgba(79, 227, 193, 0.08);
+    border-color: rgba(79, 227, 193, 0.35);
+  }
+  &.wrong {
+    background: rgba(255, 107, 129, 0.08);
+    border-color: rgba(255, 107, 129, 0.35);
+  }
+  &.also {
+    background: rgba(122, 184, 255, 0.08);
+    border-color: rgba(122, 184, 255, 0.35);
+  }
+}
+.result {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 211, 110, 0.07);
+  border: 1px solid rgba(255, 211, 110, 0.3);
+}
+.reward {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-weight: 700;
+  background: rgba(255, 211, 110, 0.08);
+  border: 1px solid rgba(255, 211, 110, 0.3);
+  color: #ffe6a8;
+  &.done {
+    background: rgba(79, 227, 193, 0.08);
+    border-color: rgba(79, 227, 193, 0.35);
+    color: #a6f5e0;
+  }
+}
+</style>

@@ -45,64 +45,68 @@
       <template #board="{ mobile }">
       <!-- ДЪСКА -->
       <div class="board-area">
-        <div class="status-bar glass q-mb-sm row items-center no-wrap">
+        <!-- лента над дъската: фиксирана височина, без "скачане" на дъската -->
+        <div class="status-bar glass q-mb-sm row items-center no-wrap" data-status>
           <span class="turn-dot" :class="statusClass" />
-          <span class="text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
+          <span class="status-text text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
           <q-space />
-          <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
-            {{ premove.from }}→{{ premove.to }}
-          </q-chip>
-          <q-btn v-if="a.training" flat dense no-caps icon="undo" class="q-mr-xs" :label="$q.screen.gt.sm ? $t('train.undo') : ''" :disable="!canUndo" data-undo @click="undoMove">
-            <q-tooltip>{{ $t('train.undo') }} (U)</q-tooltip>
-          </q-btn>
-          <q-btn flat round dense :icon="a.charge?.used ? 'flash_off' : 'flash_on'" class="q-mr-xs" :color="a.charge?.piece && !a.charge.used ? 'warning' : a.charge?.used ? 'grey-7' : undefined" :disable="a.status !== 'playing' || ended || !!a.charge?.used" data-charge>
-            <q-tooltip>{{ a.charge?.used ? $t('charge.used') : a.charge?.piece ? $t('charge.armed', { p: $t('piece.' + a.charge.piece) }) : $t('charge.title') }}</q-tooltip>
-            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-              <div class="q-pa-md" style="width: 300px">
-                <div class="text-weight-bold q-mb-xs">{{ $t('charge.title') }}</div>
-                <div class="text-caption text-muted q-mb-sm">{{ $t('charge.hint') }}</div>
-                <div class="row q-gutter-xs">
-                  <q-btn v-for="p in ['p', 'n', 'b', 'r', 'q']" :key="p" v-close-popup unelevated no-caps dense class="cf-btn cf-btn--ghost" :class="{ 'btn-glow': a.charge?.piece === p }" :label="$t('piece.' + p)" :data-charge-piece="p" @click="armCharge(p)" />
+          <div class="tools row items-center no-wrap">
+            <q-btn v-if="a.training" flat dense no-caps icon="undo" class="tool" :label="$q.screen.gt.md ? $t('train.undo') : ''" :disable="!canUndo" data-undo @click="undoMove">
+              <q-tooltip>{{ $t('train.undo') }} (U)</q-tooltip>
+            </q-btn>
+            <q-btn flat dense no-caps icon="lightbulb" class="tool" :disable="!myTurn || !hintsLeft || hintLoading" :loading="hintLoading" data-hint @click="getHint">
+              <span v-if="$q.screen.gt.md" class="q-ml-xs">{{ $t('daily.hint') }}</span>
+              <q-badge floating rounded color="secondary" text-color="dark" :label="hintsLeft" />
+              <q-tooltip>{{ $t('battle.hint', { n: hintsLeft }) }} (H)</q-tooltip>
+            </q-btn>
+            <q-btn flat round dense class="tool" :icon="a.charge?.used ? 'flash_off' : 'flash_on'" :color="a.charge?.piece && !a.charge.used ? 'warning' : a.charge?.used ? 'grey-7' : undefined" :disable="a.status !== 'playing' || ended || !!a.charge?.used" data-charge>
+              <q-tooltip>{{ a.charge?.used ? $t('charge.used') : a.charge?.piece ? $t('charge.armed', { p: $t('piece.' + a.charge.piece) }) : $t('charge.title') }}</q-tooltip>
+              <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+                <div class="q-pa-md" style="width: 300px">
+                  <div class="text-weight-bold q-mb-xs">{{ $t('charge.title') }}</div>
+                  <div class="text-caption text-muted q-mb-sm">{{ $t('charge.hint') }}</div>
+                  <div class="row q-gutter-xs">
+                    <q-btn v-for="p in ['p', 'n', 'b', 'r', 'q']" :key="p" v-close-popup unelevated no-caps dense class="cf-btn cf-btn--ghost" :class="{ 'btn-glow': a.charge?.piece === p }" :label="$t('piece.' + p)" :data-charge-piece="p" @click="armCharge(p)" />
+                  </div>
                 </div>
-              </div>
-            </q-menu>
-          </q-btn>
-          <q-btn flat round dense icon="keyboard" class="q-mr-xs gt-sm">
-            <q-tooltip class="keys-tip">
-              <div v-for="k in KEYS" :key="k[0]"><b>{{ k[0] }}</b> – {{ $t('keys.' + k[1]) }}</div>
-            </q-tooltip>
-          </q-btn>
-          <q-btn flat round dense icon="grading" class="q-mr-xs" :color="fightCfg.quality ? 'secondary' : 'grey-6'" data-quality-quick @click="profile.state.fight.quality = !fightCfg.quality">
-            <q-tooltip>{{ $t('fight.quality') }}: {{ fightCfg.quality ? 'ON' : 'OFF' }}</q-tooltip>
-          </q-btn>
-          <q-btn flat round dense icon="tune" class="q-mr-xs">
-            <q-tooltip>{{ $t('settings.fight') }}</q-tooltip>
-            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-              <div class="q-pa-md" style="width: 380px; max-width: 92vw">
-                <FightSettings compact />
-              </div>
-            </q-menu>
-          </q-btn>
-          <q-btn flat round dense icon="palette" class="q-mr-xs">
-            <q-tooltip>{{ $t('battle.design') }}</q-tooltip>
-            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-              <div class="q-pa-md" style="width: 360px; max-width: 92vw">
-                <BoardSettings compact />
-              </div>
-            </q-menu>
-          </q-btn>
-          <q-btn
-            flat
-            dense
-            no-caps
-            icon="lightbulb"
-            :label="$q.screen.gt.xs ? $t('battle.hint', { n: hintsLeft }) : String(hintsLeft)"
-            :disable="!myTurn || !hintsLeft || hintLoading"
-            :loading="hintLoading"
-            class="q-mr-xs"
-            @click="getHint"
-          />
-          <q-btn flat dense no-caps icon="flag" color="negative" :label="$q.screen.gt.xs ? $t('battle.resign') : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
+              </q-menu>
+            </q-btn>
+            <!-- всичко останало – в едно меню -->
+            <q-btn flat round dense class="tool" icon="more_horiz" data-more>
+              <q-tooltip>{{ $t('battle.more') }}</q-tooltip>
+              <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+                <q-list style="min-width: 260px" class="q-py-xs">
+                  <q-item tag="label" clickable>
+                    <q-item-section avatar><q-icon name="grading" /></q-item-section>
+                    <q-item-section>{{ $t('fight.quality') }}</q-item-section>
+                    <q-item-section side><q-toggle v-model="profile.state.fight.quality" dense color="secondary" data-quality-quick /></q-item-section>
+                  </q-item>
+                  <q-item v-close-popup clickable @click="flipped = !flipped">
+                    <q-item-section avatar><q-icon name="swap_vert" /></q-item-section>
+                    <q-item-section>{{ $t('battle.flip') }}</q-item-section>
+                    <q-item-section side><span class="kbd">F</span></q-item-section>
+                  </q-item>
+                  <q-item v-close-popup clickable @click="fightDlg = true">
+                    <q-item-section avatar><q-icon name="tune" /></q-item-section>
+                    <q-item-section>{{ $t('settings.fight') }}</q-item-section>
+                  </q-item>
+                  <q-item v-close-popup clickable @click="designDlg = true">
+                    <q-item-section avatar><q-icon name="palette" /></q-item-section>
+                    <q-item-section>{{ $t('battle.design') }}</q-item-section>
+                  </q-item>
+                  <template v-if="!$q.platform.has.touch">
+                  <q-separator spaced />
+                  <q-item-label header class="q-py-xs">{{ $t('battle.keys') }}</q-item-label>
+                  <q-item v-for="k in KEYS" :key="k[0]" dense class="text-caption">
+                    <q-item-section avatar class="kbd-col"><span class="kbd">{{ k[0] }}</span></q-item-section>
+                    <q-item-section>{{ $t('keys.' + k[1]) }}</q-item-section>
+                  </q-item>
+                  </template>
+                </q-list>
+              </q-menu>
+            </q-btn>
+            <q-btn flat dense no-caps icon="flag" color="negative" class="tool" :label="$q.screen.gt.sm ? $t('battle.resign') : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
+          </div>
         </div>
 
         <ChessClock
@@ -121,7 +125,10 @@
 
         <div class="row no-wrap board-row">
           <EvalBar v-if="fightCfg.evalBar" class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
-          <div class="col">
+          <div class="col board-holder" :class="{ 'my-turn': myTurn && started, premoving: premoveMode }">
+            <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="premove-chip" @remove="premove = null">
+              {{ premove.from }}→{{ premove.to }}
+            </q-chip>
             <ChessBoard
               :fen="fen"
               :orientation="orientation"
@@ -185,6 +192,13 @@
       </div>
       </template>
     </BattleLayout>
+
+    <CfDialog v-model="fightDlg" icon="tune" :title="$t('settings.fight')" :width="440">
+      <FightSettings compact />
+    </CfDialog>
+    <CfDialog v-model="designDlg" icon="palette" :title="$t('battle.design')" :width="440">
+      <BoardSettings compact />
+    </CfDialog>
 
     <!-- РЕЗУЛТАТ -->
     <CfDialog
@@ -297,6 +311,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useReplaysStore } from '@/stores/replays'
 import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
+import { COMBOS, matchesCombo, playerFeatures } from '@/engine/combos'
+import { playComboChain } from '@/fighter/comboFx'
 import { getMode } from '@/engine/modes'
 import { DEFAULT_FIGHT } from '@/stores/profile'
 import { confirmDialog } from '@/utils/dialogs'
@@ -380,7 +396,9 @@ const clock = reactive({ w: 0, b: 0 })
 
 const flipped = ref(false) // клавиш F – обръщане на дъската
 const orientation = computed(() => ((a.value?.playerColor === 'b') !== flipped.value ? 'black' : 'white'))
-const arenaSmall = ref(false) // на телефон арената може да се свие до тясна лента
+const arenaSmall = ref(false)
+const fightDlg = ref(false)
+const designDlg = ref(false) // на телефон арената може да се свие до тясна лента
 const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
 const myTurn = computed(() => playing.value && !thinking.value && sideToMove.value === a.value.playerColor)
 const premoveMode = computed(() => playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
@@ -705,6 +723,22 @@ async function runFight(side, mv, analysisP, ply) {
     ch.used = true
     ch.hit = true
   }
+  // КОМБО: научено в Школата, задейства се веднъж на битка, когато ходовете съвпаднат с мотива
+  let comboHit = null
+  if (side === 'player' && plan.reaction !== 'ko' && profile.learnedCombos.length) {
+    const fired = a.value.combos || []
+    const feats = playerFeatures(a.value.sans.slice(0, ply + 1), a.value.playerColor, a.value.startFen)
+    const c = COMBOS.find((k) => profile.isComboLearned(k.id) && !fired.some((f) => f.id === k.id) && matchesCombo(k, feats))
+    if (c) {
+      // комбото не нокаутира само по себе си – HP остава поне 1
+      const real = Math.max(0, Math.min(c.bonus, def.hp - 1))
+      comboHit = { combo: c, dmg: real, defHpBefore: def.hp }
+      def.hp -= real
+      a.value.combos = [...fired, { id: c.id, ply }]
+      plan.tags = [...(plan.tags || []), 'combo']
+      if (profile.grantAchievement('comboHit')) $q.notify({ icon: 'whatshot', color: 'grey-9', message: t('ach.comboHit.name') + ' · ' + t('ach.comboHit.desc') })
+    }
+  }
   const hpKo = plan.reaction === 'ko' && !analysis.isMate
   // име на удара според стила на бойеца (бокс, муай тай, нинджа...)
   const styled = styleMoveName(side === 'player' ? profile.state.style : bot.value.style, plan.action)
@@ -733,6 +767,7 @@ async function runFight(side, mv, analysisP, ply) {
       mate: analysis.mateIn ?? null,
       wpLoss: analysis.wpLoss ?? null,
       charged: !!plan.charged,
+      combo: comboHit ? { id: comboHit.combo.id, dmg: comboHit.dmg } : null,
       engine: analysis.engine || 'builtin', // кой двигател е оценил хода (stockfish | builtin)
       // за повторението: пълният план на размяната + състоянието на бойците след нея
       plan: {
@@ -778,9 +813,12 @@ async function runFight(side, mv, analysisP, ply) {
   if (!hpKo && ((backlog.value > 2 && quiet) || (backlog.value > 4 && plan.reaction === 'dodge'))) {
     Object.assign(hud[side], atk)
     Object.assign(hud[other], def)
+    if (comboHit) AR.shout(t('school.battleShout'), { color: comboHit.combo.color, sub: comboHit.combo.name, duration: 1100 })
     await sleep(120)
     return
   }
+  // HP на защитника преди комбото (комбото го сваля с отделна верига от удари)
+  const defShown = comboHit ? { ...def, hp: comboHit.defHpBefore } : def
   const special = ['pawnStorm', 'knightLeap', 'bishopCyclone', 'rookCharge', 'queenStorm', 'kingSlam', 'energyBlast', 'fortress'].includes(plan.action)
   if (plan.charged) {
     AR.shout(t('charge.shout'), { color: '#ffe066', sub: plan.actionName })
@@ -801,7 +839,7 @@ async function runFight(side, mv, analysisP, ply) {
         return
       }
       Object.assign(hud[side], atk)
-      Object.assign(hud[other], def)
+      Object.assign(hud[other], defShown)
       if (plan.reaction === 'ko') {
         AR.shout('K.O.', { color: '#ff6b81', sub: hpKo ? t('tags.hpko') : '', duration: 2200 })
         sfx.announce('K.O.!', { pitch: 0.45, rate: 0.8 })
@@ -817,6 +855,16 @@ async function runFight(side, mv, analysisP, ply) {
         .forEach((tag, i) => AR.float(side, t(...tagKey(tag)), { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (i + 1) }))
     },
   })
+  if (comboHit && alive) {
+    // бърза верига: при опашка от ходове – само шоутът, без ударите
+    if (backlog.value > 2) AR.shout(t('school.battleShout'), { color: comboHit.combo.color, sub: comboHit.combo.name, duration: 1100 })
+    else
+      await playComboChain(A, AR, comboHit.combo, side, comboHit.dmg, {
+        shout: t('school.battleShout'),
+        isAlive: () => alive,
+        onHit: (d) => (hud[other].hp = Math.max(def.hp, hud[other].hp - d)),
+      })
+  }
   Object.assign(hud[side], atk)
   Object.assign(hud[other], def)
 }
@@ -919,6 +967,7 @@ async function undoMove() {
     const n = game.turn() === a.value.playerColor ? Math.min(2, a.value.sans.length) : 1
     for (let i = 0; i < n; i++) game.undo()
     battle.undo(n)
+    if (a.value.combos) a.value.combos = a.value.combos.filter((c) => c.ply < a.value.sans.length)
     hint.value = null
     badge.value = null
     premove.value = null
@@ -1109,8 +1158,57 @@ onBeforeUnmount(() => {
   background: rgba(10, 8, 30, 0.6);
 }
 .status-bar {
-  padding: 8px 12px;
+  height: 48px;
+  padding: 0 6px 0 14px;
   border-radius: 16px;
+  overflow: hidden;
+}
+.status-text {
+  min-width: 0;
+  white-space: nowrap;
+}
+.tools {
+  flex-shrink: 0;
+  gap: 2px;
+  .tool {
+    min-height: 36px;
+  }
+}
+.kbd-col {
+  min-width: 36px;
+}
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 0.72rem;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+/* чий е ходът – светеща рамка (без промяна на размерите) */
+.board-holder {
+  position: relative;
+  border-radius: 14px;
+  transition: box-shadow 0.3s ease;
+}
+.board-holder.my-turn {
+  box-shadow:
+    0 0 0 2px rgba(79, 227, 193, 0.55),
+    0 0 26px -6px rgba(79, 227, 193, 0.6);
+}
+.board-holder.premoving {
+  box-shadow: 0 0 0 2px rgba(122, 184, 255, 0.45);
+}
+.premove-chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 40;
+  margin: 0;
 }
 .turn-dot {
   width: 10px;

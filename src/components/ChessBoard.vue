@@ -185,9 +185,14 @@ const PROMO = [
     <transition name="mate-pop">
       <div v-if="mate && !mateHidden" class="mate-veil" data-mate @click="mateHidden = true">
         <div class="mate-card" :class="{ win: mate.win, lose: mate.win === false }">
-          <div class="mate-king">♚</div>
+          <div v-if="mate.icon" class="mate-icon"><q-icon :name="mate.icon" /></div>
+          <div v-else class="mate-king">♚</div>
           <div class="mate-title font-display">{{ mate.title }}</div>
           <div v-if="mate.sub" class="mate-sub">{{ mate.sub }}</div>
+          <!-- бутони под надписа (напр. "Към Арена") – кликът по тях не затваря картата -->
+          <div v-if="$slots['mate-actions']" class="mate-actions" @click.stop>
+            <slot name="mate-actions" />
+          </div>
         </div>
       </div>
     </transition>
@@ -215,6 +220,12 @@ const PROMO = [
 <style scoped lang="scss">
 .cf-board-wrap {
   position: relative;
+  /* влаченето на фигура не превърта страницата (телефон) и не маркира текст */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
@@ -264,6 +275,26 @@ const PROMO = [
   line-height: 1;
   color: var(--mc);
   animation: mate-tilt 1.6s ease-in-out 0.3s both;
+}
+.mate-icon {
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--mc);
+  animation: mate-spin 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) 0.15s both;
+}
+@keyframes mate-spin {
+  from {
+    transform: scale(0.3) rotate(-120deg);
+    opacity: 0;
+  }
+}
+.mate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  cursor: default;
 }
 .mate-title {
   margin-top: 6px;
