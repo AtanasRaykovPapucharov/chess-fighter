@@ -43,7 +43,7 @@
 
           <!-- верига от удари: свети с напредъка -->
           <div class="chain q-mt-md row items-center no-wrap" data-chain>
-            <template v-for="(act, i) in combo.chain" :key="act">
+            <template v-for="(act, i) in combo.chain" :key="i">
               <div class="link" :class="{ lit: i < lit }" :style="{ '--lc': combo.color }">{{ ACTIONS[act].name }}</div>
               <q-icon v-if="i < combo.chain.length - 1" name="chevron_right" class="text-muted" />
             </template>
@@ -135,7 +135,8 @@ import { getBot } from '@/engine/bots'
 import { resolveExchange, freshFighterState, ACTIONS } from '@/engine/combat'
 import { playComboChain } from '@/fighter/comboFx'
 import { quickAnalysis } from '@/engine/quickAnalysis'
-import { DRILLS, getDrill, getCombo, moveFeatures, DRILL_REWARD, drillStars } from '@/engine/combos'
+import { DRILLS, getDrill, comboOfDrill, moveFeatures, DRILL_REWARD, drillStars } from '@/engine/combos'
+import { BOTS } from '@/engine/bots'
 import { BOARD_THEMES } from '@/utils/themes'
 import { sfx } from '@/fighter/sfx'
 import { t } from '@/i18n'
@@ -152,11 +153,11 @@ const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || 
 const boardCfg = computed(() => profile.state.board || {})
 
 const drill = ref(getDrill(route.params.id) || DRILLS[0])
-const combo = computed(() => getCombo(drill.value.id))
+const combo = computed(() => comboOfDrill(drill.value))
 const drillIdx = computed(() => DRILLS.findIndex((d) => d.id === drill.value.id))
 const drillNo = computed(() => drillIdx.value + 1)
 const nextDrill = computed(() => DRILLS[drillIdx.value + 1] || null)
-const learned = computed(() => profile.isComboLearned(drill.value.id))
+const learned = computed(() => profile.isDrillDone(drill.value.id))
 const me = computed(() => drill.value.fen.split(' ')[1])
 
 let game = new Chess(drill.value.fen)
@@ -304,12 +305,17 @@ async function complete() {
   busy.value = false
   const c = combo.value
   stars.value = drillStars(mistakes.value, hints.value)
+  // скрити противници, които се отключват от Школата (за съобщение, ако току-що са се появили)
+  const hiddenBefore = BOTS.filter((b) => b.unlock && !profile.isUnlocked(b.id)).map((b) => b.id)
   const { first } = profile.saveDrill(drill.value.id, stars.value)
   if (first) {
     wallet.grant(DRILL_REWARD.coin, DRILL_REWARD.amount, 'tx.drill')
-    const got = [profile.grantAchievement('combo') && t('ach.combo.name'), DRILLS.every((d) => profile.isComboLearned(d.id)) && profile.grantAchievement('sensei') && t('ach.sensei.name')].filter(Boolean)
+    const got = [profile.grantAchievement('combo') && t('ach.combo.name'), DRILLS.every((d) => profile.isDrillDone(d.id)) && profile.grantAchievement('sensei') && t('ach.sensei.name')].filter(Boolean)
     sfx.coin()
     $q.notify({ type: 'positive', icon: c.icon, message: t('school.rewardGot', { name: c.name, n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) + (got.length ? ' · ' + got.join(' · ') : '') })
+    for (const id of hiddenBefore)
+      if (profile.isUnlocked(id))
+        $q.notify({ icon: 'help', color: 'deep-purple-9', timeout: 7000, message: t('school.secretUnlocked', { name: t('botNames.' + id) }), actions: [{ label: t('school.toArena'), color: 'white', handler: () => router.push('/') }] })
   }
   const my = run
   await playComboChain(A(), arenaRef.value, c, 'player', c.bonus, {

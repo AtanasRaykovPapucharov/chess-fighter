@@ -317,7 +317,7 @@ import { getMode } from '@/engine/modes'
 import { DEFAULT_FIGHT } from '@/stores/profile'
 import { confirmDialog } from '@/utils/dialogs'
 import { t } from '@/i18n'
-import { styleMoveName } from '@/fighter/styles'
+import { styleMoveName, pickStyle } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
 import { fmtNum, fmtUsd, fmtUsdEur } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
@@ -741,7 +741,11 @@ async function runFight(side, mv, analysisP, ply) {
   }
   const hpKo = plan.reaction === 'ko' && !analysis.isMate
   // име на удара според стила на бойеца (бокс, муай тай, нинджа...)
-  const styled = styleMoveName(side === 'player' ? profile.state.style : bot.value.style, plan.action)
+  // "неизвестен стил" (Фантома): всеки удар е от случайна школа – името и движението съвпадат
+  const baseStyle = side === 'player' ? profile.state.style : bot.value.style
+  const realStyle = pickStyle(baseStyle)
+  if (realStyle !== baseStyle) plan.styleAs = realStyle
+  const styled = styleMoveName(realStyle, plan.action)
   if (styled) plan.actionName = (plan.isSuper ? 'SUPER ' : '') + styled
   const q = QUALITY[plan.quality]
   if (a.value.sans.length - 1 === ply) badge.value = { square: mv.to, text: q.short, color: q.color }
@@ -783,6 +787,7 @@ async function runFight(side, mv, analysisP, ply) {
         blocked: plan.blocked,
         quality: plan.quality,
         tags: plan.tags,
+        styleAs: plan.styleAs || null,
       },
       after: {
         [side]: { hp: atk.hp, meter: atk.meter, guard: atk.guard },

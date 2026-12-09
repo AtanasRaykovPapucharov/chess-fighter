@@ -180,8 +180,27 @@ defineProps({ type: { type: String, required: true } })
     </g>
   </g>
 
+  <!-- ===================== Кулата на сенките (Фантома) ===================== -->
+  <g v-else-if="type === 'shadow'">
+    <circle cx="26" cy="-92" r="14" fill="#e9e4ff" opacity="0.85" />
+    <circle cx="32" cy="-96" r="12" fill="#1b1838" />
+    <ellipse cx="0" cy="-50" rx="58" ry="58" fill="#7d5cff" opacity="0.12" />
+    <path d="M-22 4 L-16 -70 L16 -70 L22 4 Z" fill="#2a2450" />
+    <path d="M-26 -70 L0 -98 L26 -70 Z" fill="#3b2f6b" />
+    <g fill="#7d5cff">
+      <rect x="-6" y="-58" width="12" height="16" rx="6" />
+      <rect x="-6" y="-34" width="12" height="16" rx="6" opacity="0.7" />
+    </g>
+    <text x="0" y="-46" text-anchor="middle" font-size="13" font-weight="900" fill="#e9e4ff">?</text>
+    <path d="M-46 4 Q-36 -10 -26 4 Z M26 4 Q36 -12 48 4 Z" fill="#221d42" />
+    <g fill="#b9a8ff" opacity="0.35">
+      <ellipse cx="-40" cy="-4" rx="22" ry="5" />
+      <ellipse cx="40" cy="0" rx="20" ry="5" />
+    </g>
+  </g>
+
   <!-- ===================== Тайно място (??? ) ===================== -->
-  <g v-else-if="type === 'secret'">
+  <g v-else-if="type.startsWith('secret')">
     <g fill="#8f88b8" opacity="0.55">
       <ellipse cx="-24" cy="-40" rx="30" ry="20" />
       <ellipse cx="18" cy="-48" rx="34" ry="26" />

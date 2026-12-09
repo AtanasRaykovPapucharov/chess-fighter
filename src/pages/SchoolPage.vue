@@ -3,7 +3,7 @@
     <section class="hero glass q-pa-lg q-mb-lg">
       <div class="row items-center q-col-gutter-md">
         <div class="col-12 col-md">
-          <div class="text-caption text-weight-bold text-secondary">{{ $t('school.lobby', { n: learnedN, total: DRILLS.length }) }}</div>
+          <div class="text-caption text-weight-bold text-secondary">{{ $t('school.progress', { n: learnedN, total: DRILLS.length, c: profile.learnedCombos.length, ct: COMBOS.length }) }}</div>
           <h1 class="font-display title q-my-xs">{{ $t('school.title') }}</h1>
           <div class="text-muted sub">{{ $t('school.sub') }}</div>
         </div>
@@ -19,19 +19,25 @@
       </div>
     </section>
 
+    <template v-for="g in DRILL_GROUPS" :key="g">
+    <div class="group-title row items-center q-mt-lg q-mb-md">
+      <q-icon :name="GROUP_ICON[g]" size="20px" class="q-mr-sm" />
+      <span class="font-display">{{ $t('school.groups.' + g) }}</span>
+      <span class="text-caption text-muted q-ml-sm">{{ groupDone(g) }}/{{ byGroup(g).length }}</span>
+    </div>
     <div class="lessons">
       <router-link
-        v-for="(d, i) in DRILLS"
+        v-for="d in byGroup(g)"
         :key="d.id"
         :to="'/school/' + d.id"
         class="lesson glass no-decoration"
-        :class="{ learned: profile.isComboLearned(d.id) }"
-        :style="{ '--lc': comboOf(d).color }"
+        :class="{ learned: profile.isDrillDone(d.id) }"
+        :style="{ '--lc': comboOfDrill(d).color }"
         :data-drill="d.id"
       >
         <div class="row items-center no-wrap">
-          <div class="num font-display">{{ i + 1 }}</div>
-          <div class="cf-dialog__icon q-ml-sm" :style="{ '--dlg-accent': comboOf(d).color }"><q-icon :name="comboOf(d).icon" size="22px" /></div>
+          <div class="num font-display">{{ DRILLS.indexOf(d) + 1 }}</div>
+          <div class="cf-dialog__icon q-ml-sm" :style="{ '--dlg-accent': comboOfDrill(d).color }"><q-icon :name="comboOfDrill(d).icon" size="22px" /></div>
           <div class="q-ml-md col min-w-0">
             <div class="text-caption text-muted">{{ $t('drill.' + d.id + '.motif') }}</div>
             <div class="text-weight-bold lesson-title">{{ $t('drill.' + d.id + '.title') }}</div>
@@ -41,27 +47,29 @@
 
         <div class="combo q-mt-md">
           <div class="row items-center no-wrap">
-            <span class="combo-name font-display">{{ comboOf(d).name }}</span>
+            <span class="combo-name font-display">{{ comboOfDrill(d).name }}</span>
             <q-space />
-            <span class="bonus">{{ $t('school.bonus', { n: comboOf(d).bonus }) }}</span>
+            <span class="bonus">{{ $t('school.bonus', { n: comboOfDrill(d).bonus }) }}</span>
           </div>
           <div class="chain row items-center q-mt-xs">
-            <template v-for="(act, k) in comboOf(d).chain" :key="act">
+            <template v-for="(act, k) in comboOfDrill(d).chain" :key="k">
               <span class="link">{{ ACTIONS[act].name }}</span>
-              <q-icon v-if="k < comboOf(d).chain.length - 1" name="chevron_right" size="14px" class="text-muted" />
+              <q-icon v-if="k < comboOfDrill(d).chain.length - 1" name="chevron_right" size="14px" class="text-muted" />
             </template>
           </div>
           <div class="text-caption q-mt-sm trigger"><b>{{ $t('school.trigger') }}:</b> {{ $t('combo.' + d.id) }}</div>
         </div>
 
         <div class="row items-center q-mt-md">
-          <span v-if="profile.isComboLearned(d.id)" class="state ok"><q-icon name="check_circle" /> {{ $t('school.learned') }}</span>
+          <span v-if="profile.isDrillDone(d.id)" class="state ok"><q-icon name="check_circle" /> {{ $t('school.learned') }}</span>
+          <span v-else-if="profile.isComboLearned(comboOfDrill(d).id)" class="state ok">{{ $t('school.comboKnown') }}</span>
           <span v-else class="state">{{ $t('school.notLearned') }}</span>
           <q-space />
-          <q-btn unelevated no-caps dense class="cf-btn go" :class="profile.isComboLearned(d.id) ? 'cf-btn--ghost' : 'btn-glow'" :icon-right="profile.isComboLearned(d.id) ? 'replay' : 'arrow_forward'" :label="profile.isComboLearned(d.id) ? $t('school.again') : $t('school.start')" />
+          <q-btn unelevated no-caps dense class="cf-btn go" :class="profile.isDrillDone(d.id) ? 'cf-btn--ghost' : 'btn-glow'" :icon-right="profile.isDrillDone(d.id) ? 'replay' : 'arrow_forward'" :label="profile.isDrillDone(d.id) ? $t('school.again') : $t('school.start')" />
         </div>
       </router-link>
     </div>
+    </template>
   </q-page>
 </template>
 
@@ -70,13 +78,15 @@
 import { computed } from 'vue'
 import StarRow from '@/components/StarRow.vue'
 import { useProfileStore } from '@/stores/profile'
-import { DRILLS, getCombo } from '@/engine/combos'
+import { DRILLS, DRILL_GROUPS, COMBOS, comboOfDrill } from '@/engine/combos'
 import { ACTIONS } from '@/engine/combat'
 
 defineOptions({ name: 'SchoolPage' })
 const profile = useProfileStore()
-const comboOf = (d) => getCombo(d.id)
-const learnedN = computed(() => DRILLS.filter((d) => profile.isComboLearned(d.id)).length)
+const GROUP_ICON = { open: 'flag', tactic: 'bolt', end: 'flag_circle' }
+const byGroup = (g) => DRILLS.filter((d) => d.group === g)
+const groupDone = (g) => byGroup(g).filter((d) => profile.isDrillDone(d.id)).length
+const learnedN = computed(() => profile.drillsDone)
 </script>
 
 <style scoped lang="scss">
@@ -107,6 +117,10 @@ const learnedN = computed(() => DRILLS.filter((d) => profile.isComboLearned(d.id
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
   line-height: 1.45;
+}
+.group-title {
+  font-size: 1.15rem;
+  font-weight: 800;
 }
 .lessons {
   display: grid;

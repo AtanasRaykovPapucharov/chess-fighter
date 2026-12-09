@@ -137,7 +137,22 @@ export const STYLES = {
   },
 }
 
-export const STYLE_IDS = Object.keys(STYLES)
+// "Неизвестен стил": облеклото е с качулка, а всеки удар е от различна школа
+STYLES.mystery = {
+  icon: 'help_outline',
+  outfit: 'ninja',
+  mystery: true,
+  map: {},
+  ambient: [...new Set(Object.values(STYLES).flatMap((st) => st.ambient))],
+}
+
+/** Стиловете, които играчът може да избере (без тайните) */
+export const STYLE_IDS = Object.keys(STYLES).filter((id) => !STYLES[id].mystery)
+/** Реален стил за един удар: при "неизвестен стил" – случаен от всички школи */
+export function pickStyle(style) {
+  if (!STYLES[style]?.mystery) return style
+  return STYLE_IDS[Math.floor(Math.random() * STYLE_IDS.length)]
+}
 
 /** Клип за дадено действие в стила */
 export function styleClip(style, action) {

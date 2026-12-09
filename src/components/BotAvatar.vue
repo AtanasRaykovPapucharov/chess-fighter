@@ -4,9 +4,9 @@
       <!-- тяло -->
       <path d="M14 64c2-12 8-17 18-17s16 5 18 17z" :fill="shirt" />
       <path v-if="lapels" d="M27 47l5 8 5-8" fill="none" :stroke="colors.secondary" stroke-width="3" />
-      <circle v-if="fstyle === 'muaythai'" cx="19" cy="57" r="3" :fill="colors.band" />
+      <circle v-if="fs === 'muaythai'" cx="19" cy="57" r="3" :fill="colors.band" />
       <!-- глава -->
-      <template v-if="fstyle === 'ninja'">
+      <template v-if="fs === 'ninja'">
         <circle cx="32" cy="30" r="16" :fill="colors.primary" />
         <rect x="18" y="26" width="28" height="9" rx="4.5" :fill="colors.skin" />
         <ellipse cx="26.5" cy="30.5" rx="2" ry="2.6" fill="#1b1733" />
@@ -30,8 +30,8 @@
           <circle v-for="k in 3" :key="'l' + k" :cx="15" :cy="32 + k * 6" :r="3.4 - k * 0.4" :fill="hairC" />
           <circle v-for="k in 3" :key="'r' + k" :cx="49" :cy="32 + k * 6" :r="3.4 - k * 0.4" :fill="hairC" />
         </template>
-        <rect v-if="headband" x="16" y="24" width="32" :height="fstyle === 'muaythai' ? 6 : 5" rx="2.5" :fill="fstyle === 'muaythai' ? colors.secondary : colors.band" />
-        <path v-if="headband && fstyle !== 'muaythai'" d="M46 26l9-3-2 6z" :fill="colors.band" />
+        <rect v-if="headband" x="16" y="24" width="32" :height="fs === 'muaythai' ? 6 : 5" rx="2.5" :fill="fs === 'muaythai' ? colors.secondary : colors.band" />
+        <path v-if="headband && fs !== 'muaythai'" d="M46 26l9-3-2 6z" :fill="colors.band" />
         <!-- лице -->
         <ellipse cx="26.5" cy="32" rx="2" ry="3" fill="#1b1733" />
         <ellipse cx="37.5" cy="32" rx="2" ry="3" fill="#1b1733" />
@@ -61,12 +61,14 @@ const L = computed(() => ({ hair: 'spiky', beard: 'none', brows: 'fierce', ...pr
 const hairC = computed(() => props.colors.hair || '#2b2040')
 // свиреп: вътрешните краища надолу; добродушен: нагоре
 const browTilt = computed(() => ({ fierce: -1.3, neutral: 0, calm: 1 })[L.value.brows] ?? 0)
-const bare = computed(() => ['boxing', 'muaythai'].includes(props.fstyle))
+// "неизвестен стил" изглежда като нинджа (с качулка)
+const fs = computed(() => (STYLES[props.fstyle]?.mystery ? 'ninja' : props.fstyle))
+const bare = computed(() => ['boxing', 'muaythai'].includes(fs.value))
 const shirt = computed(() => (bare.value ? props.colors.skin : props.colors.primary))
-const lapels = computed(() => ['mixed', 'karate', 'taekwondo'].includes(props.fstyle))
+const lapels = computed(() => ['mixed', 'karate', 'taekwondo'].includes(fs.value))
 const headband = computed(() => {
   const hb = props.look?.headband || 'auto'
-  return hb === 'auto' ? ['mixed', 'karate', 'muaythai'].includes(props.fstyle) : hb === 'on'
+  return hb === 'auto' ? ['mixed', 'karate', 'muaythai'].includes(fs.value) : hb === 'on'
 })
 const badge = computed(() => (props.showStyle ? STYLES[props.fstyle]?.icon : ''))
 const wrapStyle = computed(() => ({

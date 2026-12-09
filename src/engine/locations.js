@@ -16,13 +16,15 @@ export const LOCATIONS = [
   { id: 'fortress', arena: 'volcano', bots: ['whiteninja', 'blackninja'], x: 1105, y: 165, color: '#d01f3c' },
   // таен клуб – показва се като "???", докато не победиш Черната нинджа
   { id: 'summit', arena: 'temple', bots: ['grandmaster'], x: 800, y: 150, color: '#b98cff', secret: true },
+  // втори таен клуб – "???", докато не научиш 10 комбота в Школата
+  { id: 'shadow', arena: 'neon', bots: ['phantom'], x: 470, y: 150, color: '#7d5cff', secret: true, hint: 'secret2' },
 ]
 
 export const locationOf = (botId) => LOCATIONS.find((l) => l.bots.includes(botId)) || LOCATIONS[0]
 /** Таен клуб, който още е скрит (показва се като "???") */
 export const isHiddenLoc = (loc, isUnlocked) => !!loc.secret && !loc.bots.some((id) => isUnlocked(id))
 /** ключ за името/рисунката: 'secret' за скрит клуб */
-export const locKey = (loc, isUnlocked) => (isHiddenLoc(loc, isUnlocked) ? 'secret' : loc.id)
+export const locKey = (loc, isUnlocked) => (isHiddenLoc(loc, isUnlocked) ? loc.hint || 'secret' : loc.id)
 
 export const locationBots = (loc) => loc.bots.map((id) => BOTS.find((b) => b.id === id))
 

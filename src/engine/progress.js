@@ -29,6 +29,7 @@ export const ACHIEVEMENTS = [
   { id: 'stars10', icon: 'star', color: '#ffd36e' },
   { id: 'allClubs', icon: 'castle', color: '#d01f3c' },
   { id: 'boss', icon: 'workspace_premium', color: '#b98cff' },
+  { id: 'phantom', icon: 'help', color: '#7d5cff' },
   { id: 'daily', icon: 'today', color: '#4f8bff' },
   { id: 'combo', icon: 'school', color: '#4fe3c1' },
   { id: 'comboHit', icon: 'whatshot', color: '#ff8a5b' },
@@ -52,5 +53,6 @@ export function checkAchievements(g, have = {}) {
   add('stars10', (g.totalStars || 0) >= 10)
   add('allClubs', win && g.botId === 'blackninja')
   add('boss', win && g.botId === 'grandmaster')
+  add('phantom', win && g.botId === 'phantom')
   return out
 }

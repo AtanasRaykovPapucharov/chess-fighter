@@ -227,7 +227,7 @@ async function stepOnce() {
     const side = e.side
     const other = side === 'player' ? 'bot' : 'player'
     const plan = { ...e.plan, actionName: e.actionName }
-    const styled = styleMoveName(side === 'player' ? rep.value.playerStyle : rep.value.botStyle, plan.action)
+    const styled = styleMoveName(plan.styleAs || (side === 'player' ? rep.value.playerStyle : rep.value.botStyle), plan.action)
     if (styled) plan.actionName = styled
     const q = QUALITY[plan.quality]
     const nums = fightCfg.value.numbers

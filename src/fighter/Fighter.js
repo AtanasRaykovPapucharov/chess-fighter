@@ -296,7 +296,7 @@ export class Fighter {
   setStyle(style = 'mixed') {
     this.style = STYLES[style] ? style : 'mixed'
     this.outfit = OUTFITS[STYLES[this.style].outfit] || OUTFITS.mixed
-    this.guardPose = STANCES[this.style] || GUARD
+    this.guardPose = STANCES[this.style] || (STYLES[this.style]?.mystery ? STANCES.ninja : GUARD)
     this._applyOutfit()
   }
 
@@ -329,7 +329,8 @@ export class Fighter {
   }
 
   clipFor(action) {
-    return styleClip(this.style, action)
+    // "неизвестен стил": клипът е от школата, изтеглена за текущия удар (this.mask)
+    return styleClip(STYLES[this.style]?.mystery ? this.mask || 'mixed' : this.style, action)
   }
 
   get accentHex() {

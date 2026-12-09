@@ -73,6 +73,14 @@ export function moveFeatures(chess, mv) {
     pin: false,
     skewer: false,
     discovered: false,
+    double: false,
+    long: /q/.test(mv.flags || ''),
+    ep: /e/.test(mv.flags || ''),
+    // офицер "на фианкето": от първия ред на b2/g2 (b7/g7 за черните)
+    fianchetto: mv.piece === 'b' && (me === 'w' ? ['b2', 'g2'] : ['b7', 'g7']).includes(mv.to),
+    // топ или царица на 7-мия ред (2-рия за черните)
+    seventh: (mv.piece === 'r' || mv.piece === 'q') && mv.to[1] === (me === 'w' ? '7' : '2'),
+    hitsQueen: false,
   }
   // вилица: преместената фигура напада поне две ценни фигури (≥ кон или царя)
   let targets = 0
@@ -80,12 +88,16 @@ export function moveFeatures(chess, mv) {
     for (const p of row)
       if (p && p.color === opp && VAL[p.type] >= 3 && chess.attackers(p.square, me).includes(mv.to)) targets++
   f.fork = targets >= 2
-  // открит шах: шахът идва от друга фигура, не от преместената
+  // открит шах: шахът идва от друга фигура, не от преместената; двоен шах – от две фигури
   if (f.check) {
     const k = kingSquare(chess, opp)
     const by = k ? chess.attackers(k, me) : []
     f.discovered = by.length > 0 && by.some((s) => s !== mv.to)
+    f.double = by.length >= 2
   }
+  // темпо: преместената фигура напада вражеската царица
+  for (const row of chess.board())
+    for (const p of row) if (p && p.color === opp && p.type === 'q' && chess.attackers(p.square, me).includes(mv.to)) f.hitsQueen = true
   // свързване и шиш (само за далекобойни фигури)
   const type = mv.promotion || mv.piece
   if (DIRS[type]) {
@@ -208,7 +220,102 @@ export const COMBOS = [
     pattern: [{ pin: true }, { piece: 'p' }, { piece: 'p', capture: true, same: true }],
   },
 ]
+COMBOS.push(
+  {
+    id: 'twin',
+    name: 'Twin Towers',
+    icon: 'account_balance',
+    color: '#8fd3ff',
+    chain: ['jab', 'jab', 'cross'],
+    bonus: 4,
+    pattern: [{ center: true }, { center: true }],
+  },
+  {
+    id: 'tempo',
+    name: 'Tempo Rush',
+    icon: 'fast_forward',
+    color: '#9cff8a',
+    chain: ['jab', 'knee', 'flyingKick'],
+    bonus: 6,
+    pattern: [{ capture: true }, { develop: true, hitsQueen: true }],
+  },
+  {
+    id: 'fianchetto',
+    name: 'Dragon Coil',
+    icon: 'cyclone',
+    color: '#5fe0a8',
+    chain: ['hook', 'bishopCyclone', 'roundhouse'],
+    bonus: 6,
+    pattern: [{ piece: 'p' }, { fianchetto: true }, { castle: true }],
+  },
+  {
+    id: 'long',
+    name: 'Long Guard',
+    icon: 'shield',
+    color: '#ffb86b',
+    chain: ['cross', 'roundhouse', 'rookCharge'],
+    bonus: 6,
+    pattern: [{ piece: 'q' }, { castle: true, long: true }],
+  },
+  {
+    id: 'ep',
+    name: 'Ghost Step',
+    icon: 'directions_walk',
+    color: '#d6c8ff',
+    chain: ['jab', 'uppercut', 'pawnStorm'],
+    bonus: 7,
+    pattern: [{ piece: 'p' }, { ep: true, same: true }],
+  },
+  {
+    id: 'pawnfork',
+    name: 'Pawn Pincer',
+    icon: 'alt_route',
+    color: '#ffe066',
+    chain: ['jab', 'jab', 'uppercut'],
+    bonus: 8,
+    pattern: [{ piece: 'p', fork: true }, { piece: 'p', capture: true, same: true }],
+  },
+  {
+    id: 'dfork',
+    name: 'Double Trouble',
+    icon: 'filter_2',
+    color: '#ff9ad5',
+    chain: ['hook', 'queenStorm', 'roundhouse'],
+    bonus: 9,
+    pattern: [{ piece: ['b', 'r', 'q'], fork: true }, { capture: true, same: true }],
+  },
+  {
+    id: 'double',
+    name: 'Double Impact',
+    icon: 'bolt',
+    color: '#ff7a59',
+    chain: ['cross', 'hook', 'kingSlam'],
+    bonus: 10,
+    pattern: [{ double: true }, { capture: true, same: true }],
+  },
+  {
+    id: 'rebirth',
+    name: 'Rebirth Kick',
+    icon: 'autorenew',
+    color: '#7fffd4',
+    chain: ['energyBlast', 'knee', 'knightLeap'],
+    bonus: 11,
+    pattern: [{ promo: true, fork: true }, { capture: true, same: true }],
+  },
+  {
+    id: 'seventh',
+    name: 'Seventh Heaven',
+    icon: 'vertical_align_top',
+    color: '#a0b4ff',
+    chain: ['frontKick', 'cross', 'rookCharge'],
+    bonus: 7,
+    pattern: [{ piece: 'r', seventh: true }, { piece: 'r', capture: true, same: true }],
+  },
+)
+
 export const getCombo = (id) => COMBOS.find((c) => c.id === id)
+/** Комбото, което учи даден урок (няколко урока могат да учат едно комбо) */
+export const comboOfDrill = (d) => getCombo(d.combo || d.id)
 
 /**
  * ТРЕНИРОВКИТЕ: една на комбо.
@@ -217,9 +324,13 @@ export const getCombo = (id) => COMBOS.find((c) => c.id === id)
  *   steps[i].reply – отговорът на противника (низ или { ход: отговор })
  * Текстовете (идея, съвет за всяка стъпка) са в i18n: drill.<id>.*
  */
+export const DRILL_GROUPS = ['open', 'tactic', 'end']
+
 export const DRILLS = [
+  // ---------------------------------------------------------------- откривания
   {
     id: 'opening',
+    group: 'open',
     fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     steps: [
       { ok: ['e2e4'], also: ['d2d4'], reply: 'e7e5' },
@@ -228,7 +339,27 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'twin',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    steps: [
+      { ok: ['e2e4'], also: ['d2d4'], reply: 'c7c6' },
+      { ok: ['d2d4'], also: ['g1f3', 'b1c3'] },
+    ],
+  },
+  {
+    id: 'tempo',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    steps: [
+      { ok: ['e2e4'], reply: 'd7d5' },
+      { ok: ['e4d5'], reply: 'd8d5' },
+      { ok: ['b1c3'], also: ['g1f3', 'd2d4'] },
+    ],
+  },
+  {
     id: 'castle',
+    group: 'open',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
     steps: [
       { ok: ['f1c4'], also: ['f1b5'], reply: 'f8c5' },
@@ -237,7 +368,146 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'fianchetto',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    steps: [
+      { ok: ['g1f3'], reply: 'd7d5' },
+      { ok: ['g2g3'], also: ['d2d4', 'c2c4'], reply: 'g8f6' },
+      { ok: ['f1g2'], reply: 'g7g6' },
+      { ok: ['e1g1'] },
+    ],
+  },
+  {
+    id: 'long',
+    group: 'open',
+    fen: 'rnbqkb1r/ppp1pp1p/3p1np1/8/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 0 4',
+    steps: [
+      { ok: ['c1e3'], also: ['g1f3', 'f2f3'], reply: 'f8g7' },
+      { ok: ['d1d2'], also: ['g1f3', 'f2f3'], reply: 'e8g8' },
+      { ok: ['e1c1'] },
+    ],
+  },
+  {
+    id: 'ep',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    steps: [
+      { ok: ['e2e4'], reply: 'g8f6' },
+      { ok: ['e4e5'], also: ['b1c3'], reply: 'd7d5' },
+      { ok: ['e5d6'] },
+    ],
+  },
+  // ---------------------------------------------------------------- тактика
+  {
+    id: 'fork',
+    group: 'tactic',
+    fen: 'r3k3/pp3ppp/8/1N6/8/8/PP3PPP/4K3 w - - 0 1',
+    steps: [
+      { ok: ['b5c7'], reply: 'e8d8' },
+      { ok: ['c7a8'] },
+    ],
+  },
+  {
+    id: 'fork2',
+    combo: 'fork',
+    group: 'tactic',
+    fen: '6k1/5ppp/2q5/3N4/8/8/5PPP/6K1 w - - 0 1',
+    steps: [
+      { ok: ['d5e7'], reply: 'g8f8' },
+      { ok: ['e7c6'] },
+    ],
+  },
+  {
+    id: 'pawnfork',
+    group: 'tactic',
+    fen: 'r3k2r/ppp2ppp/2n1n3/8/3P4/8/PPPB1PPP/R3KB1R w KQkq - 0 1',
+    steps: [
+      { ok: ['d4d5'], reply: 'e6d8' },
+      { ok: ['d5c6'] },
+    ],
+  },
+  {
+    id: 'qfork',
+    combo: 'dfork',
+    group: 'tactic',
+    fen: 'r5k1/2p3p1/7p/8/8/8/PP3PPP/3Q2K1 w - - 0 1',
+    steps: [
+      { ok: ['d1d5'], reply: 'g8h8' },
+      { ok: ['d5a8'] },
+    ],
+  },
+  {
+    id: 'bfork',
+    combo: 'dfork',
+    group: 'tactic',
+    fen: '6k1/6pp/8/8/4B3/1r6/5PPP/6K1 w - - 0 1',
+    steps: [
+      { ok: ['e4d5'], reply: 'g8f8' },
+      { ok: ['d5b3'] },
+    ],
+  },
+  {
+    id: 'skewer',
+    group: 'tactic',
+    fen: '7R/8/8/3k4/8/8/5PPK/3q4 w - - 0 1',
+    steps: [
+      { ok: ['h8d8'], reply: 'd5e5' },
+      { ok: ['d8d1'] },
+    ],
+  },
+  {
+    id: 'skewer2',
+    combo: 'skewer',
+    group: 'tactic',
+    fen: '6r1/8/8/3k4/8/8/6PK/3B4 w - - 0 1',
+    steps: [
+      { ok: ['d1b3'], reply: 'd5e5' },
+      { ok: ['b3g8'] },
+    ],
+  },
+  {
+    id: 'pin',
+    group: 'tactic',
+    fen: 'r1bqr1bk/ppppp2p/6p1/4n3/8/1P2P3/P1PP1PPP/RNBQ1RK1 w - - 0 1',
+    steps: [
+      { ok: ['c1b2'], reply: 'd7d6' },
+      { ok: ['f2f4'], also: ['d2d4'], reply: 'g8e6' },
+      { ok: ['f4e5'] },
+    ],
+  },
+  {
+    id: 'discovered',
+    group: 'tactic',
+    fen: '2q1k3/8/8/8/4B3/8/5PPP/4R1K1 w - - 0 1',
+    steps: [
+      { ok: ['e4f5', 'e4b7'], reply: { e4f5: 'e8f7', e4b7: 'e8d7' } },
+      { ok: ['f5c8', 'b7c8'] },
+    ],
+  },
+  {
+    id: 'discovered2',
+    combo: 'discovered',
+    group: 'tactic',
+    fen: '5q1k/7p/6p1/4N3/8/8/1B3PPP/6K1 w - - 0 1',
+    steps: [
+      { ok: ['e5d7', 'e5g6'], reply: { e5d7: 'h8g8', e5g6: 'h8g8' } },
+      { ok: ['d7f8', 'g6f8'] },
+    ],
+  },
+  {
+    id: 'double',
+    group: 'tactic',
+    fen: '4k3/8/8/8/q3B3/8/5PPP/4R1K1 w - - 0 1',
+    steps: [
+      { ok: ['e4c6'], reply: 'e8d8' },
+      { ok: ['c6a4'] },
+    ],
+  },
+  // ---------------------------------------------------------------- ендшпил
+  {
     id: 'promo',
+    group: 'end',
     fen: '8/8/8/4P3/8/k7/8/6K1 w - - 0 1',
     steps: [
       { ok: ['e5e6'], reply: 'a3a4' },
@@ -246,40 +516,27 @@ export const DRILLS = [
     ],
   },
   {
-    id: 'fork',
-    fen: 'r3k3/pp3ppp/8/1N6/8/8/PP3PPP/4K3 w - - 0 1',
+    id: 'rebirth',
+    group: 'end',
+    fen: '8/4P1q1/3k4/8/7P/6P1/8/6K1 w - - 0 1',
     steps: [
-      { ok: ['b5c7'], reply: 'e8d8' },
-      { ok: ['c7a8'] },
+      { ok: ['e7e8n'], also: ['e7e8q'], reply: 'd6c5' },
+      { ok: ['e8g7'] },
     ],
   },
   {
-    id: 'skewer',
-    fen: '7R/8/8/3k4/8/8/5PPK/3q4 w - - 0 1',
+    id: 'seventh',
+    group: 'end',
+    fen: '6k1/pp3pp1/7p/8/8/8/PP3PPP/3R2K1 w - - 0 1',
     steps: [
-      { ok: ['h8d8'], reply: 'd5e5' },
-      { ok: ['d8d1'] },
-    ],
-  },
-  {
-    id: 'discovered',
-    fen: '2q1k3/8/8/8/4B3/8/5PPP/4R1K1 w - - 0 1',
-    steps: [
-      { ok: ['e4f5', 'e4b7'], reply: { e4f5: 'e8f7', e4b7: 'e8d7' } },
-      { ok: ['f5c8', 'b7c8'] },
-    ],
-  },
-  {
-    id: 'pin',
-    fen: 'r1bqr1bk/ppppp2p/6p1/4n3/8/1P2P3/P1PP1PPP/RNBQ1RK1 w - - 0 1',
-    steps: [
-      { ok: ['c1b2'], reply: 'd7d6' },
-      { ok: ['f2f4'], also: ['d2d4'], reply: 'g8e6' },
-      { ok: ['f4e5'] },
+      { ok: ['d1d7'], also: ['d1d8'], reply: 'g7g6' },
+      { ok: ['d7b7'] },
     ],
   },
 ]
 export const getDrill = (id) => DRILLS.find((d) => d.id === id)
+/** Уроците, които учат дадено комбо */
+export const drillsOfCombo = (comboId) => DRILLS.filter((d) => (d.combo || d.id) === comboId)
 
 /** Награда за първото минаване на тренировка */
 export const DRILL_REWARD = { coin: 'USDT', amount: 5 }

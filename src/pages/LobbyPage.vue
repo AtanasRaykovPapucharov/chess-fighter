@@ -30,7 +30,7 @@
           <div class="cf-dialog__icon" style="--dlg-accent: #4fe3c1"><q-icon name="school" size="24px" /></div>
           <div class="q-mx-md">
             <div class="text-weight-bold">{{ $t('school.title') }}</div>
-            <div class="text-caption text-muted">{{ $t('school.lobby', { n: profile.learnedCombos.length, total: DRILLS.length }) }}</div>
+            <div class="text-caption text-muted">{{ $t('school.lobby', { n: profile.learnedCombos.length, total: COMBOS.length }) }}</div>
           </div>
           <q-btn round unelevated icon="arrow_forward" class="go" />
         </router-link>
@@ -148,7 +148,7 @@ import BotAvatar from '@/components/BotAvatar.vue'
 import { locationOf, locKey } from '@/engine/locations'
 import StarRow from '@/components/StarRow.vue'
 import { dailyPuzzle, todayKey, DAILY_REWARD } from '@/engine/puzzles'
-import { DRILLS } from '@/engine/combos'
+import { COMBOS } from '@/engine/combos'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 import { STYLES } from '@/fighter/styles'
@@ -175,7 +175,10 @@ const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).le
 const allBeaten = computed(() => beatenCount.value === BOTS.length)
 
 function lockHint(b) {
-  const prev = BOTS[BOTS.indexOf(b) - 1]
+  if (b.unlock?.combos) return t('map.comboHint', { n: b.unlock.combos, have: profile.learnedCombos.length })
+  const prev = BOTS.slice(0, BOTS.indexOf(b))
+    .filter((x) => !x.unlock)
+    .pop()
   return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }) : ''
 }
 

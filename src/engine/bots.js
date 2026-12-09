@@ -132,6 +132,24 @@ export const BOTS = [
     difficulty: 5,
     colors: { primary: '#2a1f4a', secondary: '#ffd36e', skin: '#d9a47c', band: '#ffd36e', hair: '#e9e4ff' },
   },
+  {
+    // втори таен противник: появява се, когато научиш 10 комбота в Школата.
+    // Стилът му е неизвестен – всеки удар е от различна школа (бокс, муай тай, нинджа…)
+    id: 'phantom',
+    secret: true,
+    unlock: { combos: 10 },
+    look: { hair: 'spiky', brows: 'fierce', build: 'slim', height: 'tall', headband: 'off' },
+    name: 'The Phantom',
+    style: 'mystery',
+    elo: 2250,
+    depth: 6,
+    timeMs: 2400,
+    randomness: 0.04,
+    blunderRate: 0,
+    multiplier: 5.5,
+    difficulty: 5,
+    colors: { primary: '#161328', secondary: '#3b2f6b', skin: '#c9b8ff', band: '#7d5cff', hair: '#0d0b1a' },
+  },
 ]
 
 export const getBot = (id) => BOTS.find((b) => b.id === id) || BOTS[0]

@@ -125,7 +125,10 @@ const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).le
 const allBeaten = computed(() => beatenCount.value === BOTS.length)
 
 function lockHint(b) {
-  const prev = BOTS[BOTS.indexOf(b) - 1]
+  if (b.unlock?.combos) return t('map.comboHint', { n: b.unlock.combos, have: profile.learnedCombos.length })
+  const prev = BOTS.slice(0, BOTS.indexOf(b))
+    .filter((x) => !x.unlock)
+    .pop()
   return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }) : ''
 }
 

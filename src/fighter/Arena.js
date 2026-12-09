@@ -7,7 +7,7 @@ import { Fighter } from './Fighter.js'
 import { sfx } from './sfx.js'
 import { buildEnvironment, pickArena } from './environments.js'
 import { CLIPS } from './poses.js'
-import { STYLES, clipHits } from './styles.js'
+import { pickStyle, STYLES, clipHits } from './styles.js'
 import { Trail } from './trails.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
@@ -1167,6 +1167,8 @@ export class Arena {
         } else if (special) this.aura(A, color, 0.6)
         if (special || plan.isSuper) this.cinematic(plan.action === 'finisher' ? 0.5 : 0.32, plan.action === 'finisher' ? 2.4 : 1.4)
         // стилът на бойеца решава конкретното движение (бокс, муай тай, нинджа...)
+        // неизвестен стил: школата за този удар (същата като в името на удара)
+        A.mask = plan.styleAs || pickStyle(A.style)
         const clipName = A.clipFor(plan.action)
         const def = CLIPS[clipName] || CLIPS[plan.action]
         hits = clipHits(clipName)

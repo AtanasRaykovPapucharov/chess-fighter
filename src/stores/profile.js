@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { perUserState } from './perUser'
 import { BOTS, botIndex } from '@/engine/bots'
 import { STAR_KINDS, starsNeeded, checkAchievements } from '@/engine/progress'
+import { COMBOS, DRILLS, drillsOfCombo } from '@/engine/combos'
 
 export const FIGHTER_PALETTE = {
   primary: ['#4fe3c1', '#8b7cff', '#ff8a7a', '#ffc857', '#7ab8ff', '#ff6b8b', '#f4f1ff', '#2f2d5c'],
@@ -92,7 +93,13 @@ export const useProfileStore = defineStore('profile', () => {
     const i = botIndex(id)
     if (i <= 0) return true
     const beaten = state.value.beaten || []
-    return beaten.includes(id) || beaten.includes(BOTS[i - 1].id)
+    if (beaten.includes(id)) return true
+    // специално условие (напр. Фантома: научени комбота в Школата)
+    const u = BOTS[i].unlock
+    if (u?.combos) return learnedCombos.value.length >= u.combos
+    // иначе – предишният по ред (без специалните) е победен
+    const prev = BOTS.slice(0, i).filter((b) => !b.unlock).pop()
+    return !!prev && beaten.includes(prev.id)
   }
   function isBeaten(id) {
     ensureProgress()
@@ -102,7 +109,7 @@ export const useProfileStore = defineStore('profile', () => {
   function frontier() {
     let k = 0
     BOTS.forEach((b, i) => {
-      if (isUnlocked(b.id)) k = i
+      if (!b.unlock && isUnlocked(b.id)) k = i
     })
     return k
   }
@@ -180,8 +187,11 @@ export const useProfileStore = defineStore('profile', () => {
   }
 
   // ---- Школа на комбинациите
-  const isComboLearned = (id) => !!state.value.combos?.[id]
-  const learnedCombos = computed(() => Object.keys(state.value.combos || {}))
+  // state.combos е по уроци ({ drillId: { stars } }); комбо е научено, ако е минат поне един негов урок
+  const isDrillDone = (drillId) => !!state.value.combos?.[drillId]
+  const isComboLearned = (comboId) => drillsOfCombo(comboId).some((d) => isDrillDone(d.id))
+  const learnedCombos = computed(() => COMBOS.filter((c) => isComboLearned(c.id)).map((c) => c.id))
+  const drillsDone = computed(() => DRILLS.filter((d) => isDrillDone(d.id)).length)
   /** записва минат урок; връща { first, better } */
   function saveDrill(id, stars) {
     if (!state.value.combos) state.value.combos = {}
@@ -199,7 +209,7 @@ export const useProfileStore = defineStore('profile', () => {
     if (!state.value.seenBots.includes(botId)) state.value.seenBots.push(botId)
   }
 
-  return { state, isComboLearned, learnedCombos, saveDrill, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
+  return { state, isDrillDone, isComboLearned, learnedCombos, drillsDone, saveDrill, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))
