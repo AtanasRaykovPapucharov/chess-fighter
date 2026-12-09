@@ -11,6 +11,19 @@ export const FIGHTER_PALETTE = {
   hair: ['#2b2040', '#141414', '#5a3a22', '#a8401e', '#e2bb6a', '#9a9aa8', '#e9e4ff', '#ff6b8b', '#4fe3c1', '#4a7dff'],
 }
 
+export const DEFAULT_FIGHT = {
+  mode: 'classic',
+  speed: 1,
+  camera: 'dynamic',
+  fx: 'high',
+  shake: true,
+  slowmo: true,
+  numbers: true,
+  badges: true,
+  evalBar: true,
+  danger: true,
+}
+
 const defaults = () => ({
   nickname: '',
   motto: '',
@@ -19,6 +32,7 @@ const defaults = () => ({
   defaultMinutes: 3,
   arena: 'random',
   style: 'mixed',
+  fight: { ...DEFAULT_FIGHT },
   look: { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' },
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
@@ -28,6 +42,7 @@ export const useProfileStore = defineStore('profile', () => {
   const state = perUserState('profile', defaults)
   // миграция на стари профили (без настройки на дъската)
   if (!state.value.board) state.value.board = defaults().board
+  state.value.fight = { ...DEFAULT_FIGHT, ...(state.value.fight || {}) }
 
   const winRate = computed(() => (state.value.stats.games ? Math.round((state.value.stats.wins / state.value.stats.games) * 100) : 0))
   const level = computed(() => 1 + Math.floor(Math.sqrt(state.value.stats.wins * 3 + state.value.stats.games)))
@@ -45,7 +60,7 @@ export const useProfileStore = defineStore('profile', () => {
     s.brilliants += g.brilliants || 0
     s.blunders += g.blunders || 0
     s.damage += g.damage || 0
-    if (g.result === 'win' && g.reason === 'checkmate') s.knockouts++
+    if (g.result === 'win' && ['checkmate', 'ko'].includes(g.reason)) s.knockouts++
     state.value.history.unshift(g)
     if (state.value.history.length > 50) state.value.history.length = 50
   }

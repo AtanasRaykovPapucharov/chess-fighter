@@ -2,11 +2,14 @@
  * Звук: синтезирани ефекти + процедурна музика + диктор (Web Audio + SpeechSynthesis).
  * Без аудио файлове – всичко се генерира в реално време.
  *
- * Верига:  източници ─► dry ─┐
- *                     └► reverb (конволюция) ─┴► компресор ─► master ─► изход
+ * Верига:
+ *   източници ─► dry ─┬────────────────────────────┐
+ *                     ├► ранни отражения L/R (ширина)┤
+ *                     └► reverb (конволюция) ───────┴► sfxBus ─► "glue" компресор ─► low-shelf (плътност)
+ *   музика ─► ducking (сваля се при удар) ─► топъл филтър ──────────────────────────► лимитер ─► master
  */
 let ctx = null
-let master, comp, dry, verbSend, musicBus, sfxBus, noiseBuf, shaper
+let master, comp, dry, verbSend, musicBus, sfxBus, noiseBuf, shaper, duckNode
 const DEFAULT_VOL = { master: 0.8, sfx: 0.85, music: 0.35, voice: 0.45 }
 const prefs = (() => {
   try {
@@ -51,20 +54,55 @@ function ac() {
     if (!AC) return null
     ctx = new AC()
     comp = ctx.createDynamicsCompressor()
-    comp.threshold.value = -14
-    comp.knee.value = 10
-    comp.ratio.value = 5
-    comp.attack.value = 0.003
-    comp.release.value = 0.2
+    // лимитер на изхода
+    comp.threshold.value = -9
+    comp.knee.value = 6
+    comp.ratio.value = 12
+    comp.attack.value = 0.002
+    comp.release.value = 0.18
     master = ctx.createGain()
     master.gain.value = prefs.muted ? 0 : prefs.vol.master
     comp.connect(master).connect(ctx.destination)
-    // ефекти
+    // ефекти: "лепило" (компресор) + повече ниски честоти = по-плътен звук
     sfxBus = ctx.createGain()
     sfxBus.gain.value = prefs.vol.sfx
-    sfxBus.connect(comp)
+    const glue = ctx.createDynamicsCompressor()
+    glue.threshold.value = -16
+    glue.knee.value = 8
+    glue.ratio.value = 3
+    glue.attack.value = 0.008
+    glue.release.value = 0.15
+    const shelf = ctx.createBiquadFilter()
+    shelf.type = 'lowshelf'
+    shelf.frequency.value = 120
+    shelf.gain.value = 4
+    const presence = ctx.createBiquadFilter()
+    presence.type = 'peaking'
+    presence.frequency.value = 2800
+    presence.Q.value = 0.9
+    presence.gain.value = 1.5
+    const makeup = ctx.createGain()
+    makeup.gain.value = 1.35
+    sfxBus.connect(glue).connect(shelf).connect(presence).connect(makeup).connect(comp)
     dry = ctx.createGain()
     dry.connect(sfxBus)
+    // ранни отражения – две къси закъснения наляво и надясно (ширина и "тяло")
+    for (const [time, pan, gain] of [
+      [0.011, -0.75, 0.22],
+      [0.017, 0.75, 0.2],
+      [0.029, -0.3, 0.1],
+    ]) {
+      const dl = ctx.createDelay(0.1)
+      dl.delayTime.value = time
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = 5200
+      const g = ctx.createGain()
+      g.gain.value = gain
+      const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain()
+      if (p.pan) p.pan.value = pan
+      dry.connect(dl).connect(lp).connect(g).connect(p).connect(sfxBus)
+    }
     const verb = ctx.createConvolver()
     verb.buffer = impulse(ctx)
     verbSend = ctx.createGain()
@@ -73,10 +111,11 @@ function ac() {
     // музика – през мек нискочестотен филтър + собствен лек ревърб
     musicBus = ctx.createGain()
     musicBus.gain.value = 0.0001
+    duckNode = ctx.createGain()
     const warm = ctx.createBiquadFilter()
     warm.type = 'lowpass'
     warm.frequency.value = 2600
-    musicBus.connect(warm).connect(comp)
+    musicBus.connect(duckNode).connect(warm).connect(comp)
     const mverb = ctx.createConvolver()
     mverb.buffer = impulse(ctx, 2.6, 2.4)
     const mverbGain = ctx.createGain()
@@ -140,7 +179,7 @@ function tone({ f = 220, f2 = null, dur = 0.2, type = 'sine', peak = 0.5, at = 0
   o.stop(t + a + dur + 0.05)
 }
 
-function noise({ dur = 0.2, f = 1000, f2 = null, q = 1, type = 'bandpass', peak = 0.4, at = 0, a = 0.003, pan = 0, pan2 = null, verb = 0.15, dest = null }) {
+function noise({ dur = 0.2, f = 1000, f2 = null, q = 1, type = 'bandpass', peak = 0.4, at = 0, a = 0.003, pan = 0, pan2 = null, verb = 0.15, dest = null, drive = false }) {
   const c = ac()
   if (!c || prefs.muted) return
   const t = c.currentTime + at
@@ -161,10 +200,51 @@ function noise({ dur = 0.2, f = 1000, f2 = null, q = 1, type = 'bandpass', peak 
     p.pan.setValueAtTime(pan, t)
     p.pan.linearRampToValueAtTime(pan2, t + dur)
     g.connect(p)
-    out(p, { verb })
-  } else out(g, { pan, verb })
+    out(p, { verb, drive })
+  } else out(g, { pan, verb, drive })
   src.start(t, Math.random())
   src.stop(t + a + dur + 0.05)
+}
+
+/** Акорд от леко разстроени осцилатори през филтър с "размах" – плътни синт-ефекти */
+function sweep({ freqs = [110], detune = 9, type = 'sawtooth', dur = 0.6, cut = 300, cut2 = 4000, q = 6, peak = 0.15, at = 0, a = 0.01, pan = 0, verb = 0.4 }) {
+  const c = ac()
+  if (!c || prefs.muted) return
+  const t = c.currentTime + at
+  const fl = c.createBiquadFilter()
+  fl.type = 'lowpass'
+  fl.Q.value = q
+  fl.frequency.setValueAtTime(cut, t)
+  fl.frequency.exponentialRampToValueAtTime(cut2, t + dur * 0.7)
+  const g = c.createGain()
+  env(g.gain, t, a, peak, dur)
+  fl.connect(g)
+  out(g, { pan, verb })
+  for (const f of freqs)
+    for (const d of [-detune, detune]) {
+      const o = c.createOscillator()
+      o.type = type
+      o.frequency.setValueAtTime(f, t)
+      o.detune.value = d
+      o.connect(fl)
+      o.start(t)
+      o.stop(t + a + dur + 0.05)
+    }
+}
+
+/** Музиката се "отдръпва" за миг при силен удар (sidechain) */
+function duck(depth = 0.45, release = 0.35) {
+  if (!ctx || !duckNode) return
+  const t = ctx.currentTime
+  duckNode.gain.cancelScheduledValues(t)
+  duckNode.gain.setValueAtTime(duckNode.gain.value, t)
+  duckNode.gain.linearRampToValueAtTime(1 - depth, t + 0.01)
+  duckNode.gain.setTargetAtTime(1, t + 0.06, release / 3)
+}
+
+/** Нискочестотен "удар" – суб-бас, който дава тежест */
+function sub(f = 60, f2 = 35, dur = 0.25, peak = 0.7, at = 0, pan = 0) {
+  tone({ f, f2, dur, peak, at, pan: pan * 0.3, verb: 0, a: 0.002 })
 }
 
 // ------------------------------------------------------------ музика (лек lo-fi / синтуейв)
@@ -194,15 +274,26 @@ function scheduleStep(i, t) {
   const lvl = music.intensity
   const M = { verb: 0, dest: musicBus }
   // мек бас-барабан
-  if (s === 0 || s === 8 || (lvl > 0 && (s === 4 || s === 12)) || s === 10) tone({ f: 110, f2: 42, dur: 0.18, peak: 0.45, at, ...M })
+  if (s === 0 || s === 8 || (lvl > 0 && (s === 4 || s === 12)) || s === 10) {
+    tone({ f: 110, f2: 42, dur: 0.18, peak: 0.45, at, ...M })
+    tone({ f: 58, f2: 40, dur: 0.24, peak: 0.3, at, ...M })
+    noise({ dur: 0.012, f: 3500, q: 1, peak: 0.06, at, ...M })
+  }
   // лек "rim" на 3-то време
   if (s === 12 || (lvl > 0 && s === 4)) noise({ dur: 0.06, f: 1900, q: 2.5, peak: 0.12, at, ...M })
   // тих хай-хет
   if (s % 4 === 2 || (lvl > 0 && s % 2 === 1)) noise({ dur: 0.03, f: 9000, type: 'highpass', peak: 0.045, at, ...M })
   // пад – дълги меки акорди в началото на всеки такт
-  if (s === 0) for (const n of CHORDS[bar]) tone({ f: midi(n), dur: 2.0, type: 'triangle', a: 0.35, peak: 0.035, at, ...M })
+  if (s === 0)
+    for (const n of CHORDS[bar]) {
+      tone({ f: midi(n), dur: 2.0, type: 'triangle', a: 0.35, peak: 0.035, at, ...M })
+      tone({ f: midi(n) * 1.004, dur: 2.0, type: 'sine', a: 0.4, peak: 0.022, at, ...M })
+    }
   // бас (триъгълна вълна, мек)
-  if (s === 0 || s === 6 || s === 10) tone({ f: midi(ROOTS[bar]), dur: 0.42, type: 'triangle', peak: 0.2, at, ...M })
+  if (s === 0 || s === 6 || s === 10) {
+    tone({ f: midi(ROOTS[bar]), dur: 0.42, type: 'triangle', peak: 0.2, at, ...M })
+    tone({ f: midi(ROOTS[bar] - 12), dur: 0.46, type: 'sine', peak: 0.16, at, ...M })
+  }
   // арпеджио – синусови "камбанки"
   if (s % 2 === 0) {
     const n = CHORDS[bar][ARP[(s / 2) % 8]] + 12 + (lvl > 0 && s >= 8 ? 12 : 0)
@@ -310,85 +401,119 @@ export const sfx = {
     say(text, opts)
   },
 
-  // ---- бой
+  // ---- бой (на слоеве: транзиент + плясък + тяло + суб + "опашка")
   whoosh(power = 1, pan = 0) {
     noise({ dur: 0.16 + power * 0.08, f: 500, f2: 3200 + power * 800, q: 1.4, peak: 0.18 + power * 0.1, pan: pan * 0.3, pan2: pan, verb: 0.1 })
+    noise({ dur: 0.18 + power * 0.06, f: 260, f2: 900, type: 'lowpass', q: 0.7, peak: 0.16 + power * 0.12, pan: pan * 0.3, pan2: pan, verb: 0.05 })
     noise({ dur: 0.12, f: 1800, f2: 700, q: 2, peak: 0.08, at: 0.06, verb: 0 })
   },
   hit(level = 'light', pan = 0) {
     const heavy = level !== 'light'
-    // транзиент
-    noise({ dur: 0.02, f: 4000, type: 'highpass', peak: 0.7, pan, verb: 0 })
-    // "плясък"
-    noise({ dur: heavy ? 0.09 : 0.06, f: heavy ? 1100 : 1600, q: 0.9, peak: heavy ? 0.7 : 0.5, pan, verb: heavy ? 0.25 : 0.12 })
+    // транзиент (щракване) + "плат"
+    noise({ dur: 0.012, f: 4200, type: 'highpass', peak: 0.75, pan, verb: 0 })
+    noise({ dur: 0.04, f: 6500, type: 'highpass', peak: 0.14, at: 0.004, pan, verb: 0.05 })
+    // плясък
+    noise({ dur: heavy ? 0.09 : 0.06, f: heavy ? 1150 : 1700, q: 1.1, peak: heavy ? 0.7 : 0.5, pan, verb: heavy ? 0.25 : 0.12 })
     // тяло с дисторшън
-    tone({ f: heavy ? 190 : 240, f2: heavy ? 45 : 70, dur: heavy ? 0.22 : 0.13, peak: heavy ? 0.9 : 0.6, pan, drive: true, verb: 0.1 })
-    if (heavy) tone({ f: 75, f2: 30, dur: 0.35, peak: 0.8, verb: 0.3 })
+    tone({ f: heavy ? 170 : 230, f2: heavy ? 48 : 72, dur: heavy ? 0.22 : 0.13, peak: heavy ? 0.95 : 0.62, pan, drive: true, verb: 0.1 })
+    // суб – тежестта
+    sub(heavy ? 62 : 78, heavy ? 33 : 46, heavy ? 0.4 : 0.17, heavy ? 1 : 0.6, 0, pan)
+    if (heavy) {
+      // "хрущене" и стая
+      noise({ dur: 0.11, f: 900, q: 0.8, peak: 0.42, at: 0.005, pan, verb: 0.35, drive: true })
+      noise({ dur: 0.4, f: 420, f2: 140, type: 'lowpass', peak: 0.32, at: 0.01, pan, verb: 0.45 })
+      duck(0.55, 0.45)
+    } else duck(0.25, 0.25)
     if (level === 'super') {
-      tone({ f: 900, f2: 2400, dur: 0.18, type: 'sawtooth', peak: 0.12, at: 0.01, verb: 0.4 })
+      sweep({ freqs: [220, 330], type: 'sawtooth', dur: 0.35, cut: 5000, cut2: 400, q: 4, peak: 0.08, verb: 0.5 })
       noise({ dur: 0.5, f: 6000, f2: 2000, q: 0.7, peak: 0.15, at: 0.03, verb: 0.6 })
+      sub(46, 26, 0.6, 0.9, 0.02)
+      duck(0.75, 0.8)
     }
   },
   spar(pan = 0) {
     noise({ dur: 0.03, f: 3000, q: 1, peak: 0.25, pan, verb: 0.05 })
-    tone({ f: 320, f2: 160, dur: 0.06, peak: 0.18, pan, verb: 0.05 })
+    tone({ f: 320, f2: 160, dur: 0.06, peak: 0.2, pan, verb: 0.05 })
+    sub(110, 70, 0.07, 0.25, 0, pan)
   },
   block(pan = 0) {
-    noise({ dur: 0.02, f: 5000, type: 'highpass', peak: 0.6, pan, verb: 0 })
+    noise({ dur: 0.016, f: 5000, type: 'highpass', peak: 0.6, pan, verb: 0 })
+    // плътно "тук" + метален отзвук
+    noise({ dur: 0.07, f: 420, q: 1.2, peak: 0.45, pan, verb: 0.1, drive: true })
+    sub(120, 68, 0.14, 0.6, 0, pan)
     for (const [f, p] of [
-      [620, 0.18],
-      [1130, 0.12],
-      [1870, 0.09],
-      [2740, 0.06],
+      [620, 0.16],
+      [1130, 0.1],
+      [1870, 0.07],
+      [2740, 0.05],
     ])
       tone({ f, f2: f * 0.98, dur: 0.35, type: 'sine', peak: p, pan, verb: 0.4 })
     tone({ f: 160, f2: 90, dur: 0.1, peak: 0.4, pan, drive: true, verb: 0 })
+    duck(0.3, 0.3)
   },
   jump() {
     noise({ dur: 0.2, f: 300, f2: 1400, q: 1, peak: 0.2, verb: 0.1 })
+    noise({ dur: 0.08, f: 180, type: 'lowpass', peak: 0.2, verb: 0 })
   },
   land(pan = 0) {
     tone({ f: 110, f2: 32, dur: 0.38, peak: 0.95, pan, drive: true, verb: 0.3 })
+    sub(64, 30, 0.42, 0.85, 0, pan)
     noise({ dur: 0.35, f: 400, f2: 120, type: 'lowpass', peak: 0.5, pan, verb: 0.3 })
+    noise({ dur: 0.14, f: 2400, q: 1.5, peak: 0.08, at: 0.03, pan, verb: 0.2 })
+    duck(0.35, 0.4)
   },
   quake() {
     tone({ f: 60, f2: 25, dur: 0.8, peak: 1, verb: 0.5, drive: true })
+    sub(42, 22, 0.9, 0.9)
     noise({ dur: 0.7, f: 250, f2: 80, type: 'lowpass', peak: 0.6, verb: 0.5 })
+    noise({ dur: 0.5, f: 1800, f2: 600, q: 0.8, peak: 0.12, at: 0.05, verb: 0.5 })
+    duck(0.6, 0.8)
   },
   power() {
-    tone({ f: 110, f2: 880, dur: 0.75, type: 'sawtooth', peak: 0.1, verb: 0.5 })
-    tone({ f: 165, f2: 1320, dur: 0.75, type: 'square', peak: 0.05, verb: 0.5 })
-    noise({ dur: 0.8, f: 800, f2: 6000, q: 3, peak: 0.12, verb: 0.5 })
+    sweep({ freqs: [110, 165], type: 'sawtooth', dur: 0.8, cut: 220, cut2: 5200, q: 7, peak: 0.13, verb: 0.5 })
+    tone({ f: 55, f2: 110, dur: 0.8, type: 'sine', peak: 0.3, verb: 0.2 })
+    noise({ dur: 0.8, f: 800, f2: 6000, q: 3, peak: 0.1, verb: 0.5 })
   },
   blast() {
     noise({ dur: 0.6, f: 300, f2: 5000, q: 0.8, peak: 0.55, verb: 0.5 })
-    tone({ f: 420, f2: 70, dur: 0.6, type: 'sawtooth', peak: 0.25, verb: 0.5, drive: true })
+    sweep({ freqs: [420, 210], type: 'sawtooth', dur: 0.6, cut: 6000, cut2: 300, q: 3, peak: 0.12, verb: 0.5 })
+    sub(70, 30, 0.6, 0.85)
+    duck(0.6, 0.6)
   },
   ko() {
     tone({ f: 140, f2: 22, dur: 1.6, peak: 1, verb: 0.8, drive: true })
+    sub(50, 20, 1.4, 1)
     noise({ dur: 1.2, f: 600, f2: 60, type: 'lowpass', peak: 0.7, verb: 0.8 })
+    sweep({ freqs: [130.8, 196], type: 'sawtooth', dur: 1.6, cut: 3000, cut2: 200, q: 2, peak: 0.06, at: 0.2, verb: 0.9 })
     for (const [i, f] of [523, 659, 784].entries()) tone({ f, dur: 1.4, type: 'triangle', peak: 0.08, at: 0.25 + i * 0.05, verb: 0.9 })
+    duck(0.9, 2.2)
   },
   shield() {
     tone({ f: 523, f2: 1046, dur: 0.3, type: 'triangle', peak: 0.2, verb: 0.6 })
     tone({ f: 784, f2: 1568, dur: 0.3, type: 'sine', peak: 0.14, at: 0.06, verb: 0.6 })
+    tone({ f: 130, f2: 196, dur: 0.35, type: 'sine', peak: 0.22, verb: 0.3 })
     noise({ dur: 0.4, f: 7000, type: 'highpass', peak: 0.06, verb: 0.6 })
   },
   crowd(power = 1) {
     // "публика" – филтриран шум с бавна вълна
     noise({ dur: 1.4 + power * 0.6, f: 900, f2: 1300, q: 0.5, peak: 0.12 * power, a: 0.25, verb: 0.6 })
     noise({ dur: 1.2 + power * 0.5, f: 2200, f2: 1600, q: 0.6, peak: 0.06 * power, a: 0.3, verb: 0.6 })
+    noise({ dur: 1.6 + power * 0.5, f: 380, f2: 520, q: 0.7, peak: 0.07 * power, a: 0.3, verb: 0.5 })
   },
 
   // ---- шах
   move() {
+    // дървено "тък" – щракване + кухо тяло
     noise({ dur: 0.018, f: 2600, q: 2, peak: 0.45, verb: 0.05 })
     tone({ f: 820, f2: 560, dur: 0.06, type: 'sine', peak: 0.22, verb: 0.08 })
+    tone({ f: 240, f2: 150, dur: 0.07, type: 'sine', peak: 0.3, verb: 0.05 })
   },
   capture() {
     noise({ dur: 0.02, f: 2200, q: 2, peak: 0.5, verb: 0.05 })
     tone({ f: 700, f2: 420, dur: 0.06, peak: 0.22 })
+    tone({ f: 220, f2: 130, dur: 0.08, type: 'sine', peak: 0.2, verb: 0.05 })
     tone({ f: 520, f2: 260, dur: 0.09, peak: 0.25, at: 0.05, verb: 0.15 })
+    tone({ f: 190, f2: 110, dur: 0.09, type: 'sine', peak: 0.17, at: 0.05, verb: 0.08 })
   },
   check() {
     tone({ f: 988, dur: 0.12, type: 'square', peak: 0.08, verb: 0.3 })

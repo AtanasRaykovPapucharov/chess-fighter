@@ -18,12 +18,14 @@
             :bot-style="rep.botStyle"
             :player-look="rep.playerLook || {}"
             :bot-look="botLook"
+            :fight="fightCfg"
           >
             <BattleHud
               :left="{ name: rep.playerName, sub: sideLabel(rep.playerColor), colors: rep.playerColors, fstyle: rep.playerStyle, look: rep.playerLook, ...hud.player }"
               :right="{ name: botName, sub: sideLabel(rep.playerColor === 'w' ? 'b' : 'w'), colors: rep.botColors, fstyle: rep.botStyle, look: botLook, ...hud.bot }"
               center="REPLAY"
               :center-sub="$t('battle.move', { n: Math.floor(idx / 2) + 1 })"
+              :mode="modeChip"
             />
           </FighterArena>
         </div>
@@ -70,7 +72,7 @@
             :interactive="false"
             :legal-moves="() => []"
             :last-move="idx ? moves[idx - 1] : null"
-            :badge="badge"
+            :badge="fightCfg.badges ? badge : null"
             :check-square="checkSquares[idx]"
             :theme="boardCfg.theme"
             :pieces="boardCfg.pieces"
@@ -107,6 +109,8 @@ import { getBot } from '@/engine/bots'
 import { fmtDate } from '@/utils/format'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
+import { getMode } from '@/engine/modes'
+import { DEFAULT_FIGHT } from '@/stores/profile'
 
 defineOptions({ name: 'ReplayPage' })
 
@@ -118,13 +122,20 @@ const botLook = computed(() => (rep.value ? getBot(rep.value.botId).look || {} :
 const botName = computed(() => (rep.value ? t('botNames.' + rep.value.botId) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
 
+const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || {}) }))
+const modeId = computed(() => rep.value?.mode || 'classic')
+const modeChip = computed(() => {
+  const m = getMode(modeId.value)
+  return { name: t('modes.' + modeId.value + '.name'), icon: m.icon, color: m.color }
+})
+
 const arenaRef = ref(null)
 const idx = ref(0) // брой изиграни ходове
 const playing = ref(false)
 const busy = ref(false)
 const speed = ref(1)
 const badge = ref(null)
-const hud = reactive({ player: freshFighterState(), bot: freshFighterState() })
+const hud = reactive({ player: freshFighterState(modeId.value), bot: freshFighterState(modeId.value) })
 let alive = true
 
 const total = computed(() => rep.value?.sans.length || 0)
@@ -153,7 +164,7 @@ const moves = computed(() => replayData.value.moves)
 const checkSquares = computed(() => replayData.value.checks)
 
 function hudAt(i) {
-  const fresh = { player: freshFighterState(), bot: freshFighterState() }
+  const fresh = { player: freshFighterState(modeId.value), bot: freshFighterState(modeId.value) }
   if (!i) return fresh
   for (let k = i - 1; k >= 0; k--) {
     const after = rep.value.log[k]?.after
@@ -199,19 +210,21 @@ async function stepOnce() {
     const styled = styleMoveName(side === 'player' ? rep.value.playerStyle : rep.value.botStyle, plan.action)
     if (styled) plan.actionName = styled
     const q = QUALITY[plan.quality]
-    AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
+    const nums = fightCfg.value.numbers
+    if (nums) AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
     await A.exchange(plan, side, {
       onImpact: ({ last }) => {
-        if (!last) return AR.float(other, t('battle.hit'), { color: '#fff', size: 0.7, part: 'head' })
+        if (!last) return nums && AR.float(other, t('battle.hit'), { color: '#fff', size: 0.7, part: 'head' })
         Object.assign(hud.player, target.player)
         Object.assign(hud.bot, target.bot)
+        if (plan.reaction === 'ko') AR.shout('K.O.', { color: '#ff6b81', sub: (plan.tags || []).includes('hpko') ? t('tags.hpko') : '', duration: 2000 })
+        if (!nums) return
         if (plan.reaction === 'block') AR.float(other, t('battle.block', { n: plan.damage }), { color: '#9fe8ff', part: 'head' })
         else if (plan.reaction === 'dodge') AR.float(other, t('battle.dodge'), { color: '#d6d2ff', part: 'head' })
         else if (plan.damage) AR.float(other, `−${plan.damage}`, { color: plan.crit ? '#ffd36e' : '#ff8a9b', size: plan.damage >= 15 ? 1.6 : 1.15, part: 'head' })
         ;(plan.tags || [])
-          .filter((tag) => !['ko', 'super'].includes(tag))
+          .filter((tag) => !['ko', 'super', 'hpko'].includes(tag))
           .forEach((tag, k) => AR.float(side, t(...tagKey(tag)), { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (k + 1) }))
-        if (plan.reaction === 'ko') AR.shout('K.O.', { color: '#ff6b81', duration: 2000 })
       },
     })
   }
@@ -262,6 +275,9 @@ onMounted(async () => {
   const th = BOARD_THEMES[boardCfg.value.theme]
   if (th) A.setFloorColors(th.light, th.dark)
   jumpTo(0)
+  // повторението тръгва веднага след натискането на бутона
+  await sleep(450)
+  if (alive && !playing.value && idx.value === 0) togglePlay()
 })
 onBeforeUnmount(() => {
   alive = false

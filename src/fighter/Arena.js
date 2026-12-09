@@ -8,6 +8,11 @@ import { sfx } from './sfx.js'
 import { buildEnvironment, pickArena } from './environments.js'
 import { CLIPS } from './poses.js'
 import { STYLES, clipHits } from './styles.js'
+import { Trail } from './trails.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
 const NEUTRAL = 1.25 // половината разстояние между бойците в покой
 const RANGE = { close: 0.62, mid: 0.82, leap: 1.15, far: null, none: null }
@@ -58,6 +63,26 @@ const ringTex = () =>
     g.fillRect(0, 0, w, w)
   })
 
+const streakTex = () =>
+  canvasTex(256, 32, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0)
+    gr.addColorStop(0, 'rgba(255,255,255,0)')
+    gr.addColorStop(0.35, 'rgba(255,255,255,0.9)')
+    gr.addColorStop(0.5, 'rgba(255,255,255,1)')
+    gr.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = gr
+    g.beginPath()
+    g.moveTo(0, h / 2)
+    g.lineTo(w * 0.5, h * 0.18)
+    g.lineTo(w, h / 2)
+    g.lineTo(w * 0.5, h * 0.82)
+    g.closePath()
+    g.fill()
+  })
+
+/** Колко частици според настройката "Визуални ефекти" */
+const FX_MUL = { low: 0.45, medium: 0.8, high: 1 }
+
 const checkerTex = (light, dark) =>
   canvasTex(1024, 1024, (g, w) => {
     const n = 8
@@ -101,6 +126,9 @@ export class Arena {
     this.camSwingTarget = 0
     this.nextDrift = 3
     this.listeners = {}
+    this.kick = 0 // кратко "приближаване" на камерата при тежък удар
+    // настройки на боя (профил -> Настройки на боя)
+    this.opts = { fx: lite ? 'medium' : 'high', shake: true, slowmo: true, camera: 'dynamic', speed: 1 }
 
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }))
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2))
@@ -115,7 +143,12 @@ export class Arena {
 
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 60)
-    this.tex = { glow: glowTex(), star: starTex(), ring: ringTex() }
+    this.tex = { glow: glowTex(), star: starTex(), ring: ringTex(), streak: streakTex() }
+    // светлина от удара – една, постоянна (без прекомпилиране на шейдъри)
+    this.hitLight = new THREE.PointLight('#ffffff', 0, 4.5, 2)
+    this.hitLight.position.set(0, -50, 0)
+    this.scene.add(this.hitLight)
+    this.hitLightE = 0
 
     this.setArena(arena)
     this.scene.add(this.stage)
@@ -127,6 +160,22 @@ export class Arena {
     this.stage.add(this.player.root, this.bot.root)
     this._addBlobShadow(this.player)
     this._addBlobShadow(this.bot)
+    // следи от ръцете и краката
+    this.trails = []
+    for (const f of [this.player, this.bot]) {
+      f.trails = ['lGlove', 'rGlove', 'lFoot', 'rFoot'].map((part) => {
+        const tr = new Trail('#ffffff', { length: 14, width: part.includes('Foot') ? 0.085 : 0.07 })
+        tr.part = part
+        tr.last = new THREE.Vector3()
+        tr.has = false
+        this.scene.add(tr.mesh)
+        this.trails.push(tr)
+        return tr
+      })
+      f.rootLast = new THREE.Vector3()
+    }
+    this._tmpV = new THREE.Vector3()
+    this._tmpR = new THREE.Vector3()
 
     this.clock = new THREE.Timer()
     this._loop = this._loop.bind(this)
@@ -135,6 +184,61 @@ export class Arena {
     this.ro.observe(container)
     this.resize()
     this.raf = requestAnimationFrame(this._loop)
+  }
+
+  /** Настройки: { fx: low|medium|high, shake, slowmo, camera: dynamic|cinematic|classic, speed } */
+  setOptions(o = {}) {
+    Object.assign(this.opts, o)
+    if (this.lite && this.opts.fx === 'high') this.opts.fx = 'medium'
+    this._setupBloom(this.opts.fx === 'high')
+    if (this.opts.camera === 'classic') {
+      this.stageTarget.angle = 0
+      this.stageTarget.z = 0
+      this.camSwingTarget = 0
+    }
+    for (const tr of this.trails || []) tr.mesh.visible = false
+  }
+
+  /** Мек bloom – светят само най-ярките неща (искри, аури, неон) */
+  _setupBloom(on) {
+    if (!on) {
+      this.composer?.dispose?.()
+      this.bloom?.dispose?.()
+      this.composer = null
+      this.bloom = null
+      return
+    }
+    if (this.composer) return
+    try {
+      const r = this.renderer
+      const c = new EffectComposer(r)
+      c.setPixelRatio(r.getPixelRatio())
+      c.addPass(new RenderPass(this.scene, this.camera))
+      const size = r.getSize(new THREE.Vector2())
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.32, 0.4, 0.9)
+      c.addPass(this.bloom)
+      c.addPass(new OutputPass())
+      c.setSize(size.x, size.y)
+      this.composer = c
+    } catch (e) {
+      console.warn('bloom disabled', e)
+      this.composer = null
+    }
+  }
+
+  get fxMul() {
+    return FX_MUL[this.opts.fx] ?? 1
+  }
+
+  /** Забавен каданс (ако е разрешен в настройките) */
+  slow(sec) {
+    if (this.opts.slowmo) this.slowMo = Math.max(this.slowMo, sec)
+  }
+
+  /** Камерата "ритва" напред при тежък удар */
+  punch(a = 0.15) {
+    const m = this.opts.camera === 'cinematic' ? 1.3 : this.opts.camera === 'classic' ? 0.35 : 1
+    this.kick = Math.min(0.6, this.kick + a * m)
   }
 
   on(ev, fn) {
@@ -231,6 +335,10 @@ export class Arena {
       this.bot.setColors(bot)
       this.rimR.color.set(bot.band || bot.primary)
     }
+    for (const f of [this.player, this.bot]) {
+      const c = new THREE.Color(f.accentHex).lerp(new THREE.Color('#ffffff'), 0.35)
+      f.trails?.forEach((tr) => tr.setColor(c))
+    }
   }
 
   resetPositions() {
@@ -247,6 +355,11 @@ export class Arena {
 
   /** Нова позиция/ъгъл на двойката по ринга */
   drift(angle = null, { move = true } = {}) {
+    if (this.opts.camera === 'classic') {
+      // странична камера: само леко местене наляво-надясно
+      if (move) this.stageTarget.x = (Math.random() - 0.5) * 0.8
+      return
+    }
     const a = angle ?? THREE.MathUtils.clamp(this.stageTarget.angle + (Math.random() - 0.5) * 0.9, -0.65, 0.65)
     this.stageTarget.angle = a
     if (move) {
@@ -259,6 +372,8 @@ export class Arena {
 
   /** Кинематографичен замах на камерата (за специални удари) */
   cinematic(amount = 0.35, dur = 1.2) {
+    if (this.opts.camera === 'classic') return
+    if (this.opts.camera === 'cinematic') amount *= 1.5
     this.camSwingTarget = amount * (Math.random() < 0.5 ? -1 : 1)
     clearTimeout(this._cineT)
     this._cineT = setTimeout(() => (this.camSwingTarget = 0), dur * 1000)
@@ -269,6 +384,7 @@ export class Arena {
     const w = this.container.clientWidth || 1
     const h = this.container.clientHeight || 1
     this.renderer.setSize(w, h, false)
+    this.composer?.setSize(w, h)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
   }
@@ -287,7 +403,7 @@ export class Arena {
       this.slowMo -= real
       dt *= 0.3
     }
-    dt *= this.timeScale
+    dt *= this.timeScale * (this.opts.speed || 1)
     this.player.update(dt)
     this.bot.update(dt)
     // плавно движение на двойката по ринга
@@ -314,8 +430,46 @@ export class Arena {
     for (const e of list) if (e.update(dt, real) !== false) this.effects.push(e)
     this._ambient(dt)
     this._updateCamera(real)
+    this._updateTrails(real)
+    // светлината от удара угасва бързо
+    if (this.hitLightE > 0) {
+      this.hitLightE = Math.max(0, this.hitLightE - real * 5.5)
+      this.hitLight.intensity = this.hitLightE * this.hitLightE * this.hitLightPeak
+    }
     this.env?.update?.(real, performance.now() / 1000)
-    this.renderer.render(this.scene, this.camera)
+    if (this.composer) this.composer.render(real)
+    else this.renderer.render(this.scene, this.camera)
+  }
+
+  _updateTrails(real) {
+    const on = this.opts.fx !== 'low'
+    for (const f of [this.player, this.bot]) {
+      if (!f.trails) continue
+      const root = f.body.getWorldPosition(this._tmpR)
+      const rootVel = real > 0 ? this._tmpV.subVectors(root, f.rootLast).length() / real : 0
+      f.rootLast.copy(root)
+      for (const tr of f.trails) {
+        if (!on) {
+          tr.mesh.visible = false
+          continue
+        }
+        const p = f.point(tr.part, this._tmpV)
+        if (!tr.has) {
+          tr.last.copy(p)
+          tr.has = true
+        }
+        // скорост на крайника спрямо тялото (м/с)
+        const v = real > 0 ? Math.max(0, p.distanceTo(tr.last) / real - rootVel * 0.85) : 0
+        tr.last.copy(p)
+        if (real === 0 || this.hitStop > 0) {
+          tr.build(this.camera.position, 1)
+          continue
+        }
+        const alpha = THREE.MathUtils.clamp((v - 3.2) / 5, 0, 1) * 0.85
+        tr.push(p, alpha)
+        tr.build(this.camera.position, 1)
+      }
+    }
   }
 
   _updateCamera(dt) {
@@ -326,13 +480,16 @@ export class Arena {
     this.camSwing += (this.camSwingTarget - this.camSwing) * Math.min(1, dt * 2)
     const aspect = this.camera.aspect
     // по-тесен екран -> камерата отстъпва назад
-    const dist = 5.0 + Math.max(0, 1.7 - aspect) * 3.4 - this.zoom * 2.2
-    const y = 1.3 - this.zoom * 0.3 + Math.abs(this.camSwing) * 0.4
+    this.kick = Math.max(0, this.kick - dt * 1.6)
+    const cam = this.opts.camera
+    const kick = this.kick * this.kick
+    const dist = 5.0 + Math.max(0, 1.7 - aspect) * 3.4 - this.zoom * 2.2 - kick * 1.4 - (cam === 'cinematic' ? 0.3 : 0)
+    const y = 1.3 - this.zoom * 0.3 + Math.abs(this.camSwing) * 0.4 - (cam === 'cinematic' ? 0.12 : 0)
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2.8)
     const sh = this.shakeAmt * this.shakeAmt
     const t = performance.now() / 1000
     // камерата следва въртенето на двойката частично -> виждаме и дълбочина
-    const az = this.stageAngle * 0.72 + this.camSwing + Math.sin(t * 0.21) * 0.05
+    const az = cam === 'classic' ? this.stageAngle + this.camSwing : this.stageAngle * 0.72 + this.camSwing + Math.sin(t * 0.21) * (cam === 'cinematic' ? 0.11 : 0.05)
     this.camera.position.set(
       this.focus.x + Math.sin(az) * dist + (Math.random() - 0.5) * sh * 0.4,
       y + (Math.random() - 0.5) * sh * 0.3,
@@ -342,7 +499,67 @@ export class Arena {
   }
 
   shake(a = 0.5) {
+    if (!this.opts.shake) return
     this.shakeAmt = Math.min(1.2, this.shakeAmt + a)
+  }
+
+  /** Кратка светлина в точката на удара – осветява бойците */
+  flashLight(pos, color = '#ffffff', power = 1) {
+    if (this.opts.fx === 'low') return
+    this.hitLight.position.copy(pos).lerp(this.camera.position, 0.08)
+    this.hitLight.color.set(color)
+    this.hitLightPeak = 0.6 + power * 1.4
+    this.hitLightE = 1
+    this.hitLight.intensity = this.hitLightPeak
+  }
+
+  /** "Ударни линии" – кратки ярки щрихи, разлитащи се от точката на удара */
+  streaks(pos, color = '#ffffff', power = 1) {
+    if (this.opts.fx === 'low') return
+    const n = Math.round((4 + power * 4) * this.fxMul)
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0)
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1)
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.6
+      const s = this._sprite(this.tex.streak, i % 2 ? color : '#ffffff', 1)
+      s.material.rotation = ang
+      const dir = right.clone().multiplyScalar(Math.cos(ang)).addScaledVector(up, Math.sin(ang))
+      const len = 0.35 + Math.random() * 0.35 * (0.6 + power)
+      s.position.copy(pos).addScaledVector(dir, 0.12)
+      let t = 0
+      const life = 0.16 + Math.random() * 0.08
+      this.effects.push({
+        update: (dt, real) => {
+          t += real
+          const k = t / life
+          s.position.addScaledVector(dir, real * (3.2 + power * 2))
+          s.scale.set(len * (1 - k * 0.5), 0.05 * (1 - k), 1)
+          s.material.opacity = 1 - k
+          if (k >= 1) return this._kill(s), false
+        },
+      })
+    }
+  }
+
+  /** Мек пръстен по пода (приземяване, нокдаун) */
+  groundRing(x, color = '#d6d2ff', size = 1) {
+    if (this.opts.fx === 'low') return
+    const geo = new THREE.RingGeometry(0.3, 0.38, 48)
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    const ring = new THREE.Mesh(geo, m)
+    ring.rotation.x = -Math.PI / 2
+    ring.position.copy(this._w(x, 0.025, 0))
+    this.scene.add(ring)
+    let t = 0
+    this.effects.push({
+      update: (dt, real) => {
+        t += real
+        const k = t / 0.5
+        ring.scale.setScalar(1 + k * 4 * size)
+        m.opacity = (1 - k) * 0.6
+        if (k >= 1) return this._kill(ring), false
+      },
+    })
   }
 
   // ----------------------------------------------------------------- ефекти
@@ -396,7 +613,7 @@ export class Arena {
       },
     })
     // частици
-    const n = Math.round(8 + power * 10)
+    const n = Math.round((8 + power * 10) * this.fxMul)
     for (let i = 0; i < n; i++) {
       const p = this._sprite(this.tex.glow, i % 3 ? color : '#ffffff', 0.06 + Math.random() * 0.06)
       p.position.copy(pos)
@@ -418,7 +635,7 @@ export class Arena {
   }
 
   smoke(pos, power = 1) {
-    for (let i = 0; i < 16 * power; i++) {
+    for (let i = 0; i < 16 * power * this.fxMul; i++) {
       const p = this._sprite(this.tex.glow, i % 2 ? '#c9c4dc' : '#8e88a8', 0.4, false)
       p.position.set(pos.x + (Math.random() - 0.5) * 0.5, pos.y + (Math.random() - 0.5) * 1.2, pos.z + (Math.random() - 0.5) * 0.5)
       const v = new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 1.2, (Math.random() - 0.5) * 1.6)
@@ -461,9 +678,10 @@ export class Arena {
     })
   }
 
-  dust(x) {
+  dust(x, amount = 1) {
     const c = this._w(x, 0.08, 0)
-    for (let i = 0; i < 14; i++) {
+    const n = Math.round(14 * amount * this.fxMul)
+    for (let i = 0; i < n; i++) {
       const p = this._sprite(this.tex.glow, '#9d92d8', 0.3, false)
       p.material.opacity = 0.5
       p.position.set(c.x + (Math.random() - 0.5) * 0.8, 0.08, c.z + (Math.random() - 0.5) * 0.6)
@@ -751,6 +969,7 @@ export class Arena {
       if (reaction === 'block') {
         sfx.block(pan)
         this.spark(p, '#9fe8ff', 0.4)
+        this.flashLight(p, '#9fe8ff', 0.35)
         this.shield(D, '#9fe8ff')
         D.play('block')
         D.moveTo(D.root.position.x + dir * 0.08, 0.12, 'out')
@@ -760,21 +979,30 @@ export class Arena {
       } else if (reaction !== 'none') {
         const heavy = reaction === 'hitHeavy' || reaction === 'knockdown' || reaction === 'ko'
         sfx.hit(plan.isSuper || reaction === 'ko' ? 'super' : heavy ? 'heavy' : 'light', pan)
-        this.spark(p, plan.isSuper ? '#ffe066' : color, heavy ? 1.3 : last ? 0.7 : 0.45)
+        const hitColor = plan.isSuper ? '#ffe066' : plan.crit ? '#ffd36e' : color
+        this.spark(p, hitColor, heavy ? 1.3 : last ? 0.7 : 0.45)
+        this.flashLight(p, hitColor, heavy ? 1 : 0.45)
+        if (heavy || plan.crit || plan.isSuper) this.streaks(p, hitColor, heavy ? 1 : 0.6)
         D.hitFlash(heavy ? 1.4 : 1)
         this.hitStop = heavy ? 0.12 : last ? 0.06 : 0.035
         this.shake(heavy ? 0.65 : 0.22)
+        this.punch(heavy ? 0.28 : last ? 0.1 : 0.05)
+        if (last && reaction !== 'ko' && (plan.quality === 'brilliant' || plan.isSuper)) {
+          this.slow(0.55)
+          if (this.opts.fx !== 'low') this.emit('speedlines', { color: hitColor })
+        }
         if (reaction === 'ko') {
-          this.slowMo = 1.2
+          this.slow(1.2)
+          if (this.opts.fx !== 'low') this.emit('speedlines', { color: '#ff6b81' })
           this.zoomTarget = 0.4
           this.ambientOn = false
           sfx.ko()
           sfx.crowd(1.4)
-          D.play('ko', { onEvent: (ev) => ev === 'land' && (sfx.land(pan), this.dust(D.root.position.x - dir * 0.7), this.shake(0.7)) })
+          D.play('ko', { onEvent: (ev) => ev === 'land' && (sfx.land(pan), this.dust(D.root.position.x - dir * 0.7), this.groundRing(D.root.position.x - dir * 0.7, '#ffb3c0', 1.3), this.shake(0.7)) })
           D.moveTo(D.root.position.x + dir * 0.6, 0.7, 'out')
         } else if (reaction === 'knockdown') {
           sfx.crowd(0.7)
-          D.play('knockdown', { onEvent: (ev) => ev === 'land' && (sfx.land(pan), this.dust(D.root.position.x - dir * 0.7), this.shake(0.5)) })
+          D.play('knockdown', { onEvent: (ev) => ev === 'land' && (sfx.land(pan), this.dust(D.root.position.x - dir * 0.7), this.groundRing(D.root.position.x - dir * 0.7), this.shake(0.5)) })
           D.moveTo(D.root.position.x + dir * 0.4, 0.45, 'out')
         } else {
           D.play(reaction === 'hitHeavy' ? 'hitHeavy' : 'hitLight')
@@ -791,6 +1019,7 @@ export class Arena {
       if (dir * (targetX - A.root.position.x) > 0.05) {
         sfx.whoosh(0.6, this._pan(A))
         A.play('dash')
+        if (this.opts.fx === 'high') this.dust(A.root.position.x, 0.35)
         await A.moveTo(targetX, 0.18, 'out')
       }
     }
@@ -807,6 +1036,7 @@ export class Arena {
       if (ev === 'land') {
         sfx.land(this._pan(A))
         this.dust(A.root.position.x)
+        this.groundRing(A.root.position.x, color, 0.7)
       }
       if (ev === 'quake') {
         sfx.quake()
@@ -1016,6 +1246,8 @@ export class Arena {
 
   dispose() {
     this.running = false
+    this.trails?.forEach((tr) => tr.dispose())
+    this._setupBloom(false)
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
     this.player.dispose()

@@ -4,12 +4,13 @@
       <template #arena="{ mobile }">
       <!-- 3D АРЕНА -->
       <div class="arena-area">
-        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'" :player-look="profile.state.look" :bot-look="bot.look">
+        <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'" :player-look="profile.state.look" :bot-look="bot.look" :fight="fightCfg" :danger="dangerOn">
           <BattleHud
             :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
             :right="{ name: botName, sub: hudSub('bot'), colors: bot.colors, fstyle: bot.style, look: bot.look, thinking, ...hud.bot }"
             :center="a.status === 'playing' ? 'VS' : 'K.O.'"
             :center-sub="a.clock ? $t('battle.minMove', { m: a.minutes, n: moveNo }) : $t('battle.move', { n: moveNo })"
+            :mode="modeChip"
           />
           <div v-if="backlog > 1" class="backlog chip-soft"><q-icon name="fast_forward" /> ×{{ backlog }}</div>
         </FighterArena>
@@ -43,6 +44,14 @@
           <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
             {{ premove.from }}→{{ premove.to }}
           </q-chip>
+          <q-btn flat round dense icon="tune" class="q-mr-xs">
+            <q-tooltip>{{ $t('settings.fight') }}</q-tooltip>
+            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+              <div class="q-pa-md" style="width: 380px; max-width: 92vw">
+                <FightSettings compact />
+              </div>
+            </q-menu>
+          </q-btn>
           <q-btn flat round dense icon="palette" class="q-mr-xs">
             <q-tooltip>{{ $t('battle.design') }}</q-tooltip>
             <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
@@ -80,7 +89,7 @@
         />
 
         <div class="row no-wrap board-row">
-          <EvalBar class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
+          <EvalBar v-if="fightCfg.evalBar" class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
           <div class="col">
             <ChessBoard
               :fen="fen"
@@ -92,7 +101,7 @@
               :legal-moves="legalMoves"
               :last-move="a.lastMove"
               :check-square="checkSquare"
-              :badge="badge"
+              :badge="fightCfg.badges ? badge : null"
               :hint="hint"
               :theme="boardCfg.theme"
               :pieces="boardCfg.pieces"
@@ -204,6 +213,7 @@ import ChessBoard from '@/components/ChessBoard.vue'
 import ChessClock from '@/components/ChessClock.vue'
 import BoardSettings from '@/components/BoardSettings.vue'
 import EvalBar from '@/components/EvalBar.vue'
+import FightSettings from '@/components/FightSettings.vue'
 import MoveFeed from '@/components/MoveFeed.vue'
 import CoinIcon from '@/components/CoinIcon.vue'
 import { useBattleStore } from '@/stores/battle'
@@ -213,6 +223,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useReplaysStore } from '@/stores/replays'
 import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
+import { getMode } from '@/engine/modes'
+import { DEFAULT_FIGHT } from '@/stores/profile'
 import { t } from '@/i18n'
 import { styleMoveName } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
@@ -236,11 +248,19 @@ const playerName = computed(() => profile.state.nickname || auth.username)
 const botName = computed(() => (bot.value ? t('botNames.' + bot.value.id) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
 const botColor = computed(() => (a.value?.playerColor === 'w' ? 'b' : 'w'))
+const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || {}) }))
+const modeId = computed(() => a.value?.mode || 'classic')
+const modeChip = computed(() => {
+  const m = getMode(modeId.value)
+  return { name: t('modes.' + modeId.value + '.name'), icon: m.icon, color: m.color }
+})
+const hpPct = (f) => (f.hp / (f.maxHp || 100)) * 100
 
 const arenaRef = ref(null)
 let game = markRaw(new Chess())
 let alive = true
 let fightChain = Promise.resolve()
+let koDone = false // K.O. по точки – следващите размени отпадат
 
 const fen = ref(game.fen())
 const sideToMove = ref('w')
@@ -255,7 +275,8 @@ const premove = ref(null)
 const hintsLeft = ref(3)
 const hintLoading = ref(false)
 const showResult = ref(false)
-const hud = reactive({ player: { hp: 100, meter: 0, guard: 0 }, bot: { hp: 100, meter: 0, guard: 0 } })
+const hud = reactive({ player: { hp: 100, maxHp: 100, meter: 0, guard: 0 }, bot: { hp: 100, maxHp: 100, meter: 0, guard: 0 } })
+const dangerOn = computed(() => fightCfg.value.danger && !!a.value && hpPct(hud.player) <= 25 && hud.player.hp > 0 && !ended.value)
 const clock = reactive({ w: 0, b: 0 })
 
 
@@ -308,7 +329,7 @@ watch(
   () => [hud.player.hp, hud.bot.hp, clock.w, clock.b],
   () => {
     const lowTime = a.value?.clock && clock[a.value.playerColor] < 20000
-    sfx.setIntensity(hud.player.hp <= 25 || hud.bot.hp <= 25 || lowTime ? 1 : 0)
+    sfx.setIntensity(hpPct(hud.player) <= 25 || hpPct(hud.bot) <= 25 || lowTime ? 1 : 0)
   },
 )
 
@@ -415,6 +436,7 @@ async function init() {
   thinking.value = false
   backlog.value = 0
   fightChain = Promise.resolve()
+  koDone = false
   badge.value = null
   hint.value = null
   premove.value = null
@@ -557,10 +579,11 @@ function fallbackAnalysis(mv) {
 /** Сърцето: анализ на хода -> бойна размяна -> анимация */
 async function runFight(side, mv, analysisP, ply) {
   const analysis = (await analysisP) || fallbackAnalysis(mv)
-  if (!alive || !a.value) return
+  if (!alive || !a.value || koDone) return
   const other = side === 'player' ? 'bot' : 'player'
   const f = a.value.fighters
-  const { plan, atk, def } = resolveExchange(analysis, f[side], f[other])
+  const { plan, atk, def } = resolveExchange(analysis, f[side], f[other], modeId.value)
+  const hpKo = plan.reaction === 'ko' && !analysis.isMate
   // име на удара според стила на бойеца (бокс, муай тай, нинджа...)
   const styled = styleMoveName(side === 'player' ? profile.state.style : bot.value.style, plan.action)
   if (styled) plan.actionName = (plan.isSuper ? 'SUPER ' : '') + styled
@@ -606,6 +629,13 @@ async function runFight(side, mv, analysisP, ply) {
     },
   })
 
+  if (hpKo) {
+    // нокаут по точки: ходовете след този отпадат и битката свършва
+    koDone = true
+    battle.truncate(ply + 1)
+    finishGame(side, 'ko')
+  }
+
   const AR = arenaRef.value
   const A = arena()
   if (!A || !AR) {
@@ -613,10 +643,11 @@ async function runFight(side, mv, analysisP, ply) {
     Object.assign(hud[other], def)
     return
   }
-  AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
+  const showNums = fightCfg.value.numbers
+  if (showNums) AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
   // при голяма опашка тихите ходове (без удар) се пропускат, за да настигне боят шаха
   const quiet = !plan.damage && plan.reaction === 'none' && !['fortress', 'energyBlast', 'stumble'].includes(plan.action)
-  if ((backlog.value > 2 && quiet) || (backlog.value > 4 && plan.reaction === 'dodge')) {
+  if (!hpKo && ((backlog.value > 2 && quiet) || (backlog.value > 4 && plan.reaction === 'dodge'))) {
     Object.assign(hud[side], atk)
     Object.assign(hud[other], def)
     await sleep(120)
@@ -635,23 +666,24 @@ async function runFight(side, mv, analysisP, ply) {
     onImpact: ({ last }) => {
       if (!alive) return
       if (!last) {
-        AR.float(other, t('battle.hit'), { color: '#fff', size: 0.7, part: 'head' })
+        if (showNums) AR.float(other, t('battle.hit'), { color: '#fff', size: 0.7, part: 'head' })
         return
       }
       Object.assign(hud[side], atk)
       Object.assign(hud[other], def)
+      if (plan.reaction === 'ko') {
+        AR.shout('K.O.', { color: '#ff6b81', sub: hpKo ? t('tags.hpko') : '', duration: 2200 })
+        sfx.announce('K.O.!', { pitch: 0.45, rate: 0.8 })
+      }
+      if (!showNums) return
       if (plan.reaction === 'block') AR.float(other, t('battle.block', { n: plan.damage }), { color: '#9fe8ff', part: 'head' })
       else if (plan.reaction === 'dodge') AR.float(other, t('battle.dodge'), { color: '#d6d2ff', part: 'head' })
       else if (plan.damage) AR.float(other, `−${plan.damage}`, { color: plan.crit ? '#ffd36e' : '#ff8a9b', size: plan.damage >= 15 ? 1.6 : 1.15, part: 'head' })
       if (plan.heal) AR.float(side, `+${plan.heal} HP`, { color: '#4fe3a0', part: 'head' })
       if (plan.selfDamage) AR.float(side, `−${plan.selfDamage}`, { color: '#ff8a9b', part: 'head' })
       plan.tags
-        .filter((tag) => !['ko', 'super'].includes(tag))
+        .filter((tag) => !['ko', 'super', 'hpko'].includes(tag))
         .forEach((tag, i) => AR.float(side, t(...tagKey(tag)), { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (i + 1) }))
-      if (plan.reaction === 'ko') {
-        AR.shout('K.O.', { color: '#ff6b81', duration: 2200 })
-        sfx.announce('K.O.!', { pitch: 0.45, rate: 0.8 })
-      }
     },
   })
   Object.assign(hud[side], atk)
@@ -718,6 +750,7 @@ function saveReplay() {
     playerStyle: profile.state.style || 'mixed',
     playerLook: { ...(profile.state.look || {}) },
     arenaId: A.arenaId,
+    mode: A.mode || 'classic',
     playerColor: A.playerColor,
     minutes: A.minutes,
     startFen: A.startFen,
@@ -766,11 +799,11 @@ function leave() {
 }
 
 async function rematch() {
-  const { botId, coin, stake, playerColor, minutes } = a.value
+  const { botId, coin, stake, playerColor, minutes, mode } = a.value
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake, minutes, arena: profile.state.arena || 'random', color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    battle.start({ botId, coin, stake, minutes, mode, arena: profile.state.arena || 'random', color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
     sfx.coin()
     await init()
   } catch (e) {

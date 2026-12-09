@@ -15,6 +15,8 @@ const props = defineProps({
   botStyle: { type: String, default: 'mixed' },
   playerLook: { type: Object, default: () => ({}) },
   botLook: { type: Object, default: () => ({}) },
+  fight: { type: Object, default: null }, // настройки на боя от профила
+  danger: { type: Boolean, default: false }, // червен пулс при малко HP
 })
 
 const host = ref(null)
@@ -22,6 +24,7 @@ const arena = ref(null)
 const floaters = ref([])
 const announce = ref(null)
 const flash = ref(null)
+const lines = ref(null)
 let fid = 0
 let annTimer = null
 
@@ -52,6 +55,11 @@ onMounted(() => {
     flash.value = { color, key: ++fid }
     setTimeout(() => (flash.value = null), 350)
   })
+  a.on('speedlines', ({ color }) => {
+    lines.value = { color, key: ++fid }
+    setTimeout(() => (lines.value = null), 650)
+  })
+  if (props.fight) a.setOptions(arenaOpts(props.fight))
   arena.value = a
 })
 watch(
@@ -61,6 +69,14 @@ watch(
 watch(
   () => [props.playerLook, props.botLook],
   ([p, b]) => arena.value?.setLooks({ player: p, bot: b }),
+  { deep: true },
+)
+function arenaOpts(f) {
+  return { fx: f.fx, shake: f.shake, slowmo: f.slowmo, camera: f.camera, speed: f.speed }
+}
+watch(
+  () => props.fight && arenaOpts(props.fight),
+  (o) => o && arena.value?.setOptions(o),
   { deep: true },
 )
 watch(
@@ -103,6 +119,8 @@ defineExpose({
         </div>
       </transition>
       <div v-if="flash" :key="flash.key" class="flash" :style="{ background: flash.color }" />
+      <div v-if="lines" :key="lines.key" class="speedlines" :style="{ '--lc': lines.color }" />
+      <div class="danger" :class="{ on: danger }" />
     </div>
   </div>
 </template>
@@ -207,6 +225,48 @@ defineExpose({
   to {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
+  }
+}
+.speedlines {
+  position: absolute;
+  inset: -10%;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 3.2deg, color-mix(in srgb, var(--lc) 55%, #fff) 3.4deg 3.9deg, transparent 4.1deg 7.5deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0 34%, #000 62%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 0 34%, #000 62%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: lines 0.65s ease-out;
+}
+@keyframes lines {
+  0% {
+    opacity: 0;
+    transform: scale(1.15) rotate(0deg);
+  }
+  15% {
+    opacity: 0.38;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) rotate(4deg);
+  }
+}
+.danger {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(255, 40, 80, 0.32) 100%);
+}
+.danger.on {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
   }
 }
 .flash {

@@ -28,6 +28,11 @@
         </div>
       </section>
 
+      <section class="glass q-pa-lg design fight-section">
+        <div class="section-title q-mb-md">{{ $t('settings.fight') }}</div>
+        <FightSettings />
+      </section>
+
       <section class="glass q-pa-lg">
         <div class="section-title q-mb-md">{{ $t('settings.arena') }}</div>
         <ArenaPicker v-model="profile.state.arena" />
@@ -63,6 +68,7 @@ import { computed } from 'vue'
 import BoardSettings from '@/components/BoardSettings.vue'
 import ArenaPicker from '@/components/ArenaPicker.vue'
 import SoundSettings from '@/components/SoundSettings.vue'
+import FightSettings from '@/components/FightSettings.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
 import { useProfileStore } from '@/stores/profile'

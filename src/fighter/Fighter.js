@@ -460,7 +460,8 @@ export class Fighter {
 
     // ----- хит флаш
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt)
-    const f = this.flash > 0 ? Math.min(1, this.flash / 0.08) : 0
+    // мек бял проблясък (не изцяло бял – изглежда по-добре и с bloom)
+    const f = this.flash > 0 ? Math.min(1, this.flash / 0.08) * 0.34 : 0
     for (const key of ['skin', 'top', 'sleeve', 'bottom', 'shin', 'hood']) {
       this.mats[key].emissive.setRGB(f, f * 0.95, f * 0.9)
     }

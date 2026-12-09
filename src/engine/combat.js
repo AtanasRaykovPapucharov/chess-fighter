@@ -32,6 +32,7 @@
  * ============================================================================
  */
 import { VALUES } from './evaluate.js'
+import { getMode } from './modes.js'
 
 export const QUALITY = {
   brilliant: { label: 'Брилянтен', short: '!!', color: '#3fd8d0', mult: 1.45, meter: 34 },
@@ -96,8 +97,9 @@ const PIECE_FOOTWORK = { p: 'march', n: 'hop', b: 'sidestep', r: 'dashIn', q: 'p
 
 export const PIECE_NAMES = { p: 'Пешка', n: 'Кон', b: 'Офицер', r: 'Топ', q: 'Царица', k: 'Цар' }
 
-export function freshFighterState() {
-  return { hp: 100, meter: 0, streak: 0, guard: 0, opening: false }
+export function freshFighterState(modeId = 'classic') {
+  const m = getMode(modeId)
+  return { hp: m.hp, maxHp: m.hp, meter: 0, streak: 0, guard: m.guard, opening: false }
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -106,11 +108,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
  * @param {object} a       анализ от analyze.js
  * @param {object} atk     състояние на атакуващия (hp, meter, streak, guard, opening)
  * @param {object} def     състояние на защитника
+ * @param {string} modeId  режим на боя (modes.js)
  * @returns {{ plan, atk, def }} plan за анимацията + новите състояния
  */
-export function resolveExchange(a, atkIn, defIn) {
+export function resolveExchange(a, atkIn, defIn, modeId = 'classic') {
+  const M = getMode(modeId)
   const atk = { ...atkIn }
   const def = { ...defIn }
+  const maxA = atk.maxHp || 100
+  const maxD = def.maxHp || 100
   const q = QUALITY[a.quality] || QUALITY.good
   const tags = []
   const goodMove = ['brilliant', 'great', 'best', 'excellent', 'good', 'forced'].includes(a.quality)
@@ -159,7 +165,7 @@ export function resolveExchange(a, atkIn, defIn) {
     atk.meter = 0
     tags.push('super')
   } else {
-    atk.meter = clamp(atk.meter + q.meter + (a.isCheck ? 6 : 0), 0, 100)
+    atk.meter = clamp(atk.meter + (q.meter + (a.isCheck ? 6 : 0)) * M.meter, 0, 100)
   }
 
   // ---------- щета
@@ -179,7 +185,7 @@ export function resolveExchange(a, atkIn, defIn) {
       tags.push('fork')
     }
     if (a.quality === 'brilliant') tags.push('sacrifice')
-    if (isSuper) dmg *= 1.35
+    if (isSuper) dmg *= M.superMult
     if (atk.opening) {
       dmg *= 1.25
       crit = true
@@ -197,9 +203,12 @@ export function resolveExchange(a, atkIn, defIn) {
       def.guard -= 1
       dmg *= 0.4
     }
-    if (!a.isMate) dmg = Math.min(dmg, 24) // един удар не може да отнесе повече от 24 HP
-    // мек "под": под 20 HP всеки удар отнема по-малко – битката не замръзва на 1 HP
-    if (def.hp - dmg < 20) dmg = Math.max(1, dmg * Math.max(0.35, (def.hp - 1) / 25))
+    if (action !== 'feint') dmg *= M.dmg
+    if (!a.isMate) dmg = Math.min(dmg, 24 * M.dmg) // един удар не може да отнесе повече от ~24 HP
+    // мек "под": под 20% HP всеки удар отнема по-малко – битката не замръзва на 1 HP
+    // (само в режимите, където K.O. идва единствено с мат)
+    const low = maxD * 0.2
+    if (!M.koByHp && def.hp - dmg < low) dmg = Math.max(1, dmg * Math.max(0.35, (def.hp - 1) / (low * 1.25)))
     damage = Math.max(1, Math.round(dmg))
   }
   atk.opening = false
@@ -218,6 +227,10 @@ export function resolveExchange(a, atkIn, defIn) {
     heal = 4
     tags.push('guard')
   }
+  if (M.regen && !attack && action !== 'stumble' && atk.hp < maxA) {
+    heal += M.regen
+    if (!tags.includes('guard')) tags.push('regen')
+  }
   if (a.isPromotion) tags.push('promo')
 
   // ---------- реакция на защитника и HP
@@ -226,19 +239,25 @@ export function resolveExchange(a, atkIn, defIn) {
     damage = Math.max(damage, def.hp)
     def.hp = 0
     tags.push('ko')
+  } else if (attack && M.koByHp && def.hp - damage <= 0) {
+    // K.O. по точки – режими "Улични правила", "Внезапна смърт", "Желязна воля"
+    reaction = 'ko'
+    damage = def.hp
+    def.hp = 0
+    tags.push('ko', 'hpko')
   } else if (attack) {
     if (blocked) reaction = 'block'
     else if (damage >= 17 || (isSuper && damage >= 10)) reaction = 'knockdown'
     else if (damage >= 8) reaction = 'hitHeavy'
     else reaction = 'hitLight'
-    def.hp = clamp(def.hp - damage, 1, 100)
+    def.hp = clamp(def.hp - damage, 1, maxD)
     def.meter = clamp(def.meter + Math.round(damage * 0.5), 0, 100) // поемането на удари пълни метъра
   } else if (action === 'whiff') {
     reaction = 'dodge'
   }
   if (a.isCheck && !a.isMate) tags.unshift('check')
 
-  atk.hp = clamp(atk.hp - selfDamage + heal, 1, 100)
+  atk.hp = clamp(atk.hp - selfDamage + heal, 1, maxA)
 
   const plan = {
     action,

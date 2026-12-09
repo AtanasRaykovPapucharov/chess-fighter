@@ -11,6 +11,7 @@ import { freshFighterState } from '@/engine/combat'
 import { getFens } from '@/utils/fens'
 import { uid } from '@/utils/format'
 import { pickArena } from '@/fighter/environments'
+import { MODES } from '@/engine/modes'
 import { t } from '@/i18n'
 
 const defaults = () => ({ active: null })
@@ -24,7 +25,8 @@ export const useBattleStore = defineStore('battle', () => {
   const bot = computed(() => (state.value.active ? getBot(state.value.active.botId) : null))
   const isPlaying = computed(() => state.value.active?.status === 'playing')
 
-  function start({ botId, color, coin, stake, minutes = 0, arena = 'random' }) {
+  function start({ botId, color, coin, stake, minutes = 0, arena = 'random', mode = 'classic' }) {
+    if (!MODES[mode]) mode = 'classic'
     if (isPlaying.value) throw new Error(t('err.active'))
     const b = getBot(botId)
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
@@ -43,7 +45,8 @@ export const useBattleStore = defineStore('battle', () => {
       sans: [],
       fen: getFens().start,
       log: [],
-      fighters: { player: freshFighterState(), bot: freshFighterState() },
+      mode,
+      fighters: { player: freshFighterState(mode), bot: freshFighterState(mode) },
       lastMove: null,
       evalWhite: 0,
       mateIn: null,
@@ -81,6 +84,13 @@ export const useBattleStore = defineStore('battle', () => {
   function saveClock(clock) {
     const a = state.value.active
     if (a?.clock && clock) Object.assign(a.clock, { w: Math.max(0, clock.w), b: Math.max(0, clock.b) })
+  }
+
+  /** При K.O. по точки ходовете след нокаута отпадат (боят е свършил преди тях) */
+  function truncate(n) {
+    const a = state.value.active
+    if (!a || a.sans.length <= n) return
+    a.sans.length = n
   }
 
   function setIntroDone() {
@@ -140,7 +150,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   const coinMeta = computed(() => (state.value.active ? COINS[state.value.active.coin] : null))
 
-  return { state, active, bot, isPlaying, coinMeta, start, pushMove, addExchange, saveClock, setIntroDone, finish, dismiss }
+  return { state, active, bot, isPlaying, coinMeta, start, pushMove, addExchange, saveClock, setIntroDone, truncate, finish, dismiss }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useBattleStore, import.meta.hot))

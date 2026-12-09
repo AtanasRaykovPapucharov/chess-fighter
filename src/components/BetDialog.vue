@@ -7,6 +7,7 @@ import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
 import ArenaPicker from './ArenaPicker.vue'
 import BoardSettings from './BoardSettings.vue'
+import ModePicker from './ModePicker.vue'
 import { STYLES } from '@/fighter/styles'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
@@ -29,6 +30,7 @@ const pct = ref(10)
 const color = ref('w')
 const minutes = ref(3)
 const arena = ref('random')
+const mode = ref('classic')
 const showPreview = ref(false)
 
 const timeOpts = computed(() => [0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? t('bet.min', { n: v }) : '∞' })))
@@ -52,6 +54,7 @@ watch(
       pct.value = 10
       minutes.value = profile.state.defaultMinutes ?? 3
       arena.value = profile.state.arena || 'random'
+      mode.value = profile.state.fight?.mode || 'classic'
       // 3D прегледът се пуска след анимацията на диалога (без премигване)
       showPreview.value = false
       setTimeout(() => (showPreview.value = true), 280)
@@ -64,7 +67,8 @@ function fight() {
     sfx.unlock()
     profile.state.defaultMinutes = minutes.value
     profile.state.arena = arena.value
-    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value, arena: arena.value })
+    if (profile.state.fight) profile.state.fight.mode = mode.value
+    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value, arena: arena.value, mode: mode.value })
     sfx.coin()
     emit('update:modelValue', false)
     router.push('/battle')
@@ -145,6 +149,11 @@ function fight() {
                 </div>
                 <q-btn-toggle v-model="minutes" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle" :options="timeOpts" />
               </div>
+            </section>
+
+            <section>
+              <div class="label">{{ $t('bet.mode') }}</div>
+              <ModePicker v-model="mode" dense />
             </section>
 
             <section>

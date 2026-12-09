@@ -8,6 +8,7 @@ const props = defineProps({
   right: { type: Object, required: true },
   center: { type: String, default: 'VS' },
   centerSub: { type: String, default: '' },
+  mode: { type: Object, default: null }, // { name, icon, color }
 })
 
 // "сянката" догонва HP с малко закъснение
@@ -30,6 +31,15 @@ watch(
     else tr = setTimeout(() => (ghost.value.r = v), 550)
   },
 )
+// HP в проценти (режимите имат различно максимално HP)
+const pct = (side) => {
+  const f = props[side]
+  return Math.max(0, Math.min(100, (f.hp / (f.maxHp || 100)) * 100))
+}
+const ghostPct = (side) => {
+  const f = props[side]
+  return Math.max(0, Math.min(100, ((side === 'left' ? ghost.value.l : ghost.value.r) / (f.maxHp || 100)) * 100))
+}
 const hpColor = (hp) => (hp > 50 ? 'linear-gradient(90deg,#4fe3c1,#a6f5c6)' : hp > 22 ? 'linear-gradient(90deg,#ffc857,#ffe39a)' : 'linear-gradient(90deg,#ff6b81,#ffa3a3)')
 </script>
 
@@ -46,9 +56,9 @@ const hpColor = (hp) => (hp > 50 ? 'linear-gradient(90deg,#4fe3c1,#a6f5c6)' : hp
           </div>
         </div>
       </div>
-      <div class="hp-track" :class="{ danger: props[side].hp <= 20 }">
-        <div class="hp-ghost" :style="{ width: (side === 'left' ? ghost.l : ghost.r) + '%' }" />
-        <div class="hp-fill" :style="{ width: props[side].hp + '%', background: hpColor(props[side].hp) }" />
+      <div class="hp-track" :class="{ danger: pct(side) <= 20 }">
+        <div class="hp-ghost" :style="{ width: ghostPct(side) + '%' }" />
+        <div class="hp-fill" :style="{ width: pct(side) + '%', background: hpColor(pct(side)) }" />
         <div class="hp-num font-display">{{ Math.round(props[side].hp) }}</div>
       </div>
       <div class="row items-center no-wrap q-gutter-x-sm meter-row">
@@ -64,11 +74,27 @@ const hpColor = (hp) => (hp > 50 ? 'linear-gradient(90deg,#4fe3c1,#a6f5c6)' : hp
     <div class="center">
       <div class="vs font-display">{{ center }}</div>
       <div v-if="centerSub" class="vs-sub">{{ centerSub }}</div>
+      <div v-if="mode" class="mode-chip" :style="{ '--mc': mode.color }"><q-icon :name="mode.icon" size="12px" /> {{ mode.name }}</div>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
+.mode-chip {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--mc);
+  background: color-mix(in srgb, var(--mc) 16%, rgba(10, 8, 30, 0.6));
+  border: 1px solid color-mix(in srgb, var(--mc) 45%, transparent);
+}
 .hud {
   position: absolute;
   inset: 12px 14px auto 14px;

@@ -37,9 +37,16 @@ const animMs = computed(() => String(ANIM_SPEEDS[props.speed]?.ms ?? 110))
 const emit = defineEmits(['move', 'premove'])
 
 const board = ref(null)
-const promo = ref({ open: false, from: null, to: null, color: 'w' })
+// pending = пешката е на последния ред, но фигурата още не е избрана
+// (диалогът може да се затвори и после да се отвори отново с двоен клик)
+const promo = ref({ open: false, pending: false, from: null, to: null, color: 'w' })
 
 function onMoveStart(e) {
+  if (promo.value.pending) {
+    // докато чака избор на фигура, дъската не позволява други ходове
+    e.detail.setTargets([])
+    return
+  }
   const targets = [...new Set(props.legalMoves(e.detail.from).map((m) => m.to))]
   e.detail.setTargets(targets)
 }
@@ -58,7 +65,7 @@ function onMoveEnd(e) {
     return
   }
   if (legal.some((m) => m.promotion)) {
-    promo.value = { open: true, from, to, color: piece.color === 'white' ? 'w' : 'b' }
+    promo.value = { open: true, pending: true, from, to, color: piece.color === 'white' ? 'w' : 'b' }
     return
   }
   emit('move', { from, to })
@@ -67,13 +74,19 @@ function onMoveEnd(e) {
 function choosePromotion(p) {
   const { from, to } = promo.value
   promo.value.open = false
+  promo.value.pending = false
   emit('move', { from, to, promotion: p })
 }
 
+/** Двоен клик върху дъската -> диалогът за промоция се отваря отново */
+function reopenPromotion() {
+  if (promo.value.pending && !promo.value.open) promo.value.open = true
+}
+
+/** Отказ от промоцията – пешката се връща на мястото си */
 function cancelPromotion() {
-  if (!promo.value.open) return
   promo.value.open = false
-  // връщаме дъската към реалната позиция
+  promo.value.pending = false
   if (board.value) board.value.fen = props.fen
 }
 
@@ -114,7 +127,16 @@ watch(() => [props.lastMove, props.checkSquare, props.badge, props.hint, props.p
 watch(
   () => props.fen,
   (f) => {
+    promo.value.pending = false
+    promo.value.open = false
     if (board.value && board.value.fen !== f.split(' ')[0]) board.value.fen = f
+  },
+)
+// дъската е заключена (напр. край на битката) -> отменяме чакащата промоция
+watch(
+  () => props.interactive,
+  (on) => {
+    if (!on && promo.value.pending) cancelPromotion()
   },
 )
 
@@ -139,7 +161,7 @@ const PROMO = [
 </script>
 
 <template>
-  <div class="cf-board-wrap" :class="{ locked: !interactive }">
+  <div class="cf-board-wrap" :class="{ locked: !interactive }" @dblclick="reopenPromotion">
     <g-chess-board
       ref="board"
       class="cf-board"
@@ -151,7 +173,17 @@ const PROMO = [
       :animation-duration="animMs"
       :coordinates="coords ? 'inside' : 'hidden'"
     />
-    <q-dialog v-model="promo.open" @hide="cancelPromotion">
+    <transition name="fade">
+      <div v-if="promo.pending && !promo.open" class="promo-pending row items-center no-wrap" @dblclick.stop>
+        <q-icon name="touch_app" size="18px" class="q-mr-xs" />
+        <span class="ellipsis">{{ $t('board.promoAgain') }}</span>
+        <q-btn dense unelevated no-caps class="q-ml-sm pp-btn" :label="$t('board.promoChoose')" @click="promo.open = true" />
+        <q-btn dense flat round size="sm" icon="undo" class="q-ml-xs" @click="cancelPromotion">
+          <q-tooltip>{{ $t('board.promoCancel') }}</q-tooltip>
+        </q-btn>
+      </div>
+    </transition>
+    <q-dialog v-model="promo.open">
       <q-card class="q-pa-md promo-card">
         <div class="section-title q-mb-sm text-center">{{ $t('board.promo') }}</div>
         <div class="text-muted text-center q-mb-md">{{ $t('board.promoText') }}</div>
@@ -176,6 +208,7 @@ const PROMO = [
 
 <style scoped lang="scss">
 .cf-board-wrap {
+  position: relative;
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
@@ -193,6 +226,30 @@ const PROMO = [
   --coords-font-family: 'Manrope', sans-serif;
   --coords-font-size: 0.68rem;
   --inner-border-color: transparent;
+}
+.promo-pending {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: calc(100% - 20px);
+  padding: 6px 8px 6px 12px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(16, 14, 40, 0.88);
+  border: 1px solid rgba(139, 124, 255, 0.55);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(6px);
+}
+.pp-btn {
+  background: linear-gradient(135deg, #8b7cff, #4fe3c1);
+  color: #10112a;
+  font-weight: 800;
+  border-radius: 99px;
+  padding: 0 10px;
 }
 .promo-card {
   min-width: 320px;
