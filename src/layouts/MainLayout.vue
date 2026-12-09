@@ -111,6 +111,7 @@ const sndState = soundState
 
 const nav = computed(() => [
   { to: '/', label: t('nav.arena'), icon: 'sports_kabaddi', exact: true },
+  { to: '/map', label: t('nav.map'), icon: 'map' },
   ...(battle.active ? [{ to: '/battle', label: t('nav.battle'), icon: 'local_fire_department' }] : []),
   { to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' },
   { to: '/profile', label: t('nav.profile'), icon: 'person' },

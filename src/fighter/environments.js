@@ -10,6 +10,8 @@ export const ARENAS = {
   dojo: { icon: 'temple_buddhist', css: 'linear-gradient(175deg,#3d2466,#c4506e 55%,#ffb36b)' },
   ice: { icon: 'ac_unit', css: 'linear-gradient(175deg,#0a1a36,#2a6aa0 55%,#bff4ff)' },
   volcano: { icon: 'volcano', css: 'linear-gradient(175deg,#120404,#5a1208 55%,#ff5a1f)' },
+  gym: { icon: 'sports_mma', css: 'linear-gradient(175deg,#05060f,#141a3a 55%,#2f4fff)' },
+  jungle: { icon: 'forest', css: 'linear-gradient(175deg,#0f2a2a,#2f7a5a 50%,#ffb04a)' },
 }
 export const ARENA_IDS = Object.keys(ARENAS)
 export const pickArena = (id) => (ARENAS[id] ? id : ARENA_IDS[Math.floor(Math.random() * ARENA_IDS.length)])
@@ -388,6 +390,7 @@ function ice(G, tex) {
     m.position.set(rand(-36, 36), 3, rand(-36, -24))
     G.add(m)
   }
+  pagoda(G, -10, -17, 1.25)
   const upd = particles(G, { n: 260, color: '#ffffff', size: 0.09, tex: tex.glow, additive: false, opacity: 0.9, sway: 0.4, vel: () => [rand(-0.1, 0.1), rand(-0.6, -0.25), 0] })
   return {
     background: gradientSky([[0, '#0a1a36'], [0.4, '#1f4f82'], [0.66, '#5fa8d8'], [0.74, '#bff0ff'], [1, '#dff4ff']]),
@@ -457,6 +460,7 @@ function volcano(G, tex) {
   const under = new THREE.PointLight('#ff6a1a', 10, 6, 2)
   under.position.set(0, 0.3, 0)
   G.add(under)
+  castle(G, 10, -16, 1.4)
   const upd = particles(G, { n: 180, y: [-0.2, 9], color: '#ff8a3a', size: 0.1, tex: tex.glow, opacity: 0.95, sway: 0.3, vel: () => [rand(-0.15, 0.15), rand(0.4, 1.2), 0] })
   return {
     background: gradientSky([[0, '#0c0202'], [0.4, '#2a0806'], [0.66, '#7a1a08'], [0.74, '#d8450f'], [1, '#200604']]),
@@ -472,7 +476,295 @@ function volcano(G, tex) {
   }
 }
 
-const BUILDERS = { temple, neon, dojo, ice, volcano }
+
+// ---------------- Боксова зала: ринг, прожектори, публика и светкавици
+function gym(G, tex) {
+  const rims = lights(G, { sky: '#9fb4ff', gnd: '#05060f', hemi: 0.55, key: '#ffffff', keyI: 2.6, rimL: '#2f7dff', rimR: '#ff2d55', rimI: 30 })
+  const mat = canvasTex(1024, 1024, (g, w) => {
+    g.fillStyle = '#1e3fae'
+    g.fillRect(0, 0, w, w)
+    const grd = g.createRadialGradient(w / 2, w / 2, 40, w / 2, w / 2, w * 0.6)
+    grd.addColorStop(0, 'rgba(255,255,255,0.12)')
+    grd.addColorStop(1, 'rgba(0,0,0,0.25)')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, w)
+    g.strokeStyle = 'rgba(255,255,255,0.85)'
+    g.lineWidth = 10
+    g.beginPath()
+    g.arc(w / 2, w / 2, w * 0.16, 0, Math.PI * 2)
+    g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.9)'
+    g.font = '900 120px sans-serif'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText('CF', w / 2, w / 2 + 6)
+    g.strokeStyle = 'rgba(255,255,255,0.25)'
+    g.lineWidth = 6
+    g.strokeRect(30, 30, w - 60, w - 60)
+  })
+  const floorMat = std({ map: mat, roughness: 0.75 })
+  // квадратен ринг
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.5, 9.2), [std({ color: '#0d1235' }), std({ color: '#0d1235' }), floorMat, std({ color: '#111' }), std({ color: '#0d1235' }), std({ color: '#0d1235' })])
+  apron.position.y = -0.25
+  apron.receiveShadow = true
+  G.add(apron)
+  ground(G, '#07080f')
+  // ъгли и въжета (само отзад и отстрани – не пречат на камерата)
+  const postM = std({ color: '#d8dbe8', metalness: 0.6, roughness: 0.3 })
+  const padR = std({ color: '#e8344a' })
+  const padB = std({ color: '#2f6bff' })
+  const H = 4.4
+  for (const [x, z, pad] of [[-H, -H, padR], [H, -H, padB], [-H, H, padB], [H, H, padR]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.7, 12), postM)
+    post.position.set(x, 0.85, z)
+    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.1, 0.32), pad)
+    cushion.position.set(x, 0.85, z)
+    G.add(post, cushion)
+  }
+  const ropeM = [std({ color: '#ff3b55', roughness: 0.4 }), std({ color: '#ffffff', roughness: 0.4 }), std({ color: '#3a6bff', roughness: 0.4 })]
+  const rope = (a, b, y, m) => {
+    const len = a.distanceTo(b)
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 8), m)
+    r.position.copy(a).add(b).multiplyScalar(0.5)
+    r.position.y = y
+    r.lookAt(new THREE.Vector3(b.x, y, b.z))
+    r.rotateX(Math.PI / 2)
+    G.add(r)
+  }
+  ;[0.55, 0.95, 1.35].forEach((y, i) => {
+    rope(new THREE.Vector3(-H, 0, -H), new THREE.Vector3(H, 0, -H), y, ropeM[i])
+    rope(new THREE.Vector3(-H, 0, -H), new THREE.Vector3(-H, 0, 0.6), y, ropeM[i])
+    rope(new THREE.Vector3(H, 0, -H), new THREE.Vector3(H, 0, 0.6), y, ropeM[i])
+  })
+  // прожектори – видими светлинни конуси
+  const beamM = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0.028, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  for (const [x, z] of [[-2.4, -3], [2.4, -3]]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.3, 9, 32, 1, true), beamM)
+    cone.position.set(x, 4.5, z)
+    G.add(cone)
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.25, 0.4, 16), new THREE.MeshBasicMaterial({ color: '#ffffff' }))
+    lamp.position.set(x, 9, z)
+    G.add(lamp)
+  }
+  const spot = new THREE.SpotLight('#ffffff', 60, 18, 0.6, 0.5, 1.6)
+  spot.position.set(0, 9, 0)
+  spot.target.position.set(0, 0, 0)
+  G.add(spot, spot.target)
+  // публика – тъмни силуети на редове
+  const crowdMats = ['#1a1c33', '#22243f', '#2a2648', '#161729'].map((c) => std({ color: c, roughness: 1 }))
+  const body = new THREE.CapsuleGeometry(0.28, 0.5, 3, 8)
+  for (let row = 0; row < 4; row++) {
+    const r = 8 + row * 1.4
+    for (let k = 0; k < 34; k++) {
+      const a = -1.45 + (k / 33) * 2.9 + rand(-0.03, 0.03)
+      const m = new THREE.Mesh(body, crowdMats[(k + row) % 4])
+      m.position.set(Math.sin(a) * r, 0.3 + row * 0.55 + rand(-0.05, 0.05), -Math.cos(a) * r)
+      G.add(m)
+    }
+  }
+  // светкавици на фотоапарати
+  const flashes = []
+  for (let i = 0; i < 14; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.glow, color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }))
+    sp.scale.setScalar(0.7)
+    G.add(sp)
+    flashes.push({ sp, t: rand(0, 3) })
+  }
+  const placeFlash = (f) => {
+    const a = rand(-1.4, 1.4)
+    const r = rand(8, 13)
+    f.sp.position.set(Math.sin(a) * r, rand(0.6, 2.6), -Math.cos(a) * r)
+  }
+  flashes.forEach(placeFlash)
+  const upd = particles(G, { n: 120, x: [-5, 5], y: [0, 8], z: [-5, 2], color: '#dfe7ff', size: 0.05, tex: tex.glow, opacity: 0.5, vel: () => [rand(-0.05, 0.05), rand(-0.05, 0.08), 0] })
+  return {
+    background: gradientSky([[0, '#020309'], [0.5, '#0a0d22'], [0.8, '#141a3a'], [1, '#05060f']]),
+    fog: new THREE.Fog('#070a1c', 9, 24),
+    rims,
+    floorMat: null,
+    tintable: false,
+    update: (dt, t) => {
+      upd(dt, t)
+      for (const f of flashes) {
+        f.t -= dt
+        if (f.t <= 0) {
+          f.t = rand(0.6, 3.5)
+          placeFlash(f)
+          f.sp.material.opacity = 1
+        }
+        f.sp.material.opacity = Math.max(0, f.sp.material.opacity - dt * 7)
+      }
+    },
+  }
+}
+
+// ---------------- Муай тай лагер: джунгла по залез, колиби на колове, фенери и светулки
+function jungle(G, tex) {
+  const rims = lights(G, { sky: '#ffd9a0', gnd: '#12302a', hemi: 1.05, key: '#ffc27a', keyI: 2.3, rimL: '#ffb04a', rimR: '#4fe3a0', rimI: 26 })
+  const bamboo = canvasTex(1024, 1024, (g, w) => {
+    const n = 14
+    for (let i = 0; i < n; i++) {
+      const x = (i / n) * w
+      g.fillStyle = ['#c79a5a', '#b88a4c', '#d2a764'][i % 3]
+      g.fillRect(x, 0, w / n, w)
+      g.fillStyle = 'rgba(90,60,25,0.55)'
+      g.fillRect(x, 0, 3, w)
+      for (let k = 0; k < 6; k++) {
+        g.fillStyle = 'rgba(110,75,30,0.6)'
+        g.fillRect(x, ((k + (i % 2) * 0.5) / 6) * w, w / n, 4)
+      }
+    }
+  })
+  const floorMat = std({ map: bamboo, roughness: 0.65 })
+  platform(G, floorMat, '#5a3a22', '#ffcf4a')
+  ground(G, '#1d3b2c')
+  // палми
+  const trunkM = std({ color: '#6b4a2c', roughness: 0.9 })
+  const leafM = std({ color: '#2f8a55', roughness: 0.8, side: THREE.DoubleSide, flatShading: true })
+  const palm = (x, z, h, lean) => {
+    const grp = new THREE.Group()
+    let y = 0
+    let px = 0
+    for (let i = 0; i < 7; i++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.16 - i * 0.01, 0.2 - i * 0.01, h / 7, 7), trunkM)
+      px += lean * i * 0.03
+      seg.position.set(px, y + h / 14, 0)
+      seg.rotation.z = -lean * 0.12
+      grp.add(seg)
+      y += h / 7
+    }
+    for (let k = 0; k < 7; k++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.6, 3, 1), leafM)
+      leaf.scale.set(1, 1, 0.12)
+      leaf.position.set(px, y, 0)
+      leaf.rotation.set(0, (k / 7) * Math.PI * 2, 1.15 + rand(-0.15, 0.15))
+      leaf.translateY(1.1)
+      grp.add(leaf)
+    }
+    grp.position.set(x, -0.2, z)
+    G.add(grp)
+  }
+  for (const [x, z, h, l] of [[-7, -6, 5.5, 1], [7.5, -7, 6, -1], [-11, -10, 6.5, 0.6], [12, -11, 6.2, -0.7], [-15, -5, 5, 1.2], [16, -4, 5.4, -1], [3, -13, 6.8, 0.4], [-4, -14, 7, -0.3]]) palm(x, z, h, l)
+  // колиби на колове с тайландски покриви
+  const wood = std({ color: '#8a5a34', roughness: 0.85 })
+  const roofR = std({ color: '#c2412d', roughness: 0.7 })
+  const gold = std({ color: '#e8b23a', metalness: 0.4, roughness: 0.4 })
+  const hut = (x, z, s) => {
+    const h = new THREE.Group()
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 6), wood)
+      st.position.set(sx * 1.1, 0.7, sz * 0.8)
+      h.add(st)
+    }
+    const box = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 2), wood)
+    box.position.y = 2
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.8, 4), roofR)
+    roof.position.y = 3.5
+    roof.rotation.y = Math.PI / 4
+    roof.scale.set(1.25, 1, 0.95)
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.3, 4), gold)
+    roof2.position.y = 4.4
+    roof2.rotation.y = Math.PI / 4
+    h.add(box, roof, roof2)
+    h.position.set(x, -0.2, z)
+    h.scale.setScalar(s)
+    G.add(h)
+  }
+  hut(-8.5, -11, 1.3)
+  hut(9, -12.5, 1.15)
+  hut(0.5, -16, 1.5)
+  // гирлянд от фенери
+  const lampM = new THREE.MeshBasicMaterial({ color: '#ffb35a' })
+  for (let i = 0; i <= 16; i++) {
+    const k = i / 16
+    const x = -7 + k * 14
+    const y = 4.2 - Math.sin(k * Math.PI) * 0.9
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), lampM)
+    lamp.position.set(x, y, -6)
+    G.add(lamp)
+  }
+  for (const x of [-4, 4]) {
+    const pl = new THREE.PointLight('#ffa040', 7, 7, 2)
+    pl.position.set(x, 3.6, -5.6)
+    G.add(pl)
+  }
+  // далечни хълмове
+  const hill = std({ color: '#1f4a3a', roughness: 1 })
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(rand(6, 11), 12, 8), hill)
+    m.scale.y = rand(0.4, 0.7)
+    m.position.set(rand(-36, 36), -1, rand(-36, -24))
+    G.add(m)
+  }
+  const upd = particles(G, { n: 90, x: [-12, 12], y: [0.3, 5], z: [-10, 2], color: '#d8ff7a', size: 0.11, tex: tex.glow, opacity: 0.9, sway: 0.5, vel: () => [rand(-0.2, 0.2), rand(-0.12, 0.12), rand(-0.1, 0.1)] })
+  return {
+    background: gradientSky([[0, '#10283a'], [0.4, '#2f6a6a'], [0.62, '#e08a4a'], [0.72, '#ffc06a'], [1, '#2a3a2a']]),
+    fog: new THREE.Fog('#6a7a54', 11, 36),
+    rims,
+    floorMat: null,
+    tintable: false,
+    update: (dt, t) => upd(dt, t),
+  }
+}
+
+/** Пагода в далечината (Шаолинският храм над снеговете) */
+function pagoda(G, x, z, s) {
+  const red = std({ color: '#b83a2e', roughness: 0.7 })
+  const gold = std({ color: '#f0b934', roughness: 0.5, metalness: 0.3 })
+  const p = new THREE.Group()
+  let y = 0
+  for (let i = 0; i < 4; i++) {
+    const w = 3 - i * 0.6
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, w), red)
+    body.position.y = y + 0.6
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.95, 0.8, 4), gold)
+    roof.position.y = y + 1.55
+    roof.rotation.y = Math.PI / 4
+    roof.scale.set(1.15, 1, 1.15)
+    p.add(body, roof)
+    y += 1.6
+  }
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), gold)
+  spire.position.y = y + 0.5
+  p.add(spire)
+  p.position.set(x, -0.2, z)
+  p.scale.setScalar(s)
+  G.add(p)
+}
+
+/** Нинджа замък върху скала (за финалната арена) */
+function castle(G, x, z, s) {
+  const wall = std({ color: '#2a2630', roughness: 0.9 })
+  const white = std({ color: '#cfc8d8', roughness: 0.8, emissive: '#3a2030', emissiveIntensity: 0.6 })
+  const roof = std({ color: '#2a1c24', roughness: 0.6, emissive: '#3a0c10', emissiveIntensity: 0.5 })
+  const c = new THREE.Group()
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(4, 5, 7), wall)
+  rock.position.y = 2
+  c.add(rock)
+  let y = 4.2
+  for (let i = 0; i < 3; i++) {
+    const w = 3.2 - i * 0.8
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, w * 0.8), white)
+    body.position.y = y + 0.55
+    const r = new THREE.Mesh(new THREE.ConeGeometry(w * 0.95, 0.8, 4), roof)
+    r.position.y = y + 1.45
+    r.rotation.y = Math.PI / 4
+    r.scale.set(1.2, 1, 1)
+    c.add(body, r)
+    y += 1.5
+  }
+  const win = new THREE.MeshBasicMaterial({ color: '#ffb35a' })
+  for (const wx of [-0.6, 0.6]) {
+    const wnd = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), win)
+    wnd.position.set(wx, 4.8, 1.29)
+    c.add(wnd)
+  }
+  c.position.set(x, -3.4 * s, z)
+  c.scale.setScalar(s)
+  G.add(c)
+}
+
+const BUILDERS = { temple, neon, dojo, ice, volcano, gym, jungle }
 
 export function buildEnvironment(id, tex) {
   const group = new THREE.Group()

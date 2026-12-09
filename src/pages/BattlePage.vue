@@ -8,7 +8,7 @@
           <BattleHud
             :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
             :right="{ name: botName, sub: hudSub('bot'), colors: bot.colors, fstyle: bot.style, look: bot.look, thinking, ...hud.bot }"
-            :center="a.status === 'playing' ? 'VS' : 'K.O.'"
+            :center="centerLabel"
             :center-sub="a.clock ? $t('battle.minMove', { m: a.minutes, n: moveNo }) : $t('battle.move', { n: moveNo })"
             :mode="modeChip"
           />
@@ -155,6 +155,13 @@
           {{ a.result.result === 'win' ? $t('battle.victory') : a.result.result === 'draw' ? $t('battle.draw') : $t('battle.loss') }}
         </div>
         <div class="text-muted q-mb-md">{{ $t('reason.' + a.result.reason) }}</div>
+        <div v-if="a.result.unlocked" class="unlock-box q-mb-md row items-center no-wrap" :style="{ '--lc': unlockedLoc.color }">
+          <BotAvatar :colors="unlockedBot.colors" :fstyle="unlockedBot.style" :look="unlockedBot.look" :size="46" />
+          <div class="q-ml-md text-left col">
+            <div class="text-weight-bold"><q-icon name="lock_open" /> {{ $t('battle.unlocked', { name: $t('botNames.' + unlockedBot.id) }) }}</div>
+            <div class="text-caption text-muted">{{ $t('battle.unlockedPlace', { place: $t('places.' + unlockedLoc.id + '.name') }) }}</div>
+          </div>
+        </div>
         <div class="payout-box q-mb-md" :class="a.result.result">
           <template v-if="a.result.result === 'win'">
             <div class="text-caption">{{ $t('battle.youWin') }}</div>
@@ -185,7 +192,7 @@
           </div>
         </div>
         <div class="row q-gutter-sm justify-center">
-          <q-btn class="soft-btn" outline no-caps :label="$t('battle.toArena')" icon="home" @click="leave" />
+          <q-btn class="soft-btn" outline no-caps :label="a.result.unlocked ? $t('battle.toMap') : $t('battle.toArena')" :icon="a.result.unlocked ? 'map' : 'home'" @click="leave" />
           <q-btn class="soft-btn" outline no-caps color="secondary" :label="$t('battle.replay')" icon="slow_motion_video" @click="watchReplay" />
           <q-btn class="soft-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
         </div>
@@ -216,6 +223,9 @@ import EvalBar from '@/components/EvalBar.vue'
 import FightSettings from '@/components/FightSettings.vue'
 import MoveFeed from '@/components/MoveFeed.vue'
 import CoinIcon from '@/components/CoinIcon.vue'
+import BotAvatar from '@/components/BotAvatar.vue'
+import { getBot } from '@/engine/bots'
+import { locationOf } from '@/engine/locations'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
@@ -253,6 +263,17 @@ const modeId = computed(() => a.value?.mode || 'classic')
 const modeChip = computed(() => {
   const m = getMode(modeId.value)
   return { name: t('modes.' + modeId.value + '.name'), icon: m.icon, color: m.color }
+})
+const unlockedBot = computed(() => (a.value?.result?.unlocked ? getBot(a.value.result.unlocked) : null))
+const unlockedLoc = computed(() => (unlockedBot.value ? locationOf(unlockedBot.value.id) : null))
+const centerLabel = computed(() => {
+  if (a.value?.status === 'playing') return 'VS'
+  const r = a.value?.result
+  if (!r) return 'K.O.'
+  if (r.winner === 'draw') return 'DRAW'
+  if (r.reason === 'resign') return 'T.K.O.'
+  if (r.reason === 'timeout') return 'TIME'
+  return 'K.O.'
 })
 const hpPct = (f) => (f.hp / (f.maxHp || 100)) * 100
 
@@ -716,6 +737,12 @@ async function finishGame(winner, reason, { resign = false } = {}) {
   saveReplay()
   if (!alive) return
   const AR = arenaRef.value
+  if (reason === 'resign') {
+    // предаването е технически нокаут
+    AR?.shout('T.K.O.', { color: '#ff9a5b', sub: t('battle.tkoSub'), duration: 1700 })
+    sfx.announce('Technical knockout!', { pitch: 0.5, rate: 0.9 })
+    sfx.ko()
+  }
   if (winner === 'draw') {
     AR?.shout('DRAW', { color: '#7ab8ff', sub: t('reason.' + reason), duration: 1800 })
     sfx.announce('Draw')
@@ -793,9 +820,10 @@ async function getHint() {
 }
 
 function leave() {
+  const toMap = !!a.value?.result?.unlocked
   showResult.value = false
   battle.dismiss()
-  router.push('/')
+  router.push(toMap ? '/map' : '/')
 }
 
 async function rematch() {
@@ -803,7 +831,7 @@ async function rematch() {
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake, minutes, mode, arena: profile.state.arena || 'random', color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    battle.start({ botId, coin, stake, minutes, mode, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
     sfx.coin()
     await init()
   } catch (e) {
@@ -825,6 +853,19 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.unlock-box {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lc) 14%, rgba(255, 255, 255, 0.03));
+  border: 1px solid color-mix(in srgb, var(--lc) 50%, transparent);
+  animation: unlockIn 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.2s both;
+}
+@keyframes unlockIn {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
 .battle-page {
   max-width: 1520px;
   margin: 0 auto;

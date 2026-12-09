@@ -10,7 +10,7 @@ import { getBot } from '@/engine/bots'
 import { freshFighterState } from '@/engine/combat'
 import { getFens } from '@/utils/fens'
 import { uid } from '@/utils/format'
-import { pickArena } from '@/fighter/environments'
+import { arenaOf } from '@/engine/locations'
 import { MODES } from '@/engine/modes'
 import { t } from '@/i18n'
 
@@ -25,9 +25,10 @@ export const useBattleStore = defineStore('battle', () => {
   const bot = computed(() => (state.value.active ? getBot(state.value.active.botId) : null))
   const isPlaying = computed(() => state.value.active?.status === 'playing')
 
-  function start({ botId, color, coin, stake, minutes = 0, arena = 'random', mode = 'classic' }) {
+  function start({ botId, color, coin, stake, minutes = 0, mode = 'classic' }) {
     if (!MODES[mode]) mode = 'classic'
     if (isPlaying.value) throw new Error(t('err.active'))
+    if (!profile.isUnlocked(botId)) throw new Error(t('err.locked'))
     const b = getBot(botId)
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
     const id = uid()
@@ -56,7 +57,7 @@ export const useBattleStore = defineStore('battle', () => {
       // шахматен часовник (ms за всеки играч); null = без часовник
       clock: minutes ? { initial: minutes * 60000, w: minutes * 60000, b: minutes * 60000 } : null,
       minutes: minutes || 0,
-      arenaId: pickArena(arena),
+      arenaId: arenaOf(botId), // всяка арена е свързана с клуба на противника
     }
     return state.value.active
   }
@@ -120,7 +121,9 @@ export const useBattleStore = defineStore('battle', () => {
       bestStreak = Math.max(bestStreak, streak)
     }
     a.status = 'finished'
-    a.result = { winner, reason, result, payout, payoutUsd: wallet.usd(a.coin, payout), endedAt: Date.now() }
+    // победа -> противникът остава отключен завинаги и отключва следващия
+    const unlocked = result === 'win' ? profile.markBeaten(a.botId) : null
+    a.result = { winner, reason, result, payout, payoutUsd: wallet.usd(a.coin, payout), endedAt: Date.now(), unlocked }
     profile.recordGame({
       id: a.id,
       date: Date.now(),

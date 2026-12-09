@@ -234,6 +234,10 @@ async function stepOnce() {
   if (idx.value >= total.value && A) {
     const r = rep.value.result
     const resign = ['resign', 'timeout'].includes(r.reason)
+    if (r.reason === 'resign') {
+      AR?.shout('T.K.O.', { color: '#ff9a5b', sub: t('battle.tkoSub'), duration: 1500 })
+      await sleep(900)
+    }
     await A.finale(r.winner, { resign })
     AR?.shout(r.result === 'win' ? 'YOU WIN!' : r.result === 'draw' ? 'DRAW' : 'YOU LOSE', { color: r.result === 'win' ? '#4fe3c1' : r.result === 'draw' ? '#7ab8ff' : '#ff6b81', duration: 1600 })
   }

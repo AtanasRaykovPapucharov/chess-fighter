@@ -41,18 +41,29 @@
       </section>
     </transition>
 
-    <!-- ботове -->
+    <!-- противници (отключват се един по един) -->
+    <section class="row items-center q-mb-sm">
+      <div class="col text-muted text-caption">{{ $t('map.sub') }}</div>
+      <q-btn flat dense no-caps icon="map" color="secondary" :label="$t('map.open')" to="/map" />
+      <div class="chip-soft q-ml-sm">
+        <q-icon :name="allBeaten ? 'workspace_premium' : 'flag'" color="warning" />
+        {{ allBeaten ? $t('map.champion') : $t('map.progress', { n: beatenCount, total: BOTS.length }) }}
+      </div>
+    </section>
     <section class="bots">
       <div
         v-for="b in BOTS"
         :key="b.id"
         class="bot-card glass"
+        :class="{ locked: !profile.isUnlocked(b.id) }"
         :style="{ '--c': b.colors.band, '--p': b.colors.primary }"
+        :data-bot="b.id"
         tabindex="0"
         @click="open(b)"
         @keyup.enter="open(b)"
       >
         <div class="glow" />
+        <div v-if="profile.isBeaten(b.id)" class="beaten-badge"><q-icon name="check_circle" /> {{ $t('map.beaten') }}</div>
         <div class="row items-center no-wrap q-mb-md">
           <BotAvatar :colors="b.colors" :fstyle="b.style" :look="b.look" :size="62" />
           <div class="q-ml-md">
@@ -69,14 +80,17 @@
             <div class="chip-soft">ELO {{ b.elo }}</div>
           </div>
         </div>
+        <div class="club-line"><q-icon name="place" size="14px" /> {{ $t('places.' + locationOf(b.id).id + '.name') }}</div>
         <div class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
-        <div class="row items-center justify-between q-mt-md">
+        <div class="row items-center justify-between q-mt-md no-wrap">
           <div>
             <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
             <div class="font-display mult">×{{ b.multiplier }}</div>
           </div>
-          <q-btn round unelevated class="go" icon="arrow_forward" />
+          <q-btn v-if="profile.isUnlocked(b.id)" round unelevated class="go" icon="arrow_forward" />
+          <div v-else class="lock-note"><q-icon name="lock" /> {{ lockHint(b) }}</div>
         </div>
+        <div v-if="!profile.isUnlocked(b.id)" class="lock-veil"><q-icon name="lock" size="26px" /></div>
       </div>
     </section>
 
@@ -103,8 +117,12 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useQuasar } from 'quasar'
 import BotAvatar from '@/components/BotAvatar.vue'
+import { locationOf } from '@/engine/locations'
+import { t } from '@/i18n'
+import { sfx } from '@/fighter/sfx'
 import { STYLES } from '@/fighter/styles'
 import BetDialog from '@/components/BetDialog.vue'
 import { BOTS } from '@/engine/bots'
@@ -124,7 +142,21 @@ const battle = useBattleStore()
 const dialog = ref(false)
 const selected = ref(null)
 
+const $q = useQuasar()
+const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).length)
+const allBeaten = computed(() => beatenCount.value === BOTS.length)
+
+function lockHint(b) {
+  const prev = BOTS[BOTS.indexOf(b) - 1]
+  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locationOf(b.id).id + '.name') }) : ''
+}
+
 function open(b) {
+  if (!profile.isUnlocked(b.id)) {
+    sfx.ui()
+    $q.notify({ icon: 'lock', color: 'grey-9', message: lockHint(b) })
+    return
+  }
   selected.value = b
   dialog.value = true
 }
@@ -153,6 +185,70 @@ const styles = [
 .resume {
   border-color: rgba(255, 138, 122, 0.35);
   background: linear-gradient(110deg, rgba(255, 138, 122, 0.12), rgba(139, 124, 255, 0.08));
+}
+.club-line {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  margin-bottom: 6px;
+}
+.club {
+  margin-bottom: 8px;
+  border-color: color-mix(in srgb, var(--lc) 30%, rgba(255, 255, 255, 0.08));
+}
+.club-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 76px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--lc) 30%, transparent), rgba(255, 255, 255, 0.03));
+}
+.club-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.beaten-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #10112a;
+  background: #4fe3c1;
+  z-index: 1;
+}
+.bot-card.locked {
+  cursor: not-allowed;
+  filter: grayscale(0.9);
+  opacity: 0.7;
+  &:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+.lock-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start end;
+  padding: 16px;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(12, 10, 30, 0.35);
+  pointer-events: none;
+}
+.lock-note {
+  max-width: 62%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  text-align: right;
 }
 .bots {
   display: grid;

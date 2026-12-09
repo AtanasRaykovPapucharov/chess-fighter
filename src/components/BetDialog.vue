@@ -5,10 +5,11 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
-import ArenaPicker from './ArenaPicker.vue'
 import BoardSettings from './BoardSettings.vue'
 import ModePicker from './ModePicker.vue'
 import { STYLES } from '@/fighter/styles'
+import { ARENAS } from '@/fighter/environments'
+import { locationOf } from '@/engine/locations'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore } from '@/stores/profile'
@@ -29,9 +30,9 @@ const coin = ref('USDT')
 const pct = ref(10)
 const color = ref('w')
 const minutes = ref(3)
-const arena = ref('random')
 const mode = ref('classic')
 const showPreview = ref(false)
+const club = computed(() => locationOf(props.bot?.id || 'pawnee'))
 
 const timeOpts = computed(() => [0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? t('bet.min', { n: v }) : '∞' })))
 const colorOpts = computed(() => [
@@ -44,7 +45,7 @@ const balance = computed(() => wallet.balances[coin.value] || 0)
 const stake = computed(() => wallet.round(coin.value, (balance.value * pct.value) / 100))
 const stakeUsd = computed(() => wallet.usd(coin.value, stake.value))
 const payout = computed(() => (props.bot ? stake.value * props.bot.multiplier : 0))
-const canFight = computed(() => stake.value > 0 && stakeUsd.value >= 0.5 && !battle.isPlaying)
+const canFight = computed(() => stake.value > 0 && stakeUsd.value >= 0.5 && !battle.isPlaying && !!props.bot && profile.isUnlocked(props.bot.id))
 
 watch(
   () => props.modelValue,
@@ -53,7 +54,6 @@ watch(
       coin.value = COIN_KEYS.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), 'USDT')
       pct.value = 10
       minutes.value = profile.state.defaultMinutes ?? 3
-      arena.value = profile.state.arena || 'random'
       mode.value = profile.state.fight?.mode || 'classic'
       // 3D прегледът се пуска след анимацията на диалога (без премигване)
       showPreview.value = false
@@ -66,9 +66,8 @@ function fight() {
   try {
     sfx.unlock()
     profile.state.defaultMinutes = minutes.value
-    profile.state.arena = arena.value
     if (profile.state.fight) profile.state.fight.mode = mode.value
-    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value, arena: arena.value, mode: mode.value })
+    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value, mode: mode.value })
     sfx.coin()
     emit('update:modelValue', false)
     router.push('/battle')
@@ -92,6 +91,10 @@ function fight() {
             <div class="text-muted">{{ $t('bots.' + bot.id)[0] }} · ELO {{ bot.elo }}</div>
             <div class="chip-soft q-mt-sm"><q-icon :name="STYLES[bot.style].icon" size="16px" /> {{ $t('styles.' + bot.style) }}</div>
             <div class="quote q-mt-sm">„{{ $t('bots.' + bot.id)[1] }}“</div>
+            <div class="arena-chip q-mt-sm" :style="{ background: ARENAS[club.arena].css }">
+              <q-icon :name="ARENAS[club.arena].icon" size="16px" />
+              <span>{{ $t('bet.arena') }}: {{ $t('places.' + club.id + '.name') }} · {{ $t('arenas.' + club.arena) }}</span>
+            </div>
           </div>
         </div>
 
@@ -157,11 +160,6 @@ function fight() {
             </section>
 
             <section>
-              <div class="label">{{ $t('bet.arena') }}</div>
-              <ArenaPicker v-model="arena" />
-            </section>
-
-            <section>
               <div class="label">{{ $t('bet.design') }}</div>
               <div class="design-box">
                 <BoardSettings compact />
@@ -193,6 +191,18 @@ function fight() {
 </template>
 
 <style scoped lang="scss">
+.arena-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
 .bet-card {
   width: 1040px;
   max-width: 96vw;

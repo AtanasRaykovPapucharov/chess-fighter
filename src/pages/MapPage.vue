@@ -1,0 +1,318 @@
+<template>
+  <q-page class="page q-pa-md q-pa-md-lg">
+    <h2 class="font-display title">{{ $t('map.title') }}<span class="gradient-text">.</span></h2>
+    <!-- картата -->
+    <section class="map-section q-mb-lg">
+      <div class="row items-end q-mb-sm">
+        <div class="col">
+          <div class="text-muted">{{ $t('map.sub') }}</div>
+        </div>
+        <div class="chip-soft">
+          <q-icon :name="allBeaten ? 'workspace_premium' : 'flag'" color="warning" />
+          {{ allBeaten ? $t('map.champion') : $t('map.progress', { n: beatenCount, total: BOTS.length }) }}
+        </div>
+      </div>
+      <WorldMap :selected="selLoc" @select="selLoc = $event" />
+    </section>
+
+    <!-- избраният клуб -->
+    <transition name="page" mode="out-in">
+      <section v-if="loc" :key="loc.id" class="club glass q-pa-lg" :style="{ '--lc': loc.color }">
+        <div class="row items-center q-mb-md no-wrap">
+          <div class="club-icon">
+            <svg viewBox="-80 -135 160 145" width="70" height="64"><BuildingArt :type="loc.id" /></svg>
+          </div>
+          <div class="q-ml-md col">
+            <div class="font-display club-name">{{ $t('places.' + loc.id + '.name') }}</div>
+            <div class="text-muted">{{ $t('places.' + loc.id + '.desc') }}</div>
+            <div class="arena-chip q-mt-xs" :style="{ background: ARENAS[loc.arena].css }">
+              <q-icon :name="ARENAS[loc.arena].icon" size="14px" /> {{ $t('bet.arena') }}: {{ $t('arenas.' + loc.arena) }}
+            </div>
+          </div>
+          <div v-if="loc.bots.length > 1" class="chip-soft gt-xs">{{ $t('map.choose') }}</div>
+        </div>
+        <div class="bots">
+          <div
+            v-for="b in clubBots"
+            :key="b.id"
+            class="bot-card glass"
+            :class="{ locked: !profile.isUnlocked(b.id) }"
+            :style="{ '--c': b.colors.band, '--p': b.colors.primary }"
+            :data-bot="b.id"
+            tabindex="0"
+            @click="open(b)"
+            @keyup.enter="open(b)"
+          >
+            <div class="glow" />
+            <div v-if="profile.isBeaten(b.id)" class="beaten-badge"><q-icon name="check_circle" /> {{ $t('map.beaten') }}</div>
+            <div class="row items-center no-wrap q-mb-md">
+              <BotAvatar :colors="b.colors" :fstyle="b.style" :look="b.look" :size="62" />
+              <div class="q-ml-md">
+                <div class="font-display name">{{ $t('botNames.' + b.id) }}</div>
+                <div class="text-muted">{{ $t('bots.' + b.id)[0] }}</div>
+              </div>
+            </div>
+            <div class="row items-center justify-between q-mb-sm">
+              <div class="diff">
+                <span v-for="i in 5" :key="i" class="pip" :class="{ on: i <= b.difficulty }" />
+              </div>
+              <div class="row q-gutter-xs no-wrap">
+                <div class="chip-soft style-chip"><q-icon :name="STYLES[b.style].icon" size="15px" /> {{ $t('styles.' + b.style) }}</div>
+                <div class="chip-soft">ELO {{ b.elo }}</div>
+              </div>
+            </div>
+            <div class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
+            <div class="row items-center justify-between q-mt-md">
+              <div>
+                <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
+                <div class="font-display mult">×{{ b.multiplier }}</div>
+              </div>
+              <q-btn v-if="profile.isUnlocked(b.id)" rounded unelevated no-caps class="go" icon-right="arrow_forward" :label="profile.isBeaten(b.id) ? $t('map.rematch') : $t('map.fight')" />
+              <div v-else class="lock-note"><q-icon name="lock" /> {{ lockHint(b) }}</div>
+            </div>
+            <div v-if="!profile.isUnlocked(b.id)" class="lock-veil"><q-icon name="lock" size="26px" /></div>
+          </div>
+        </div>
+      </section>
+    </transition>
+
+    <BetDialog v-model="dialog" :bot="selected" />
+  </q-page>
+</template>
+
+<script setup>
+/** Картата "Пътят на бойеца": клубове, отключване и избор на противник */
+import { ref, computed } from 'vue'
+import { useQuasar } from 'quasar'
+import BotAvatar from '@/components/BotAvatar.vue'
+import WorldMap from '@/components/WorldMap.vue'
+import BuildingArt from '@/components/BuildingArt.vue'
+import BetDialog from '@/components/BetDialog.vue'
+import { STYLES } from '@/fighter/styles'
+import { ARENAS } from '@/fighter/environments'
+import { BOTS } from '@/engine/bots'
+import { LOCATIONS, locationOf, locationBots } from '@/engine/locations'
+import { useProfileStore } from '@/stores/profile'
+import { t } from '@/i18n'
+import { sfx } from '@/fighter/sfx'
+
+defineOptions({ name: 'MapPage' })
+
+const $q = useQuasar()
+const profile = useProfileStore()
+const dialog = ref(false)
+const selected = ref(null)
+// по подразбиране – клубът на последния отключен противник
+const selLoc = ref(locationOf(BOTS[profile.unlockedIndex].id).id)
+const loc = computed(() => LOCATIONS.find((l) => l.id === selLoc.value))
+const clubBots = computed(() => (loc.value ? locationBots(loc.value) : []))
+const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).length)
+const allBeaten = computed(() => beatenCount.value === BOTS.length)
+
+function lockHint(b) {
+  const prev = BOTS[BOTS.indexOf(b) - 1]
+  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locationOf(b.id).id + '.name') }) : ''
+}
+
+function open(b) {
+  if (!profile.isUnlocked(b.id)) {
+    sfx.ui()
+    $q.notify({ icon: 'lock', color: 'grey-9', message: lockHint(b) })
+    return
+  }
+  selected.value = b
+  dialog.value = true
+}
+</script>
+
+<style scoped lang="scss">
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.title {
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 800;
+  margin: 6px 0 14px;
+  line-height: 1.1;
+}
+.resume {
+  border-color: rgba(255, 138, 122, 0.35);
+  background: linear-gradient(110deg, rgba(255, 138, 122, 0.12), rgba(139, 124, 255, 0.08));
+}
+.club-line {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  margin-bottom: 6px;
+}
+.arena-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.club {
+  margin-bottom: 8px;
+  border-color: color-mix(in srgb, var(--lc) 30%, rgba(255, 255, 255, 0.08));
+}
+.club-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 76px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--lc) 30%, transparent), rgba(255, 255, 255, 0.03));
+}
+.club-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.beaten-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #10112a;
+  background: #4fe3c1;
+  z-index: 1;
+}
+.bot-card.locked {
+  cursor: not-allowed;
+  filter: grayscale(0.9);
+  opacity: 0.7;
+  &:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+.lock-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start end;
+  padding: 16px;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(12, 10, 30, 0.35);
+  pointer-events: none;
+}
+.lock-note {
+  max-width: 62%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  text-align: right;
+}
+.bots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 18px;
+}
+.bot-card {
+  position: relative;
+  padding: 22px;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+  outline: none;
+  &:hover,
+  &:focus-visible {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--c), transparent 40%);
+    box-shadow: 0 24px 50px -24px var(--c);
+    .go {
+      background: var(--c);
+      color: #10112a;
+    }
+  }
+  .glow {
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--c), transparent 65%), transparent 70%);
+    pointer-events: none;
+  }
+}
+.name {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.diff {
+  display: flex;
+  gap: 5px;
+}
+.style-chip {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+}
+.pip {
+  width: 18px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  &.on {
+    background: var(--c);
+    box-shadow: 0 0 8px var(--c);
+  }
+}
+.quote {
+  font-style: italic;
+  font-size: 0.88rem;
+  color: #d4d0fa;
+  min-height: 2.6em;
+}
+.mult {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--cf-secondary);
+}
+.go {
+  background: rgba(255, 255, 255, 0.08);
+  transition: all 0.2s;
+}
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.how-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  .piece {
+    font-size: 2rem;
+    width: 40px;
+    text-align: center;
+    color: #cfc8ff;
+  }
+}
+.qual-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #10112a;
+  font-weight: 800;
+  font-size: 0.75rem;
+}
+</style>

@@ -11,6 +11,7 @@ const routes = [
     meta: { auth: true },
     children: [
       { path: '', name: 'lobby', component: () => import('@/pages/LobbyPage.vue') },
+      { path: 'map', name: 'map', component: () => import('@/pages/MapPage.vue') },
       { path: 'battle', name: 'battle', component: () => import('@/pages/BattlePage.vue') },
       { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
       { path: 'profile', name: 'profile', component: () => import('@/pages/ProfilePage.vue') },

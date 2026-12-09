@@ -75,10 +75,10 @@ export const BOTS = [
     colors: { primary: '#fafafa', secondary: '#ffffff', skin: '#f2c9a5', band: '#151515', hair: '#2a2a2a' },
   },
   {
-    id: 'whiteninja',
-    look: { brows: 'calm', build: 'slim' },
-    name: 'White Ninja',
-    style: 'ninja',
+    id: 'ironqueen',
+    look: { hair: 'ponytail', brows: 'neutral', build: 'slim', height: 'tall' },
+    name: 'Iron Queen',
+    style: 'kungfu',
     elo: 1750,
     depth: 4,
     timeMs: 1400,
@@ -86,13 +86,13 @@ export const BOTS = [
     blunderRate: 0,
     multiplier: 3.6,
     difficulty: 4,
-    colors: { primary: '#eef0f8', secondary: '#ffffff', skin: '#f0c7a3', band: '#2aa8ff', hair: '#2b2040' },
+    colors: { primary: '#ff3d6e', secondary: '#ffe08a', skin: '#e8b996', band: '#ffcf4a', hair: '#1b1410' },
   },
   {
-    id: 'ironqueen',
-    look: { hair: 'ponytail', brows: 'neutral', build: 'slim', height: 'tall' },
-    name: 'Iron Queen',
-    style: 'kungfu',
+    id: 'whiteninja',
+    look: { brows: 'calm', build: 'slim' },
+    name: 'White Ninja',
+    style: 'ninja',
     elo: 1900,
     depth: 5,
     timeMs: 1800,
@@ -100,7 +100,7 @@ export const BOTS = [
     blunderRate: 0,
     multiplier: 4,
     difficulty: 4,
-    colors: { primary: '#ff3d6e', secondary: '#ffe08a', skin: '#e8b996', band: '#ffcf4a', hair: '#1b1410' },
+    colors: { primary: '#eef0f8', secondary: '#ffffff', skin: '#f0c7a3', band: '#2aa8ff', hair: '#2b2040' },
   },
   {
     id: 'blackninja',
@@ -119,3 +119,6 @@ export const BOTS = [
 ]
 
 export const getBot = (id) => BOTS.find((b) => b.id === id) || BOTS[0]
+
+/** Поредността на отключване (= реда в BOTS) */
+export const botIndex = (id) => BOTS.findIndex((b) => b.id === id)

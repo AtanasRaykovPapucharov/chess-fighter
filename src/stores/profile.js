@@ -2,6 +2,7 @@
 import { defineStore, acceptHMRUpdate } from 'pinia'
 import { computed } from 'vue'
 import { perUserState } from './perUser'
+import { BOTS, botIndex } from '@/engine/bots'
 
 export const FIGHTER_PALETTE = {
   primary: ['#4fe3c1', '#8b7cff', '#ff8a7a', '#ffc857', '#7ab8ff', '#ff6b8b', '#f4f1ff', '#2f2d5c'],
@@ -36,6 +37,8 @@ const defaults = () => ({
   look: { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' },
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
+  beaten: null, // победени противници (остават отключени завинаги)
+  mapSeen: null, // до кой противник е стигнал маркерът на картата (за анимацията на пътуването)
 })
 
 export const useProfileStore = defineStore('profile', () => {
@@ -43,6 +46,40 @@ export const useProfileStore = defineStore('profile', () => {
   // миграция на стари профили (без настройки на дъската)
   if (!state.value.board) state.value.board = defaults().board
   state.value.fight = { ...DEFAULT_FIGHT, ...(state.value.fight || {}) }
+  // миграция (за всеки потребител при зареждане): старите победи от историята отключват противниците
+  function ensureProgress() {
+    if (Array.isArray(state.value.beaten)) return
+    state.value.beaten = [...new Set((state.value.history || []).filter((g) => g.result === 'win').map((g) => g.botId))]
+    state.value.mapSeen = frontier()
+  }
+
+  /** Противникът е отключен: първият, вече победен, или предишният е победен */
+  function isUnlocked(id) {
+    ensureProgress()
+    const i = botIndex(id)
+    if (i <= 0) return true
+    const beaten = state.value.beaten || []
+    return beaten.includes(id) || beaten.includes(BOTS[i - 1].id)
+  }
+  function isBeaten(id) {
+    ensureProgress()
+    return (state.value.beaten || []).includes(id)
+  }
+  /** Индекс на последния отключен противник */
+  function frontier() {
+    let k = 0
+    BOTS.forEach((b, i) => {
+      if (isUnlocked(b.id)) k = i
+    })
+    return k
+  }
+  /** Отбелязва победа; връща id на новоотключения противник (ако има) */
+  function markBeaten(id) {
+    const before = frontier()
+    if (!isBeaten(id)) state.value.beaten.push(id)
+    const after = frontier()
+    return after > before ? BOTS[after].id : null
+  }
 
   const winRate = computed(() => (state.value.stats.games ? Math.round((state.value.stats.wins / state.value.stats.games) * 100) : 0))
   const level = computed(() => 1 + Math.floor(Math.sqrt(state.value.stats.wins * 3 + state.value.stats.games)))
@@ -65,7 +102,9 @@ export const useProfileStore = defineStore('profile', () => {
     if (state.value.history.length > 50) state.value.history.length = 50
   }
 
-  return { state, winRate, level, recordGame }
+  const unlockedIndex = computed(() => frontier())
+
+  return { state, winRate, level, recordGame, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))

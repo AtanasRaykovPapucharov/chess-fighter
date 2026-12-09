@@ -34,11 +34,6 @@
       </section>
 
       <section class="glass q-pa-lg">
-        <div class="section-title q-mb-md">{{ $t('settings.arena') }}</div>
-        <ArenaPicker v-model="profile.state.arena" />
-      </section>
-
-      <section class="glass q-pa-lg">
         <div class="section-title q-mb-md">{{ $t('settings.battle') }}</div>
         <div class="label">{{ $t('settings.clock') }}</div>
         <q-btn-toggle
@@ -66,7 +61,6 @@
 <script setup>
 import { computed } from 'vue'
 import BoardSettings from '@/components/BoardSettings.vue'
-import ArenaPicker from '@/components/ArenaPicker.vue'
 import SoundSettings from '@/components/SoundSettings.vue'
 import FightSettings from '@/components/FightSettings.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
