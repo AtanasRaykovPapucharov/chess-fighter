@@ -60,6 +60,7 @@ export default {
     active: 'You already have an active battle.',
     nameMismatch: "The name doesn't match.",
     locked: 'This opponent is still locked. Beat the previous one!',
+    betLimit: 'Your record against this opponent is +3 – betting is closed.',
   },
   lobby: {
     hello: 'Hi, {name} 👋',
@@ -100,6 +101,12 @@ export default {
     finishFirst: 'Finish your active battle first.',
     fight: 'FIGHT!',
     mode: 'Fight mode',
+    record: 'Record: {w} wins · {l} losses · {d} draws',
+    limitInfo: 'You can bet while your balance (wins − losses) is below +{n}.',
+    limitReached: 'Your balance is +{n} or more – betting against this opponent is closed. You can still fight a friendly match without a stake.',
+    friendly: 'FRIENDLY FIGHT',
+    friendlyInfo: 'No stake. The result still counts in your record against this opponent.',
+    place: 'Terrain',
   },
   board: {
     board: 'Board',
@@ -114,6 +121,9 @@ export default {
     themes: { lavender: 'Lavender', wood: 'Wood', emerald: 'Emerald', ocean: 'Ocean', candy: 'Candy', sunset: 'Sunset', marble: 'Marble', midnight: 'Midnight' },
     sets: { classic: 'Classic', flat: 'Flat', neon: 'Neon', candy: 'Candy', royal: 'Gold & silver' },
     speeds: { instant: 'Instant', fast: 'Fast', smooth: 'Smooth' },
+    mate: 'CHECKMATE!',
+    mateYou: 'You checkmated {name}',
+    mateBot: '{name} checkmated you',
   },
   arenas: {
     random: 'Random',

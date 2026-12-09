@@ -19,7 +19,7 @@
     <CfDialog
       v-if="loc"
       v-model="clubOpen"
-      :accent="loc.color"
+      :accent="locOpen ? loc.color : '#8a87a8'"
       :width="loc.bots.length > 1 ? 820 : 520"
       :title="$t('places.' + loc.id + '.name')"
       :subtitle="$t('places.' + loc.id + '.desc')"
@@ -27,9 +27,13 @@
     >
       <template #icon>
         <div class="cf-dialog__icon club-icon">
-          <svg viewBox="-80 -135 160 145" width="46" height="42"><BuildingArt :type="loc.id" /></svg>
+          <svg viewBox="-80 -135 160 145" width="46" height="42" :style="locOpen ? null : 'filter: grayscale(1) brightness(.65)'"><BuildingArt :type="loc.id" /></svg>
         </div>
       </template>
+      <div v-if="!locOpen" class="locked-note row items-center no-wrap q-mb-md" data-locked-club>
+        <q-icon name="lock" size="20px" class="q-mr-sm" />
+        <div>{{ lockHint(clubBots[0]) }}</div>
+      </div>
       <div class="row items-center q-mb-md q-gutter-sm">
         <div class="arena-chip" :style="{ background: ARENAS[loc.arena].css }">
           <q-icon :name="ARENAS[loc.arena].icon" size="14px" /> {{ $t('bet.arena') }}: {{ $t('arenas.' + loc.arena) }}
@@ -111,6 +115,7 @@ const selected = ref(null)
 const selLoc = ref(locationOf(BOTS[profile.unlockedIndex].id).id)
 const loc = computed(() => LOCATIONS.find((l) => l.id === selLoc.value))
 const clubBots = computed(() => (loc.value ? locationBots(loc.value) : []))
+const locOpen = computed(() => !!loc.value && loc.value.bots.some((id) => profile.isUnlocked(id)))
 const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).length)
 const allBeaten = computed(() => beatenCount.value === BOTS.length)
 
@@ -157,6 +162,15 @@ function open(b) {
   font-weight: 700;
   color: var(--cf-muted);
   margin-bottom: 6px;
+}
+.locked-note {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #d9d6f2;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
 }
 .arena-chip {
   display: inline-flex;

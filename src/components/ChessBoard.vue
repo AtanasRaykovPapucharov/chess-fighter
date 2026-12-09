@@ -31,6 +31,8 @@ const props = defineProps({
   /** true -> ходът се записва като "премув" (изпълнява се, когато дойде редът ти) */
   premove: Boolean,
   premoveSquares: { type: Object, default: null }, // { from, to }
+  /** Pop-up "Шах и мат!" върху дъската: { title, sub, win } */
+  mate: { type: Object, default: null },
 })
 ensurePieceStyles()
 const themeStyle = computed(() => boardVars(props.theme))
@@ -40,6 +42,11 @@ const emit = defineEmits(['move', 'premove'])
 const board = ref(null)
 // pending = пешката е на последния ред, но фигурата още не е избрана
 // (диалогът може да се затвори и после да се отвори отново с двоен клик)
+const mateHidden = ref(false)
+watch(
+  () => props.mate,
+  () => (mateHidden.value = false),
+)
 const promo = ref({ open: false, pending: false, from: null, to: null, color: 'w' })
 
 function onMoveStart(e) {
@@ -174,6 +181,16 @@ const PROMO = [
       :animation-duration="animMs"
       :coordinates="coords ? 'inside' : 'hidden'"
     />
+    <!-- ШАХ И МАТ -->
+    <transition name="mate-pop">
+      <div v-if="mate && !mateHidden" class="mate-veil" data-mate @click="mateHidden = true">
+        <div class="mate-card" :class="{ win: mate.win, lose: mate.win === false }">
+          <div class="mate-king">♚</div>
+          <div class="mate-title font-display">{{ mate.title }}</div>
+          <div v-if="mate.sub" class="mate-sub">{{ mate.sub }}</div>
+        </div>
+      </div>
+    </transition>
     <transition name="fade">
       <div v-if="promo.pending && !promo.open" class="promo-pending row items-center no-wrap" @dblclick.stop>
         <q-icon name="touch_app" size="18px" class="q-mr-xs" />
@@ -215,6 +232,82 @@ const PROMO = [
   --coords-font-family: 'Manrope', sans-serif;
   --coords-font-size: 0.68rem;
   --inner-border-color: transparent;
+}
+.mate-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 50%, rgba(10, 8, 30, 0.35), rgba(10, 8, 30, 0.65));
+  backdrop-filter: blur(1.5px);
+}
+.mate-card {
+  --mc: #ff6b81;
+  min-width: 58%;
+  padding: 18px 26px 20px;
+  border-radius: 24px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(180deg, #24234f, #1a1a40);
+  border: 1px solid color-mix(in srgb, var(--mc) 55%, transparent);
+  box-shadow:
+    0 30px 70px -25px rgba(0, 0, 0, 0.9),
+    0 0 40px -10px color-mix(in srgb, var(--mc) 60%, transparent);
+  &.win {
+    --mc: #4fe3c1;
+  }
+}
+.mate-king {
+  font-size: 3.4rem;
+  line-height: 1;
+  color: var(--mc);
+  animation: mate-tilt 1.6s ease-in-out 0.3s both;
+}
+.mate-title {
+  margin-top: 6px;
+  font-size: clamp(1.4rem, 3.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--mc);
+}
+.mate-sub {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--cf-muted);
+}
+@keyframes mate-tilt {
+  0% {
+    transform: rotate(0);
+  }
+  40% {
+    transform: rotate(-18deg);
+  }
+  70% {
+    transform: rotate(78deg) translateY(6px);
+  }
+  100% {
+    transform: rotate(90deg) translateY(10px);
+  }
+}
+.mate-pop-enter-active {
+  transition: opacity 0.25s ease;
+  .mate-card {
+    animation: mate-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+}
+.mate-pop-leave-active {
+  transition: opacity 0.2s ease;
+}
+.mate-pop-enter-from,
+.mate-pop-leave-to {
+  opacity: 0;
+}
+@keyframes mate-in {
+  from {
+    transform: scale(0.6);
+  }
 }
 .promo-pending {
   position: absolute;

@@ -78,6 +78,7 @@
             :pieces="boardCfg.pieces"
             :speed="boardCfg.speed"
             :coords="boardCfg.coords"
+            :mate="replayMate"
           />
         </div>
         <div v-if="mobile" class="info-area">
@@ -160,6 +161,12 @@ const replayData = computed(() => {
   return { fens, moves, checks }
 })
 const fens = computed(() => replayData.value.fens)
+// pop-up "Шах и мат!" в края на повторението
+const replayMate = computed(() => {
+  const r = rep.value?.result
+  if (!r || r.reason !== 'checkmate' || idx.value < fens.value.length - 1) return null
+  return { title: t('board.mate'), sub: r.winner === 'player' ? t('board.mateYou', { name: botName.value }) : t('board.mateBot', { name: botName.value }), win: r.winner === 'player' }
+})
 const moves = computed(() => replayData.value.moves)
 const checkSquares = computed(() => replayData.value.checks)
 

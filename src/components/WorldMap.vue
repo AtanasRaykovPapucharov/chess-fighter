@@ -110,14 +110,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 function pick(i) {
   const loc = LOCATIONS[i]
-  if (!states.value[i].open) {
-    // кой трябва да бъде победен, за да се отключи
-    const firstBot = BOTS.findIndex((b) => b.id === loc.bots[0])
-    const prev = BOTS[firstBot - 1]
-    sfx.ui()
-    $q.notify({ icon: 'lock', color: 'grey-9', message: t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + loc.id + '.name') }) })
-    return
-  }
+  // и заключените клубове отварят диалога (със заключени противници)
   sfx.ui()
   emit('select', loc.id)
 }
@@ -293,9 +286,6 @@ const trees = [
   &:hover .art {
     transform: translateY(-4px) scale(1.04);
   }
-  &.locked {
-    cursor: not-allowed;
-  }
 }
 .ping {
   transform-origin: 0 6px;
@@ -338,7 +328,6 @@ const trees = [
   &.locked {
     color: #9c98b8;
     border-color: rgba(255, 255, 255, 0.12);
-    cursor: not-allowed;
   }
   .ok {
     color: #4fe3c1;

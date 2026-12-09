@@ -18,7 +18,14 @@
 
       <!-- ИНФО + ХОДОВЕ -->
       <div v-if="!mobile" class="info-area">
-        <div class="bet glass q-pa-md q-mb-md row items-center no-wrap">
+        <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
+          <q-icon name="handshake" size="32px" color="warning" />
+          <div class="q-ml-md col">
+            <div class="font-display text-weight-bold">{{ $t('bet.friendly') }}</div>
+            <div class="text-caption text-muted">{{ $t('bet.friendlyInfo') }}</div>
+          </div>
+        </div>
+        <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <CoinIcon :coin="a.coin" :size="36" />
           <div class="q-ml-md col">
             <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
@@ -110,6 +117,7 @@
               :pieces="boardCfg.pieces"
               :speed="boardCfg.speed"
               :coords="boardCfg.coords"
+              :mate="mateInfo"
               @move="onPlayerMove"
               @premove="setPremove"
             />
@@ -132,7 +140,14 @@
 
       <!-- ИНФО + ХОДОВЕ -->
       <div v-if="mobile" class="info-area">
-        <div class="bet glass q-pa-md q-mb-md row items-center no-wrap">
+        <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
+          <q-icon name="handshake" size="32px" color="warning" />
+          <div class="q-ml-md col">
+            <div class="font-display text-weight-bold">{{ $t('bet.friendly') }}</div>
+            <div class="text-caption text-muted">{{ $t('bet.friendlyInfo') }}</div>
+          </div>
+        </div>
+        <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <CoinIcon :coin="a.coin" :size="36" />
           <div class="q-ml-md col">
             <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
@@ -171,7 +186,11 @@
           </div>
         </div>
         <div class="payout-box q-mb-md" :class="a.result.result">
-          <template v-if="a.result.result === 'win'">
+          <template v-if="a.friendly">
+            <div class="text-caption">{{ $t('bet.friendly') }}</div>
+            <div class="font-display text-h6">{{ $t('bet.record', profile.recordVs(a.botId)) }}</div>
+          </template>
+          <template v-else-if="a.result.result === 'win'">
             <div class="text-caption">{{ $t('battle.youWin') }}</div>
             <div class="font-display text-h5">+{{ fmtNum(a.result.payout, coinMeta.decimals) }} {{ a.coin }}</div>
             <div class="text-caption">≈ {{ fmtUsd(a.result.payoutUsd) }}</div>
@@ -273,6 +292,13 @@ const modeChip = computed(() => {
   const m = getMode(modeId.value)
   return { name: t('modes.' + modeId.value + '.name'), icon: m.icon, color: m.color }
 })
+// pop-up "Шах и мат!" на дъската
+const mateWinner = ref(null)
+const mateInfo = computed(() => {
+  const w = mateWinner.value || (a.value?.result?.reason === 'checkmate' ? a.value.result.winner : null)
+  if (!w) return null
+  return { title: t('board.mate'), sub: w === 'player' ? t('board.mateYou', { name: botName.value }) : t('board.mateBot', { name: botName.value }), win: w === 'player' }
+})
 const unlockedBot = computed(() => (a.value?.result?.unlocked ? getBot(a.value.result.unlocked) : null))
 const unlockedLoc = computed(() => (unlockedBot.value ? locationOf(unlockedBot.value.id) : null))
 const centerLabel = computed(() => {
@@ -336,7 +362,7 @@ const accuracy = computed(() => {
   return Math.round(mine.reduce((s, e) => s + (ACC[e.quality] ?? 70), 0) / mine.length)
 })
 const dealt = computed(() => (a.value?.log || []).filter((e) => e.side === 'player').reduce((s, e) => s + (e.damage || 0), 0))
-const canRematch = computed(() => a.value && (wallet.balances[a.value.coin] || 0) >= a.value.stake)
+const canRematch = computed(() => a.value && (a.value.friendly || !profile.canBet(a.value.botId) || (wallet.balances[a.value.coin] || 0) >= a.value.stake))
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const arena = () => arenaRef.value?.arena
@@ -467,6 +493,7 @@ async function init() {
   backlog.value = 0
   fightChain = Promise.resolve()
   koDone = false
+  mateWinner.value = null
   badge.value = null
   hint.value = null
   premove.value = null
@@ -728,6 +755,7 @@ function checkEnd() {
   if (game.isCheckmate()) {
     winner = game.turn() === a.value.playerColor ? 'bot' : 'player'
     reason = 'checkmate'
+    mateWinner.value = winner
   } else if (game.isThreefoldRepetition()) reason = 'threefold'
   else if (game.isInsufficientMaterial()) reason = 'insufficient'
   else if (game.isDrawByFiftyMoves()) reason = 'fifty'
@@ -839,12 +867,14 @@ function leave() {
 }
 
 async function rematch() {
-  const { botId, coin, stake, playerColor, minutes, mode } = a.value
+  const { botId, coin, stake, playerColor, minutes, mode, place } = a.value
+  // ако балансът вече е +3 -> реваншът е приятелски
+  const friendly = !!a.value.friendly || !profile.canBet(botId)
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake, minutes, mode, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
-    sfx.coin()
+    battle.start({ botId, coin, stake: friendly ? 0 : stake, friendly, place, minutes, mode, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    if (!friendly) sfx.coin()
     await init()
   } catch (e) {
     $q.notify({ type: 'negative', message: e.message })

@@ -12,6 +12,9 @@ export const FIGHTER_PALETTE = {
   hair: ['#2b2040', '#141414', '#5a3a22', '#a8401e', '#e2bb6a', '#9a9aa8', '#e9e4ff', '#ff6b8b', '#4fe3c1', '#4a7dff'],
 }
 
+/** Залагане е разрешено само ако (победи − загуби) срещу противника е под тази граница */
+export const BET_LIMIT = 3
+
 export const DEFAULT_FIGHT = {
   mode: 'classic',
   speed: 1,
@@ -38,6 +41,7 @@ const defaults = () => ({
   look: { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' },
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
+  records: null, // { botId: { w, l, d } } – баланс на победите срещу всеки противник
   beaten: null, // победени противници (остават отключени завинаги)
   mapSeen: null, // до кой противник е стигнал маркерът на картата (за анимацията на пътуването)
 })
@@ -53,6 +57,26 @@ export const useProfileStore = defineStore('profile', () => {
     state.value.beaten = [...new Set((state.value.history || []).filter((g) => g.result === 'win').map((g) => g.botId))]
     state.value.mapSeen = frontier()
   }
+
+  // ---- баланс срещу всеки противник (залагането е разрешено само при баланс < BET_LIMIT)
+  function ensureRecords() {
+    if (state.value.records && typeof state.value.records === 'object') return
+    const r = {}
+    for (const g of state.value.history || []) {
+      const x = (r[g.botId] ||= { w: 0, l: 0, d: 0 })
+      if (g.result === 'win') x.w++
+      else if (g.result === 'loss') x.l++
+      else x.d++
+    }
+    state.value.records = r
+  }
+  function recordVs(botId) {
+    ensureRecords()
+    const x = state.value.records[botId] || { w: 0, l: 0, d: 0 }
+    return { ...x, net: x.w - x.l }
+  }
+  /** 5:3 -> +2 < 3 -> може; 8:5 -> +3 -> не може */
+  const canBet = (botId) => recordVs(botId).net < BET_LIMIT
 
   /** Противникът е отключен: първият, вече победен, или предишният е победен */
   function isUnlocked(id) {
@@ -99,13 +123,18 @@ export const useProfileStore = defineStore('profile', () => {
     s.blunders += g.blunders || 0
     s.damage += g.damage || 0
     if (g.result === 'win' && ['checkmate', 'ko'].includes(g.reason)) s.knockouts++
+    ensureRecords()
+    const rec = (state.value.records[g.botId] ||= { w: 0, l: 0, d: 0 })
+    if (g.result === 'win') rec.w++
+    else if (g.result === 'loss') rec.l++
+    else rec.d++
     state.value.history.unshift(g)
     if (state.value.history.length > 50) state.value.history.length = 50
   }
 
   const unlockedIndex = computed(() => frontier())
 
-  return { state, winRate, level, recordGame, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
+  return { state, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))

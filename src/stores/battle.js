@@ -10,7 +10,7 @@ import { getBot } from '@/engine/bots'
 import { freshFighterState } from '@/engine/combat'
 import { getFens } from '@/utils/fens'
 import { uid } from '@/utils/format'
-import { arenaOf } from '@/engine/locations'
+import { arenaOf, LOCATIONS } from '@/engine/locations'
 import { MODES } from '@/engine/modes'
 import { t } from '@/i18n'
 
@@ -25,20 +25,31 @@ export const useBattleStore = defineStore('battle', () => {
   const bot = computed(() => (state.value.active ? getBot(state.value.active.botId) : null))
   const isPlaying = computed(() => state.value.active?.status === 'playing')
 
-  function start({ botId, color, coin, stake, minutes = 0, mode = 'classic' }) {
+  /**
+   * friendly: приятелски бой без залог (напр. когато балансът срещу противника е +3 или повече)
+   * place:    терен (клуб) – може да се избира само срещу вече победен противник
+   */
+  function start({ botId, color, coin, stake, minutes = 0, mode = 'classic', friendly = false, place = null }) {
     if (!MODES[mode]) mode = 'classic'
     if (isPlaying.value) throw new Error(t('err.active'))
     if (!profile.isUnlocked(botId)) throw new Error(t('err.locked'))
+    if (!friendly && !profile.canBet(botId)) throw new Error(t('err.betLimit'))
+    let arenaId = arenaOf(botId) // всяка арена е свързана с клуба на противника
+    if (place && profile.isBeaten(botId)) {
+      const loc = LOCATIONS.find((l) => l.id === place)
+      if (loc && loc.bots.some((id) => profile.isUnlocked(id))) arenaId = loc.arena
+    }
     const b = getBot(botId)
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
     const id = uid()
-    const locked = wallet.placeBet(coin, stake, id, 'tx.betVs', { bot: b.name, botId: b.id })
+    const locked = friendly ? 0 : wallet.placeBet(coin, stake, id, 'tx.betVs', { bot: b.name, botId: b.id })
     state.value.active = {
       id,
       botId,
       playerColor,
       coin,
       stake: locked,
+      friendly,
       stakeUsd: wallet.usd(coin, locked),
       multiplier: b.multiplier,
       startedAt: Date.now(),
@@ -57,7 +68,8 @@ export const useBattleStore = defineStore('battle', () => {
       // шахматен часовник (ms за всеки играч); null = без часовник
       clock: minutes ? { initial: minutes * 60000, w: minutes * 60000, b: minutes * 60000 } : null,
       minutes: minutes || 0,
-      arenaId: arenaOf(botId), // всяка арена е свързана с клуба на противника
+      arenaId,
+      place: place || null,
     }
     return state.value.active
   }
@@ -104,7 +116,9 @@ export const useBattleStore = defineStore('battle', () => {
     if (!a || a.status !== 'playing') return a?.result
     const result = winner === 'player' ? 'win' : winner === 'bot' ? 'loss' : 'draw'
     const b = getBot(a.botId)
-    const payout = wallet.settle({
+    const payout = a.friendly
+      ? 0
+      : wallet.settle({
       coin: a.coin,
       stake: a.stake,
       multiplier: a.multiplier,

@@ -7,12 +7,13 @@ import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
 import BoardSettings from './BoardSettings.vue'
 import ModePicker from './ModePicker.vue'
+import BuildingArt from './BuildingArt.vue'
 import { STYLES } from '@/fighter/styles'
 import { ARENAS } from '@/fighter/environments'
-import { locationOf } from '@/engine/locations'
+import { locationOf, LOCATIONS } from '@/engine/locations'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
-import { useProfileStore } from '@/stores/profile'
+import { useProfileStore, BET_LIMIT } from '@/stores/profile'
 import { fmtUsd, fmtNum } from '@/utils/format'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
@@ -32,7 +33,15 @@ const color = ref('w')
 const minutes = ref(3)
 const mode = ref('classic')
 const showPreview = ref(false)
-const club = computed(() => locationOf(props.bot?.id || 'pawnee'))
+const home = computed(() => locationOf(props.bot?.id || 'pawnee'))
+// терен: срещу вече победен противник може да се избере всеки отключен клуб
+const place = ref(null)
+const canPickPlace = computed(() => !!props.bot && profile.isBeaten(props.bot.id))
+const placeOpen = (l) => l.bots.some((id) => profile.isUnlocked(id))
+const club = computed(() => (canPickPlace.value && place.value ? LOCATIONS.find((l) => l.id === place.value) : home.value))
+// баланс срещу противника
+const record = computed(() => (props.bot ? profile.recordVs(props.bot.id) : { w: 0, l: 0, d: 0, net: 0 }))
+const friendly = computed(() => !!props.bot && !profile.canBet(props.bot.id))
 
 const timeOpts = computed(() => [0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? t('bet.min', { n: v }) : '∞' })))
 const colorOpts = computed(() => [
@@ -45,7 +54,9 @@ const balance = computed(() => wallet.balances[coin.value] || 0)
 const stake = computed(() => wallet.round(coin.value, (balance.value * pct.value) / 100))
 const stakeUsd = computed(() => wallet.usd(coin.value, stake.value))
 const payout = computed(() => (props.bot ? stake.value * props.bot.multiplier : 0))
-const canFight = computed(() => stake.value > 0 && stakeUsd.value >= 0.5 && !battle.isPlaying && !!props.bot && profile.isUnlocked(props.bot.id))
+const canFight = computed(
+  () => !battle.isPlaying && !!props.bot && profile.isUnlocked(props.bot.id) && (friendly.value || (stake.value > 0 && stakeUsd.value >= 0.5)),
+)
 
 watch(
   () => props.modelValue,
@@ -55,6 +66,7 @@ watch(
       pct.value = 10
       minutes.value = profile.state.defaultMinutes ?? 3
       mode.value = profile.state.fight?.mode || 'classic'
+      place.value = home.value.id
       // 3D прегледът се пуска след анимацията на диалога (без премигване)
       showPreview.value = false
       setTimeout(() => (showPreview.value = true), 280)
@@ -67,8 +79,17 @@ function fight() {
     sfx.unlock()
     profile.state.defaultMinutes = minutes.value
     if (profile.state.fight) profile.state.fight.mode = mode.value
-    battle.start({ botId: props.bot.id, color: color.value, coin: coin.value, stake: stake.value, minutes: minutes.value, mode: mode.value })
-    sfx.coin()
+    battle.start({
+      botId: props.bot.id,
+      color: color.value,
+      coin: coin.value,
+      stake: friendly.value ? 0 : stake.value,
+      friendly: friendly.value,
+      place: canPickPlace.value ? place.value : null,
+      minutes: minutes.value,
+      mode: mode.value,
+    })
+    if (!friendly.value) sfx.coin()
     emit('update:modelValue', false)
     router.push('/battle')
   } catch (e) {
@@ -111,6 +132,16 @@ function fight() {
 
           <div class="form-scroll">
             <section>
+              <div class="record row items-center no-wrap" :class="{ stop: friendly }" data-record>
+                <q-icon :name="friendly ? 'block' : 'scoreboard'" size="20px" class="q-mr-sm" />
+                <div class="col">
+                  <div class="text-weight-bold">{{ $t('bet.record', { w: record.w, l: record.l, d: record.d }) }} <span class="net">({{ record.net > 0 ? '+' : '' }}{{ record.net }})</span></div>
+                  <div class="text-caption">{{ friendly ? $t('bet.limitReached', { n: BET_LIMIT }) : $t('bet.limitInfo', { n: BET_LIMIT }) }}</div>
+                </div>
+              </div>
+            </section>
+
+            <section v-if="!friendly">
               <div class="label">{{ $t('bet.coin') }}</div>
               <div class="coins">
                 <button v-for="k in COIN_KEYS" :key="k" type="button" class="coin-opt" :class="{ active: coin === k }" @click="coin = k">
@@ -123,7 +154,7 @@ function fight() {
               </div>
             </section>
 
-            <section>
+            <section v-if="!friendly">
               <div class="row justify-between label">
                 <span>{{ $t('bet.amount') }}</span>
                 <span>{{ $t('bet.ofBalance', { n: pct }) }}</span>
@@ -157,6 +188,30 @@ function fight() {
               </div>
             </section>
 
+            <section v-if="canPickPlace">
+              <div class="row justify-between label">
+                <span>{{ $t('bet.place') }}</span>
+                <span>{{ $t('arenas.' + club.arena) }}</span>
+              </div>
+              <div class="places">
+                <button
+                  v-for="l in LOCATIONS"
+                  :key="l.id"
+                  type="button"
+                  class="place"
+                  :class="{ active: place === l.id, locked: !placeOpen(l) }"
+                  :style="{ '--lc': l.color }"
+                  :disabled="!placeOpen(l)"
+                  :data-place="l.id"
+                  @click="place = l.id"
+                >
+                  <svg viewBox="-80 -135 160 145" width="54" height="48" :style="placeOpen(l) ? null : 'filter: grayscale(1) brightness(.6)'"><BuildingArt :type="l.id" /></svg>
+                  <span class="pname">{{ $t('places.' + l.id + '.name') }}</span>
+                  <q-icon v-if="!placeOpen(l)" name="lock" size="14px" class="plock" />
+                </button>
+              </div>
+            </section>
+
             <section>
               <div class="label">{{ $t('bet.mode') }}</div>
               <ModePicker v-model="mode" dense />
@@ -172,7 +227,11 @@ function fight() {
 
           <!-- винаги видим долен панел -->
           <div class="form-foot">
-            <div class="payout row items-center justify-between no-wrap q-mb-sm">
+            <div v-if="friendly" class="payout friendly row items-center no-wrap q-mb-sm">
+              <q-icon name="handshake" size="22px" class="q-mr-sm" />
+              <div class="text-caption">{{ $t('bet.friendlyInfo') }}</div>
+            </div>
+            <div v-else class="payout row items-center justify-between no-wrap q-mb-sm">
               <div>
                 <div class="text-caption text-muted">{{ $t('bet.onWin', { m: bot.multiplier }) }}</div>
                 <div class="font-display text-positive text-weight-bold">+{{ fmtNum(payout, COINS[coin].decimals) }} {{ coin }}</div>
@@ -184,7 +243,7 @@ function fight() {
             </div>
             <div v-if="battle.isPlaying" class="text-warning text-caption q-mb-xs">{{ $t('bet.finishFirst') }}</div>
             <q-btn class="cf-btn btn-glow full-width" size="lg" unelevated no-caps :disable="!canFight" @click="fight">
-              <q-icon name="sports_kabaddi" class="q-mr-sm" /> {{ $t('bet.fight') }}
+              <q-icon :name="friendly ? 'handshake' : 'sports_kabaddi'" class="q-mr-sm" /> {{ friendly ? $t('bet.friendly') : $t('bet.fight') }}
             </q-btn>
           </div>
         </div>
@@ -194,6 +253,78 @@ function fight() {
 </template>
 
 <style scoped lang="scss">
+.record {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(139, 124, 255, 0.08);
+  border: 1px solid rgba(139, 124, 255, 0.25);
+  .net {
+    color: #4fe3c1;
+  }
+  .text-caption {
+    color: var(--cf-muted);
+  }
+  &.stop {
+    background: rgba(255, 211, 110, 0.08);
+    border-color: rgba(255, 211, 110, 0.4);
+    .q-icon,
+    .net {
+      color: #ffd36e;
+    }
+  }
+}
+.payout.friendly {
+  background: rgba(255, 211, 110, 0.07);
+  border-color: rgba(255, 211, 110, 0.3);
+  color: #ffe6a8;
+}
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.place {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.15s;
+  &:hover:not(.locked) {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.07);
+  }
+  &.active {
+    background: color-mix(in srgb, var(--lc) 15%, rgba(255, 255, 255, 0.03));
+    border-color: color-mix(in srgb, var(--lc) 70%, transparent);
+  }
+  &.locked {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+.pname {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.15;
+}
+.plock {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: var(--cf-muted);
+}
 .arena-chip {
   display: inline-flex;
   align-items: center;

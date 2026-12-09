@@ -5,6 +5,11 @@ export const fmtUsd = (v, digits = 2) => {
   return (v < 0 ? '−$' : '$') + n
 }
 
+export const fmtEur = (v, digits = 2) => {
+  const n = new Intl.NumberFormat(numLocale.value, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Math.abs(v || 0))
+  return (v < 0 ? '−€' : '€') + n
+}
+
 export const fmtNum = (v, digits = 4) =>
   new Intl.NumberFormat(numLocale.value, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(v || 0)
 

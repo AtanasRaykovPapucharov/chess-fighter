@@ -4,12 +4,14 @@
       <div class="col-12 col-md">
         <div class="text-muted text-weight-bold">{{ $t('wallet.virtual') }}</div>
         <h2 class="font-display title">{{ fmtUsd(wallet.totalUsd) }}</h2>
+        <div class="font-display eur-total q-mb-sm">≈ {{ fmtEur(wallet.toEur(wallet.totalUsd)) }}</div>
         <div class="row items-center q-gutter-sm">
           <span class="live chip-soft" :class="wallet.priceSource">
             <span class="dot" />
             {{ $t('live.' + wallet.priceSource) }}
           </span>
           <span v-if="wallet.pricesUpdatedAt" class="text-caption text-muted">{{ $t('live.updated', { t: updatedText }) }}</span>
+          <span class="chip-soft eur-rate" data-eur-rate>1 EUR = {{ fmtUsd(wallet.eurUsd, 4) }}</span>
         </div>
         <div class="text-muted text-caption q-mt-xs">{{ $t('live.disclaimer') }}</div>
       </div>
@@ -33,7 +35,7 @@
           <CoinIcon :coin="k" :size="40" />
           <div class="q-ml-md col">
             <div class="text-weight-bold">{{ COINS[k].name }}</div>
-            <div class="text-caption text-muted">{{ fmtUsd(wallet.prices[k], k === 'USDT' ? 4 : 2) }}</div>
+            <div class="text-caption text-muted" data-price>{{ fmtUsd(wallet.prices[k], k === 'USDT' ? 4 : 2) }} · {{ fmtEur(wallet.toEur(wallet.prices[k]), k === 'USDT' ? 4 : 2) }}</div>
           </div>
           <div class="change" :class="change(k) >= 0 ? 'up' : 'down'">
             {{ change(k) >= 0 ? '▲' : '▼' }} {{ Math.abs(change(k)).toFixed(2) }}%
@@ -42,7 +44,7 @@
         </div>
         <SparkLine class="q-my-md" :data="wallet.history[k]" :color="COINS[k].color" />
         <div class="font-display amount">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }} <span class="sym">{{ k }}</span></div>
-        <div class="text-muted">≈ {{ fmtUsd(wallet.usd(k, wallet.balances[k])) }}</div>
+        <div class="text-muted">≈ {{ fmtUsd(wallet.usd(k, wallet.balances[k])) }} · {{ fmtEur(wallet.eur(k, wallet.balances[k])) }}</div>
         <div class="share q-mt-sm">
           <div class="share-fill" :style="{ width: share(k) + '%' }" />
         </div>
@@ -95,7 +97,7 @@ import { useQuasar } from 'quasar'
 import CoinIcon from '@/components/CoinIcon.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
-import { fmtUsd, fmtNum, fmtDate } from '@/utils/format'
+import { fmtUsd, fmtEur, fmtNum, fmtDate } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
 import { t } from '@/i18n'
 
@@ -148,6 +150,15 @@ function claim() {
 </script>
 
 <style scoped lang="scss">
+.eur-total {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--cf-muted);
+  margin-top: -4px;
+}
+.eur-rate {
+  font-size: 0.74rem;
+}
 .page {
   max-width: 1440px;
   margin: 0 auto;

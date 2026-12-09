@@ -7,6 +7,8 @@
  *   3. CoinGecko REST                   – на всеки 30 сек, ако Binance е недостъпен (напр. гео-блок)
  *   4. Симулация                        – ако няма интернет
  * Графиките се зареждат с 1-минутни свещи (klines) от последния час.
+ *
+ * Курс EUR/USD: Binance (EURUSDT) -> CoinGecko (usd/eur) -> Frankfurter (ЕЦБ, безплатно, без ключ).
  */
 import { reactive } from 'vue'
 
@@ -27,7 +29,15 @@ export const market = reactive({
   history: Object.fromEntries(KEYS.map((k) => [k, []])),
   source: 'connecting', // binance | binanceRest | coingecko | sim | connecting
   updatedAt: 0,
+  eurUsd: 1.16, // колко USD е 1 EUR (резервна стойност до първите данни)
+  eurSource: 'fallback', // binance | coingecko | ecb | fallback
 })
+
+function setEur(usdPerEur, source) {
+  if (!(usdPerEur > 0.5 && usdPerEur < 2)) return
+  market.eurUsd = usdPerEur
+  market.eurSource = source
+}
 
 let started = false
 let ws = null
@@ -97,7 +107,7 @@ async function loadHistory() {
 
 // ---------------------------------------------------------------- 1) WebSocket
 function connectWs() {
-  const streams = [...KEYS.filter((k) => COINS_META[k].pair).map((k) => COINS_META[k].pair.toLowerCase() + '@miniTicker'), 'usdcusdt@miniTicker']
+  const streams = [...KEYS.filter((k) => COINS_META[k].pair).map((k) => COINS_META[k].pair.toLowerCase() + '@miniTicker'), 'usdcusdt@miniTicker', 'eurusdt@miniTicker']
   const url = `${WS_HOSTS[wsHost % WS_HOSTS.length]}?streams=${streams.join('/')}`
   let opened = false
   try {
@@ -121,6 +131,7 @@ function connectWs() {
       const o = +d.o
       const change = o ? ((c - o) / o) * 100 : 0
       if (d.s === 'USDCUSDT') setPrice('USDT', c ? 1 / c : 1, -change)
+      else if (d.s === 'EURUSDT') setEur(c * (market.prices.USDT || 1), 'binance')
       else {
         const coin = KEYS.find((k) => COINS_META[k].pair === d.s)
         if (coin) setPrice(coin, c, change)
@@ -144,12 +155,13 @@ function connectWs() {
 
 // ---------------------------------------------------------------- 2) Binance REST
 async function pollBinance() {
-  const symbols = encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'USDCUSDT']))
+  const symbols = encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'USDCUSDT', 'EURUSDT']))
   const list = await binance(`/api/v3/ticker/24hr?symbols=${symbols}`)
   for (const t of list) {
     const price = +t.lastPrice
     const ch = +t.priceChangePercent
     if (t.symbol === 'USDCUSDT') setPrice('USDT', price ? 1 / price : 1, -ch)
+    else if (t.symbol === 'EURUSDT') setEur(price * (market.prices.USDT || 1), 'binance')
     else {
       const coin = KEYS.find((k) => COINS_META[k].pair === t.symbol)
       if (coin) setPrice(coin, price, ch)
@@ -160,11 +172,13 @@ async function pollBinance() {
 // ---------------------------------------------------------------- 3) CoinGecko
 async function pollGecko() {
   const ids = KEYS.map((k) => COINS_META[k].gecko).join(',')
-  const d = await fetchJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`)
+  const d = await fetchJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd,eur&include_24hr_change=true`)
   for (const k of KEYS) {
     const x = d[COINS_META[k].gecko]
     if (x) setPrice(k, x.usd, x.usd_24h_change)
   }
+  const btc = d.bitcoin
+  if (btc?.usd && btc?.eur) setEur(btc.usd / btc.eur, 'coingecko')
 }
 
 function stopPolling() {
@@ -209,9 +223,18 @@ function startSim() {
   }, 4000)
 }
 
+// ---------------------------------------------------------------- EUR от ЕЦБ (Frankfurter)
+async function pollEcb() {
+  if (market.eurSource === 'binance') return
+  const d = await fetchJson('https://api.frankfurter.app/latest?from=EUR&to=USD')
+  if (d?.rates?.USD) setEur(+d.rates.USD, 'ecb')
+}
+
 export async function startPriceFeed() {
   if (started || typeof window === 'undefined') return
   started = true
+  pollEcb().catch(() => {})
+  setInterval(() => pollEcb().catch(() => {}), 10 * 60 * 1000)
   try {
     await loadHistory()
     market.source = 'binanceRest'

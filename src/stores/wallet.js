@@ -36,6 +36,10 @@ export const useWalletStore = defineStore('wallet', () => {
   const pricesUpdatedAt = computed(() => market.updatedAt)
 
   const usd = (coin, amount) => (amount || 0) * (prices.value[coin] || 0)
+  // EUR: курсът идва от Binance (EURUSDT), CoinGecko или ЕЦБ (services/prices.js)
+  const eurUsd = computed(() => market.eurUsd || 1.16)
+  const toEur = (usdValue) => (usdValue || 0) / eurUsd.value
+  const eur = (coin, amount) => toEur(usd(coin, amount))
   const balances = computed(() => state.value.balances)
   const transactions = computed(() => state.value.transactions)
   const totalUsd = computed(() => COIN_KEYS.reduce((s, k) => s + usd(k, state.value.balances[k]), 0))
@@ -77,7 +81,7 @@ export const useWalletStore = defineStore('wallet', () => {
     addTx({ type: 'faucet', coin: 'ALL', amount: 0, noteKey: 'tx.faucet' })
   }
 
-  return { state, prices, history, change24, priceSource, pricesUpdatedAt, balances, transactions, totalUsd, faucetReadyIn, usd, round, placeBet, settle, claimFaucet }
+  return { state, eurUsd, toEur, eur, prices, history, change24, priceSource, pricesUpdatedAt, balances, transactions, totalUsd, faucetReadyIn, usd, round, placeBet, settle, claimFaucet }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useWalletStore, import.meta.hot))
