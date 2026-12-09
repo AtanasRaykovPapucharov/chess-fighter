@@ -116,6 +116,22 @@ export const BOTS = [
     difficulty: 5,
     colors: { primary: '#1b1b22', secondary: '#2a2a35', skin: '#e8b996', band: '#d01f3c', hair: '#111111' },
   },
+  {
+    // таен финален бос – появява се след Черната нинджа
+    id: 'grandmaster',
+    secret: true,
+    look: { hair: 'bald', beard: 'beard', brows: 'calm', build: 'bulky', height: 'tall', headband: 'off' },
+    name: 'The Chess Emperor',
+    style: 'kungfu',
+    elo: 2450,
+    depth: 6,
+    timeMs: 3000,
+    randomness: 0,
+    blunderRate: 0,
+    multiplier: 6,
+    difficulty: 5,
+    colors: { primary: '#2a1f4a', secondary: '#ffd36e', skin: '#d9a47c', band: '#ffd36e', hair: '#e9e4ff' },
+  },
 ]
 
 export const getBot = (id) => BOTS.find((b) => b.id === id) || BOTS[0]

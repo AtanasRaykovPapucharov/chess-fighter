@@ -29,7 +29,8 @@ export const useBattleStore = defineStore('battle', () => {
    * friendly: приятелски бой без залог (напр. когато балансът срещу противника е +3 или повече)
    * place:    терен (клуб) – може да се избира само срещу вече победен противник
    */
-  function start({ botId, color, coin, stake, minutes = 0, mode = 'classic', friendly = false, place = null }) {
+  function start({ botId, color, coin, stake, minutes = 0, mode = 'classic', friendly = false, place = null, training = false }) {
+    if (training) friendly = true
     if (!MODES[mode]) mode = 'classic'
     if (isPlaying.value) throw new Error(t('err.active'))
     if (!profile.isUnlocked(botId)) throw new Error(t('err.locked'))
@@ -50,6 +51,9 @@ export const useBattleStore = defineStore('battle', () => {
       coin,
       stake: locked,
       friendly,
+      training, // тренировка: без залог, с връщане на ходове; не се брои в статистиката
+      charge: { piece: null, used: false, hit: false }, // "зареден удар" – веднъж на битка
+      snaps: [], // състоянието на бойците преди всеки ход (за връщане на ход)
       stakeUsd: wallet.usd(coin, locked),
       multiplier: b.multiplier,
       startedAt: Date.now(),
@@ -88,6 +92,7 @@ export const useBattleStore = defineStore('battle', () => {
   function addExchange({ entry, fighters, evalWhite, mateIn }) {
     const a = state.value.active
     if (!a) return
+    ;(a.snaps ||= []).push(JSON.parse(JSON.stringify(a.fighters)))
     a.log.push(entry)
     a.fighters = fighters
     if (evalWhite != null) a.evalWhite = evalWhite
@@ -104,6 +109,29 @@ export const useBattleStore = defineStore('battle', () => {
     const a = state.value.active
     if (!a || a.sans.length <= n) return
     a.sans.length = n
+  }
+
+  /** Тренировка: връща последните n полуходa (сансовете, дневника и бойците) */
+  function undo(n) {
+    const a = state.value.active
+    if (!a || !a.training || a.status !== 'playing' || n <= 0) return
+    const len = Math.max(0, a.sans.length - n)
+    a.sans.length = len
+    a.log.length = Math.min(a.log.length, len)
+    if (a.snaps?.length > len) {
+      a.fighters = a.snaps[len]
+      a.snaps.length = len
+    }
+    const last = a.log[len - 1]
+    a.evalWhite = last?.ev ?? 0
+    a.mateIn = null
+  }
+
+  /** Зареден удар: избира се фигура веднъж на битка */
+  function armCharge(piece) {
+    const a = state.value.active
+    if (!a || a.charge?.used) return
+    a.charge = { piece, used: false, hit: false }
   }
 
   function setIntroDone() {
@@ -135,9 +163,20 @@ export const useBattleStore = defineStore('battle', () => {
       bestStreak = Math.max(bestStreak, streak)
     }
     a.status = 'finished'
+    if (a.training) {
+      // тренировката не се брои: без статистика, звезди, отключване и постижения
+      a.result = { winner, reason, result, payout: 0, payoutUsd: 0, endedAt: Date.now(), unlocked: null, training: true }
+      return a.result
+    }
     // победа -> противникът остава отключен завинаги и отключва следващия
     const unlocked = result === 'win' ? profile.markBeaten(a.botId) : null
-    a.result = { winner, reason, result, payout, payoutUsd: wallet.usd(a.coin, payout), endedAt: Date.now(), unlocked }
+    const blunders = mine.filter((e) => e.quality === 'blunder').length
+    const mistakes = mine.filter((e) => e.quality === 'mistake').length
+    const pf = a.fighters?.player || {}
+    const hpPct = pf.maxHp ? Math.round((pf.hp / pf.maxHp) * 100) : null
+    // звезди: победа / без груба грешка / с нокаут
+    const starsGained = result === 'win' ? profile.addStars(a.botId, { win: true, clean: blunders === 0, ko: ['checkmate', 'ko'].includes(reason) }) : 0
+    a.result = { winner, reason, result, payout, payoutUsd: wallet.usd(a.coin, payout), endedAt: Date.now(), unlocked, starsGained, achievements: [] }
     profile.recordGame({
       id: a.id,
       date: Date.now(),
@@ -157,6 +196,18 @@ export const useBattleStore = defineStore('battle', () => {
       blunders: mine.filter((e) => e.quality === 'blunder').length,
       damage: a.log.filter((e) => e.side === 'player').reduce((s, e) => s + (e.damage || 0), 0),
     })
+    a.result.achievements = profile.unlockAchievements({
+      result,
+      reason,
+      botId: a.botId,
+      mode: a.mode,
+      moves: Math.ceil(a.sans.length / 2),
+      brilliants: mine.filter((e) => e.quality === 'brilliant').length,
+      blunders,
+      mistakes,
+      hpPct,
+      chargedHit: !!a.charge?.hit,
+    })
     return a.result
   }
 
@@ -167,7 +218,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   const coinMeta = computed(() => (state.value.active ? COINS[state.value.active.coin] : null))
 
-  return { state, active, bot, isPlaying, coinMeta, start, pushMove, addExchange, saveClock, setIntroDone, truncate, finish, dismiss }
+  return { state, active, bot, isPlaying, coinMeta, start, pushMove, addExchange, saveClock, setIntroDone, truncate, undo, armCharge, finish, dismiss }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useBattleStore, import.meta.hot))

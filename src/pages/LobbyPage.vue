@@ -9,8 +9,20 @@
           <div class="chip-soft"><q-icon name="military_tech" color="warning" /> {{ $t('common.level', { n: profile.level }) }}</div>
           <div class="chip-soft"><q-icon name="emoji_events" color="secondary" /> {{ $t('lobby.wins', { n: profile.state.stats.wins }) }}</div>
           <div class="chip-soft"><q-icon name="percent" color="primary" /> {{ $t('lobby.rate', { n: profile.winRate }) }}</div>
-          <div class="chip-soft"><q-icon name="account_balance_wallet" color="accent" /> {{ fmtUsd(wallet.totalUsd) }}</div>
+          <div class="chip-soft"><q-icon name="account_balance_wallet" color="accent" /> {{ fmtUsdEur(wallet.totalUsd) }}</div>
+          <div class="chip-soft"><q-icon name="star" color="warning" /> {{ $t('stars.total', { n: profile.totalStars }) }}</div>
         </div>
+      </div>
+      <!-- ежедневно предизвикателство -->
+      <div class="col-12 col-md-auto">
+        <router-link to="/daily" class="daily glass row items-center no-wrap" :class="{ done: dailyDone }" data-daily-card>
+          <div class="cf-dialog__icon"><q-icon name="today" size="24px" /></div>
+          <div class="q-mx-md">
+            <div class="text-weight-bold">{{ $t('daily.title') }}</div>
+            <div class="text-caption text-muted">{{ dailyDone ? $t('daily.claimed') : $t('daily.mateIn', { n: dailyPz.mate }) + ' · ' + $t('daily.reward', { n: DAILY_REWARD.amount, coin: DAILY_REWARD.coin }) }}</div>
+          </div>
+          <q-btn round unelevated :icon="dailyDone ? 'check' : 'arrow_forward'" class="go" />
+        </router-link>
       </div>
     </section>
 
@@ -64,11 +76,12 @@
       >
         <div class="glow" />
         <div v-if="profile.isBeaten(b.id)" class="beaten-badge"><q-icon name="check_circle" /> {{ $t('map.beaten') }}</div>
+        <div v-else-if="profile.isNew(b.id)" class="beaten-badge new-badge" data-new>{{ $t('map.new') }}</div>
         <div class="row items-center no-wrap q-mb-md">
-          <BotAvatar :colors="b.colors" :fstyle="b.style" :look="b.look" :size="62" />
+          <BotAvatar :colors="hid(b) ? SHADOW : b.colors" :fstyle="b.style" :look="b.look" :size="62" />
           <div class="q-ml-md">
-            <div class="font-display name">{{ $t('botNames.' + b.id) }}</div>
-            <div class="text-muted">{{ $t('bots.' + b.id)[0] }}</div>
+            <div class="font-display name">{{ hid(b) ? '???' : $t('botNames.' + b.id) }}</div>
+            <div class="text-muted">{{ hid(b) ? $t('map.secretBot') : $t('bots.' + b.id)[0] }}</div>
           </div>
         </div>
         <div class="row items-center justify-between q-mb-sm">
@@ -80,8 +93,9 @@
             <div class="chip-soft">ELO {{ b.elo }}</div>
           </div>
         </div>
-        <div class="club-line"><q-icon name="place" size="14px" /> {{ $t('places.' + locationOf(b.id).id + '.name') }}</div>
-        <div class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
+        <div class="club-line"><q-icon name="place" size="14px" /> {{ $t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }}</div>
+        <div v-if="!hid(b)" class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
+            <StarRow :n="profile.starsOf(b.id)" class="q-mt-xs" />
         <div class="row items-center justify-between q-mt-md no-wrap">
           <div>
             <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
@@ -120,7 +134,9 @@
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import BotAvatar from '@/components/BotAvatar.vue'
-import { locationOf } from '@/engine/locations'
+import { locationOf, locKey } from '@/engine/locations'
+import StarRow from '@/components/StarRow.vue'
+import { dailyPuzzle, todayKey, DAILY_REWARD } from '@/engine/puzzles'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 import { STYLES } from '@/fighter/styles'
@@ -131,7 +147,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
-import { fmtUsd, fmtNum } from '@/utils/format'
+import { fmtNum, fmtUsd, fmtUsdEur } from '@/utils/format'
 
 defineOptions({ name: 'LobbyPage' })
 
@@ -148,10 +164,16 @@ const allBeaten = computed(() => beatenCount.value === BOTS.length)
 
 function lockHint(b) {
   const prev = BOTS[BOTS.indexOf(b) - 1]
-  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locationOf(b.id).id + '.name') }) : ''
+  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }) : ''
 }
 
+const dailyPz = dailyPuzzle()
+const dailyDone = computed(() => profile.state.dailyDone === todayKey())
+const hid = (b) => !!b.secret && !profile.isUnlocked(b.id)
+const SHADOW = { primary: '#2a2748', secondary: '#2a2748', skin: '#3a3660', band: '#3a3660', hair: '#2a2748' }
+
 function open(b) {
+  if (profile.isUnlocked(b.id)) profile.markSeen(b.id)
   if (!profile.isUnlocked(b.id)) {
     sfx.ui()
     $q.notify({ icon: 'lock', color: 'grey-9', message: lockHint(b) })
@@ -208,6 +230,28 @@ const styles = [
 .club-name {
   font-size: 1.25rem;
   font-weight: 800;
+}
+.daily {
+  padding: 12px 14px;
+  border-radius: 20px;
+  text-decoration: none;
+  color: inherit;
+  max-width: 460px;
+  transition: transform 0.2s;
+  &:hover {
+    transform: translateY(-2px);
+  }
+  &.done {
+    opacity: 0.8;
+  }
+  .go {
+    --c: #4f8bff;
+    --p: #8b7cff;
+  }
+}
+.new-badge {
+  background: linear-gradient(110deg, #ffd36e, #ff8a5b);
+  animation: pulse-soft 1.6s ease-in-out infinite;
 }
 .beaten-badge {
   position: absolute;

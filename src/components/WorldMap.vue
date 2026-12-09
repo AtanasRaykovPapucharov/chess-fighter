@@ -9,7 +9,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useQuasar } from 'quasar'
 import BuildingArt from './BuildingArt.vue'
 import BotAvatar from './BotAvatar.vue'
-import { LOCATIONS, locationOf } from '@/engine/locations'
+import { LOCATIONS, locationOf, locKey } from '@/engine/locations'
 import { BOTS } from '@/engine/bots'
 import { useProfileStore } from '@/stores/profile'
 import { t } from '@/i18n'
@@ -115,6 +115,7 @@ function pick(i) {
   emit('select', loc.id)
 }
 
+const lk = (l) => locKey(l, profile.isUnlocked)
 const pct = (v, total) => (v / total) * 100 + '%'
 
 // декор (детерминиран, за да не "скача" между зарежданията)
@@ -217,7 +218,7 @@ const trees = [
           <ellipse cx="0" cy="8" rx="84" ry="18" :fill="states[i].open ? l.color : '#2a2556'" :opacity="selected === l.id ? 0.42 : states[i].open ? 0.18 : 0.6" :filter="selected === l.id ? 'url(#cf-soft)' : null" />
           <ellipse cx="0" cy="6" rx="78" ry="14" fill="#3e3584" />
           <g :filter="states[i].open ? null : 'url(#cf-gray)'" :opacity="states[i].open ? 1 : 0.75" class="art">
-            <BuildingArt :type="l.id" />
+            <BuildingArt :type="lk(l)" />
           </g>
           <ellipse v-if="states[i].next && !traveling" class="ping" cx="0" cy="6" rx="80" ry="15" fill="none" :stroke="l.color" stroke-width="2" />
           <rect x="-90" y="-140" width="180" height="160" fill="transparent" />
@@ -236,7 +237,7 @@ const trees = [
         <q-icon v-if="!states[i].open" name="lock" size="13px" />
         <q-icon v-else-if="states[i].beaten" name="check_circle" size="13px" class="ok" />
         <q-icon v-else name="sports_kabaddi" size="13px" class="nx" />
-        <span>{{ $t('places.' + l.id + '.name') }}</span>
+        <span>{{ $t('places.' + lk(l) + '.name') }}</span>
         <span v-if="states[i].next" class="tag">{{ $t('map.next') }}</span>
       </div>
 

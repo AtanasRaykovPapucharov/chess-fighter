@@ -10,11 +10,11 @@ import ModePicker from './ModePicker.vue'
 import BuildingArt from './BuildingArt.vue'
 import { STYLES } from '@/fighter/styles'
 import { ARENAS } from '@/fighter/environments'
-import { locationOf, LOCATIONS } from '@/engine/locations'
+import { locationOf, LOCATIONS, isHiddenLoc } from '@/engine/locations'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore, BET_LIMIT } from '@/stores/profile'
-import { fmtUsd, fmtNum } from '@/utils/format'
+import { fmtUsdEur, fmtNum } from '@/utils/format'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 
@@ -41,7 +41,15 @@ const placeOpen = (l) => l.bots.some((id) => profile.isUnlocked(id))
 const club = computed(() => (canPickPlace.value && place.value ? LOCATIONS.find((l) => l.id === place.value) : home.value))
 // баланс срещу противника
 const record = computed(() => (props.bot ? profile.recordVs(props.bot.id) : { w: 0, l: 0, d: 0, net: 0 }))
-const friendly = computed(() => !!props.bot && !profile.canBet(props.bot.id))
+// вид на битката: залог | приятелски (без залог, брои се) | тренировка (без залог, с връщане на ходове)
+const kind = ref('bet')
+const betAllowed = computed(() => !!props.bot && profile.canBet(props.bot.id))
+const friendly = computed(() => kind.value !== 'bet' || !betAllowed.value)
+const kindOpts = computed(() => [
+  { value: 'bet', label: t('bet.kindBet'), icon: 'paid', disable: !betAllowed.value },
+  { value: 'friendly', label: t('bet.friendlyShort'), icon: 'handshake' },
+  { value: 'training', label: t('train.title'), icon: 'school' },
+])
 
 const timeOpts = computed(() => [0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? t('bet.min', { n: v }) : '∞' })))
 const colorOpts = computed(() => [
@@ -67,6 +75,7 @@ watch(
       minutes.value = profile.state.defaultMinutes ?? 3
       mode.value = profile.state.fight?.mode || 'classic'
       place.value = home.value.id
+      kind.value = props.bot && profile.canBet(props.bot.id) ? 'bet' : 'friendly'
       // 3D прегледът се пуска след анимацията на диалога (без премигване)
       showPreview.value = false
       setTimeout(() => (showPreview.value = true), 280)
@@ -85,6 +94,7 @@ function fight() {
       coin: coin.value,
       stake: friendly.value ? 0 : stake.value,
       friendly: friendly.value,
+      training: kind.value === 'training',
       place: canPickPlace.value ? place.value : null,
       minutes: minutes.value,
       mode: mode.value,
@@ -132,11 +142,12 @@ function fight() {
 
           <div class="form-scroll">
             <section>
-              <div class="record row items-center no-wrap" :class="{ stop: friendly }" data-record>
-                <q-icon :name="friendly ? 'block' : 'scoreboard'" size="20px" class="q-mr-sm" />
+              <q-btn-toggle v-model="kind" spread no-caps unelevated rounded toggle-color="primary" class="toggle q-mb-sm" :options="kindOpts" data-kind />
+              <div class="record row items-center no-wrap" :class="{ stop: !betAllowed }" data-record>
+                <q-icon :name="!betAllowed ? 'block' : 'scoreboard'" size="20px" class="q-mr-sm" />
                 <div class="col">
                   <div class="text-weight-bold">{{ $t('bet.record', { w: record.w, l: record.l, d: record.d }) }} <span class="net">({{ record.net > 0 ? '+' : '' }}{{ record.net }})</span></div>
-                  <div class="text-caption">{{ friendly ? $t('bet.limitReached', { n: BET_LIMIT }) : $t('bet.limitInfo', { n: BET_LIMIT }) }}</div>
+                  <div class="text-caption">{{ !betAllowed ? $t('bet.limitReached', { n: BET_LIMIT }) : $t('bet.limitInfo', { n: BET_LIMIT }) }}</div>
                 </div>
               </div>
             </section>
@@ -165,7 +176,7 @@ function fight() {
                   <CoinIcon :coin="coin" :size="26" />
                   <div class="q-ml-sm">
                     <div class="font-display text-weight-bold">{{ fmtNum(stake, COINS[coin].decimals) }}</div>
-                    <div class="text-caption text-muted">≈ {{ fmtUsd(stakeUsd) }}</div>
+                    <div class="text-caption text-muted">≈ {{ fmtUsdEur(stakeUsd) }}</div>
                   </div>
                 </div>
               </div>
@@ -195,7 +206,7 @@ function fight() {
               </div>
               <div class="places">
                 <button
-                  v-for="l in LOCATIONS"
+                  v-for="l in LOCATIONS.filter((x) => !isHiddenLoc(x, profile.isUnlocked))"
                   :key="l.id"
                   type="button"
                   class="place"
@@ -229,7 +240,7 @@ function fight() {
           <div class="form-foot">
             <div v-if="friendly" class="payout friendly row items-center no-wrap q-mb-sm">
               <q-icon name="handshake" size="22px" class="q-mr-sm" />
-              <div class="text-caption">{{ $t('bet.friendlyInfo') }}</div>
+              <div class="text-caption">{{ kind === 'training' ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
             </div>
             <div v-else class="payout row items-center justify-between no-wrap q-mb-sm">
               <div>
@@ -243,7 +254,7 @@ function fight() {
             </div>
             <div v-if="battle.isPlaying" class="text-warning text-caption q-mb-xs">{{ $t('bet.finishFirst') }}</div>
             <q-btn class="cf-btn btn-glow full-width" size="lg" unelevated no-caps :disable="!canFight" @click="fight">
-              <q-icon :name="friendly ? 'handshake' : 'sports_kabaddi'" class="q-mr-sm" /> {{ friendly ? $t('bet.friendly') : $t('bet.fight') }}
+              <q-icon :name="kind === 'training' ? 'school' : friendly ? 'handshake' : 'sports_kabaddi'" class="q-mr-sm" /> {{ kind === 'training' ? $t('train.start') : friendly ? $t('bet.friendly') : $t('bet.fight') }}
             </q-btn>
           </div>
         </div>

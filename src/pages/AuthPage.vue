@@ -87,6 +87,9 @@
           <div class="text-caption text-muted text-center">
             {{ $t('auth.demo') }}
           </div>
+          <div class="text-caption text-center q-mt-sm">
+            <router-link to="/licenses" class="text-muted">{{ $t('lic.link') }} · Stockfish GPL-3.0</router-link>
+          </div>
         </q-form>
       </div>
     </div>

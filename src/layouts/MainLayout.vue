@@ -18,7 +18,7 @@
 
         <router-link to="/wallet" class="balance chip-soft no-decoration">
           <q-icon name="account_balance_wallet" size="16px" color="secondary" />
-          <span>{{ fmtUsd(wallet.totalUsd) }}</span>
+          <span>{{ fmtUsd(wallet.totalUsd) }}</span><span class="eur-mini">{{ fmtEur(usdToEur(wallet.totalUsd)) }}</span>
         </router-link>
 
         <LangSwitch v-if="$q.screen.gt.xs" class="q-ml-sm" />
@@ -48,6 +48,10 @@
                 <q-item-section>{{ $t('nav.wallet') }}</q-item-section>
               </q-item>
               <q-separator spaced />
+              <q-item v-close-popup clickable to="/licenses">
+                <q-item-section avatar><q-icon name="gavel" /></q-item-section>
+                <q-item-section>{{ $t('lic.link') }}</q-item-section>
+              </q-item>
               <q-item v-close-popup clickable @click="logout">
                 <q-item-section avatar><q-icon name="logout" color="negative" /></q-item-section>
                 <q-item-section>{{ $t('nav.logout') }}</q-item-section>
@@ -97,7 +101,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useWalletStore } from '@/stores/wallet'
 import { useProfileStore } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
-import { fmtUsd } from '@/utils/format'
+import { fmtEur, fmtUsd, usdToEur } from '@/utils/format'
 
 defineOptions({ name: 'MainLayout' })
 
@@ -136,6 +140,11 @@ function logout() {
 </script>
 
 <style scoped lang="scss">
+.eur-mini {
+  margin-left: 6px;
+  opacity: 0.65;
+  font-weight: 600;
+}
 .sound-menu {
   width: 320px;
   max-width: 92vw;

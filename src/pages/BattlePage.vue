@@ -3,7 +3,8 @@
     <BattleLayout v-if="a">
       <template #arena="{ mobile }">
       <!-- 3D АРЕНА -->
-      <div class="arena-area">
+      <div class="arena-area" :class="{ collapsed: mobile && arenaSmall }">
+        <q-btn v-if="mobile" round dense unelevated size="sm" :icon="arenaSmall ? 'unfold_more' : 'unfold_less'" class="arena-toggle" data-arena-toggle @click="arenaSmall = !arenaSmall" />
         <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'" :player-look="profile.state.look" :bot-look="bot.look" :fight="fightCfg" :danger="dangerOn">
           <BattleHud
             :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
@@ -19,10 +20,10 @@
       <!-- ИНФО + ХОДОВЕ -->
       <div v-if="!mobile" class="info-area">
         <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
-          <q-icon name="handshake" size="32px" color="warning" />
+          <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
-            <div class="font-display text-weight-bold">{{ $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ $t('bet.friendlyInfo') }}</div>
+            <div class="font-display text-weight-bold">{{ a.training ? $t('train.title') : $t('bet.friendly') }}</div>
+            <div class="text-caption text-muted">{{ a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
@@ -51,6 +52,26 @@
           <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
             {{ premove.from }}→{{ premove.to }}
           </q-chip>
+          <q-btn v-if="a.training" flat dense no-caps icon="undo" class="q-mr-xs" :label="$q.screen.gt.sm ? $t('train.undo') : ''" :disable="!canUndo" data-undo @click="undoMove">
+            <q-tooltip>{{ $t('train.undo') }} (U)</q-tooltip>
+          </q-btn>
+          <q-btn flat round dense :icon="a.charge?.used ? 'flash_off' : 'flash_on'" class="q-mr-xs" :color="a.charge?.piece && !a.charge.used ? 'warning' : a.charge?.used ? 'grey-7' : undefined" :disable="a.status !== 'playing' || ended || !!a.charge?.used" data-charge>
+            <q-tooltip>{{ a.charge?.used ? $t('charge.used') : a.charge?.piece ? $t('charge.armed', { p: $t('piece.' + a.charge.piece) }) : $t('charge.title') }}</q-tooltip>
+            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+              <div class="q-pa-md" style="width: 300px">
+                <div class="text-weight-bold q-mb-xs">{{ $t('charge.title') }}</div>
+                <div class="text-caption text-muted q-mb-sm">{{ $t('charge.hint') }}</div>
+                <div class="row q-gutter-xs">
+                  <q-btn v-for="p in ['p', 'n', 'b', 'r', 'q']" :key="p" v-close-popup unelevated no-caps dense class="cf-btn cf-btn--ghost" :class="{ 'btn-glow': a.charge?.piece === p }" :label="$t('piece.' + p)" :data-charge-piece="p" @click="armCharge(p)" />
+                </div>
+              </div>
+            </q-menu>
+          </q-btn>
+          <q-btn flat round dense icon="keyboard" class="q-mr-xs gt-sm">
+            <q-tooltip class="keys-tip">
+              <div v-for="k in KEYS" :key="k[0]"><b>{{ k[0] }}</b> – {{ $t('keys.' + k[1]) }}</div>
+            </q-tooltip>
+          </q-btn>
           <q-btn flat round dense icon="grading" class="q-mr-xs" :color="fightCfg.quality ? 'secondary' : 'grey-6'" data-quality-quick @click="profile.state.fight.quality = !fightCfg.quality">
             <q-tooltip>{{ $t('fight.quality') }}: {{ fightCfg.quality ? 'ON' : 'OFF' }}</q-tooltip>
           </q-btn>
@@ -141,10 +162,10 @@
       <!-- ИНФО + ХОДОВЕ -->
       <div v-if="mobile" class="info-area">
         <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
-          <q-icon name="handshake" size="32px" color="warning" />
+          <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
-            <div class="font-display text-weight-bold">{{ $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ $t('bet.friendlyInfo') }}</div>
+            <div class="font-display text-weight-bold">{{ a.training ? $t('train.title') : $t('bet.friendly') }}</div>
+            <div class="text-caption text-muted">{{ a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
@@ -185,15 +206,28 @@
             <div class="text-caption text-muted">{{ $t('battle.unlockedPlace', { place: $t('places.' + unlockedLoc.id + '.name') }) }}</div>
           </div>
         </div>
+        <div v-if="!a.training && a.result.result === 'win'" class="stars-box row items-center justify-center q-mb-md" data-stars>
+          <StarRow :n="profile.starsOf(a.botId)" size="26px" />
+          <span v-if="a.result.starsGained" class="q-ml-sm gained">{{ $t('stars.gained', { n: a.result.starsGained }) }}</span>
+        </div>
+        <div v-if="a.result.achievements?.length" class="ach-box q-mb-md" data-achievements>
+          <div v-for="id in a.result.achievements" :key="id" class="ach-chip" :style="{ '--ac': achMeta(id).color }">
+            <q-icon :name="achMeta(id).icon" size="18px" /> {{ $t('ach.' + id + '.name') }}
+          </div>
+        </div>
         <div class="payout-box q-mb-md" :class="a.result.result">
-          <template v-if="a.friendly">
+          <template v-if="a.training">
+            <div class="text-caption">{{ $t('train.title') }}</div>
+            <div class="font-display text-h6">{{ $t('train.noCount') }}</div>
+          </template>
+          <template v-else-if="a.friendly">
             <div class="text-caption">{{ $t('bet.friendly') }}</div>
             <div class="font-display text-h6">{{ $t('bet.record', profile.recordVs(a.botId)) }}</div>
           </template>
           <template v-else-if="a.result.result === 'win'">
             <div class="text-caption">{{ $t('battle.youWin') }}</div>
             <div class="font-display text-h5">+{{ fmtNum(a.result.payout, coinMeta.decimals) }} {{ a.coin }}</div>
-            <div class="text-caption">≈ {{ fmtUsd(a.result.payoutUsd) }}</div>
+            <div class="text-caption">≈ {{ fmtUsdEur(a.result.payoutUsd) }}</div>
           </template>
           <template v-else-if="a.result.result === 'draw'">
             <div class="text-caption">{{ $t('battle.refund') }}</div>
@@ -248,6 +282,9 @@ import BoardSettings from '@/components/BoardSettings.vue'
 import EvalBar from '@/components/EvalBar.vue'
 import FightSettings from '@/components/FightSettings.vue'
 import CfDialog from '@/components/CfDialog.vue'
+import StarRow from '@/components/StarRow.vue'
+import { ACHIEVEMENTS } from '@/engine/progress'
+import { setSound, soundState } from '@/fighter/soundState'
 import MoveFeed from '@/components/MoveFeed.vue'
 import CoinIcon from '@/components/CoinIcon.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
@@ -266,7 +303,7 @@ import { confirmDialog } from '@/utils/dialogs'
 import { t } from '@/i18n'
 import { styleMoveName } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
-import { fmtNum, fmtUsd } from '@/utils/format'
+import { fmtNum, fmtUsd, fmtUsdEur } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
 
 defineOptions({ name: 'BattlePage' })
@@ -310,6 +347,11 @@ const centerLabel = computed(() => {
   if (r.reason === 'timeout') return 'TIME'
   return 'K.O.'
 })
+engine.setMode(fightCfg.value.engine)
+watch(
+  () => fightCfg.value.engine,
+  (m) => engine.setMode(m),
+)
 const hpPct = (f) => (f.hp / (f.maxHp || 100)) * 100
 
 const arenaRef = ref(null)
@@ -336,7 +378,9 @@ const dangerOn = computed(() => fightCfg.value.danger && !!a.value && hpPct(hud.
 const clock = reactive({ w: 0, b: 0 })
 
 
-const orientation = computed(() => (a.value?.playerColor === 'b' ? 'black' : 'white'))
+const flipped = ref(false) // клавиш F – обръщане на дъската
+const orientation = computed(() => ((a.value?.playerColor === 'b') !== flipped.value ? 'black' : 'white'))
+const arenaSmall = ref(false) // на телефон арената може да се свие до тясна лента
 const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
 const myTurn = computed(() => playing.value && !thinking.value && sideToMove.value === a.value.playerColor)
 const premoveMode = computed(() => playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
@@ -581,7 +625,9 @@ async function botTurn() {
   if (a.value.clock) timeMs = Math.max(120, Math.min(b.timeMs, clock[botColor.value] / 25))
   let res
   try {
-    res = await engine.bestMove({ fen: fenBefore, depth: b.depth, timeMs, randomness: b.randomness, blunderRate: b.blunderRate })
+    // най-силните противници играят със Stockfish (ограничен до тяхното ELO)
+    const useStockfish = b.elo >= 1700 ? { elo: b.elo, movetime: Math.max(300, timeMs) } : null
+    res = await engine.bestMove({ fen: fenBefore, depth: b.depth, timeMs, randomness: b.randomness, blunderRate: b.blunderRate, useStockfish })
   } catch (e) {
     console.error(e)
   }
@@ -640,6 +686,25 @@ async function runFight(side, mv, analysisP, ply) {
   const other = side === 'player' ? 'bot' : 'player'
   const f = a.value.fighters
   const { plan, atk, def } = resolveExchange(analysis, f[side], f[other], modeId.value)
+  // ЗАРЕДЕН УДАР: първата атака на играча с избраната фигура е с +60% щета
+  const ch = a.value.charge
+  if (side === 'player' && ch?.piece && !ch.used && analysis.piece === ch.piece && plan.damage > 0 && plan.reaction !== 'block') {
+    const M = getMode(modeId.value)
+    const extra = Math.max(3, Math.round(plan.damage * 0.6))
+    const floor = M.koByHp ? 0 : 1
+    const real = Math.max(0, Math.min(extra, def.hp - floor))
+    def.hp -= real
+    plan.damage += real
+    plan.isSuper = true
+    plan.charged = true
+    plan.tags = [...(plan.tags || []), 'charged']
+    if (def.hp <= 0 && plan.reaction !== 'ko') {
+      plan.reaction = 'ko'
+      plan.tags.push('ko', 'hpko')
+    } else if (plan.reaction === 'hitLight') plan.reaction = 'hitHeavy'
+    ch.used = true
+    ch.hit = true
+  }
   const hpKo = plan.reaction === 'ko' && !analysis.isMate
   // име на удара според стила на бойеца (бокс, муай тай, нинджа...)
   const styled = styleMoveName(side === 'player' ? profile.state.style : bot.value.style, plan.action)
@@ -664,6 +729,11 @@ async function runFight(side, mv, analysisP, ply) {
       tags: plan.tags,
       bestSan: analysis.bestSan,
       cpLoss: analysis.cpLoss,
+      ev: analysis.evalWhite ?? null, // оценка след хода (за графиката в разбора)
+      mate: analysis.mateIn ?? null,
+      wpLoss: analysis.wpLoss ?? null,
+      charged: !!plan.charged,
+      engine: analysis.engine || 'builtin', // кой двигател е оценил хода (stockfish | builtin)
       // за повторението: пълният план на размяната + състоянието на бойците след нея
       plan: {
         action: plan.action,
@@ -712,7 +782,10 @@ async function runFight(side, mv, analysisP, ply) {
     return
   }
   const special = ['pawnStorm', 'knightLeap', 'bishopCyclone', 'rookCharge', 'queenStorm', 'kingSlam', 'energyBlast', 'fortress'].includes(plan.action)
-  if (showQ && plan.quality === 'brilliant') {
+  if (plan.charged) {
+    AR.shout(t('charge.shout'), { color: '#ffe066', sub: plan.actionName })
+    sfx.announce('Charged strike!')
+  } else if (showQ && plan.quality === 'brilliant') {
     AR.shout('BRILLIANT!!', { color: q.color, sub: plan.actionName })
     sfx.announce('Brilliant!')
   } else if (plan.isSuper) {
@@ -833,6 +906,66 @@ function watchReplay() {
   router.push(`/replay/${id}`)
 }
 
+// ---------------------------------------------------------------- тренировка: връщане на ход
+const undoing = ref(false)
+const canUndo = computed(() => !!a.value?.training && playing.value && a.value.sans.length > 0 && !undoing.value)
+async function undoMove() {
+  if (!canUndo.value) return
+  undoing.value = true
+  try {
+    await fightChain // изчакваме анимациите, за да е подреден дневникът
+    if (!alive || !playing.value) return
+    // ако ботът вече е отговорил -> връщаме и неговия ход
+    const n = game.turn() === a.value.playerColor ? Math.min(2, a.value.sans.length) : 1
+    for (let i = 0; i < n; i++) game.undo()
+    battle.undo(n)
+    hint.value = null
+    badge.value = null
+    premove.value = null
+    Object.assign(hud.player, a.value.fighters.player)
+    Object.assign(hud.bot, a.value.fighters.bot)
+    const h = game.history({ verbose: true })
+    const lm = h[h.length - 1]
+    a.value.lastMove = lm ? { from: lm.from, to: lm.to } : null
+    a.value.fen = game.fen()
+    sync()
+    sfx.whoosh(0.4)
+    if (game.turn() !== a.value.playerColor) botTurn()
+  } finally {
+    undoing.value = false
+  }
+}
+
+// ---------------------------------------------------------------- зареден удар
+function armCharge(p) {
+  battle.armCharge(p)
+  sfx.power()
+  $q.notify({ icon: 'flash_on', color: 'warning', textColor: 'dark', message: t('charge.armed', { p: t('piece.' + p) }) })
+}
+const achMeta = (id) => ACHIEVEMENTS.find((x) => x.id === id) || { icon: 'star', color: '#ffd36e' }
+
+// ---------------------------------------------------------------- клавиши
+const KEYS = [
+  ['H', 'hint'],
+  ['F', 'flip'],
+  ['M', 'mute'],
+  ['Q', 'quality'],
+  ['U', 'undo'],
+]
+function onKey(e) {
+  if (e.target?.closest?.('input, textarea, [contenteditable="true"]') || e.ctrlKey || e.metaKey || e.altKey) return
+  const k = e.key.toLowerCase()
+  if (k === 'h') getHint()
+  else if (k === 'f') flipped.value = !flipped.value
+  else if (k === 'm') setSound('muted', !soundState.muted)
+  else if (k === 'q') profile.state.fight.quality = !fightCfg.value.quality
+  else if (k === 'u') undoMove()
+  else return
+  e.preventDefault()
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
 function resign() {
   confirmDialog($q, {
     title: t('battle.resignTitle'),
@@ -849,7 +982,7 @@ async function getHint() {
   hintLoading.value = true
   try {
     const fenNow = game.fen()
-    const r = await engine.bestMove({ fen: fenNow, depth: 4, timeMs: 600 })
+    const r = await engine.bestMove({ fen: fenNow, depth: 4, timeMs: 600, useStockfish: { movetime: 700 } })
     if (game.fen() === fenNow) {
       hint.value = { from: r.from, to: r.to }
       hintsLeft.value--
@@ -913,9 +1046,48 @@ onBeforeUnmount(() => {
   margin: 0 auto;
 }
 .arena-area {
+  position: relative;
   aspect-ratio: 16 / 9;
   min-height: 260px;
   flex-shrink: 0;
+  transition: min-height 0.3s ease;
+}
+.arena-toggle {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 20;
+  background: rgba(16, 14, 40, 0.75);
+  color: #fff;
+}
+.stars-box .gained {
+  font-weight: 800;
+  color: #ffd36e;
+}
+.ach-box {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.ach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 14%, rgba(255, 255, 255, 0.03));
+  border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent);
+  animation: achIn 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes achIn {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
 }
 .info-area {
   flex: 1;
@@ -982,6 +1154,12 @@ onBeforeUnmount(() => {
   .arena-area {
     aspect-ratio: 16 / 10;
     min-height: 220px;
+  }
+  /* свита арена на телефон: тясна лента, дъската става по-голяма */
+  .arena-area.collapsed {
+    aspect-ratio: auto;
+    height: 120px;
+    min-height: 120px;
   }
 }
 </style>

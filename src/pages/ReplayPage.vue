@@ -65,6 +65,16 @@
               <q-space />
               <span class="res" :class="rep.result.result">{{ $t('profile.res.' + rep.result.result) }} · {{ $t('reasonShort.' + rep.result.reason) }}</span>
             </div>
+            <!-- разбор: шанс за победа след всеки ход + най-лошият ход -->
+            <div v-if="hasEval" class="analysis q-mt-sm">
+              <div class="row items-center q-mb-xs">
+                <span class="text-caption text-weight-bold">{{ $t('replay.analysis') }}</span>
+                <q-space />
+                <span class="text-caption text-muted q-mr-sm">{{ $t('replay.accuracy', { n: accuracy }) }}</span>
+                <q-btn v-if="worst >= 0" dense flat no-caps size="sm" icon="report" color="negative" :label="$t('replay.worst')" :disable="busy" data-worst @click="jumpTo(worst)" />
+              </div>
+              <EvalGraph :log="rep.log" :player-color="rep.playerColor" :active="idx - 1" @select="!busy && jumpTo($event + 1)" />
+            </div>
           </div>
           <ChessBoard
             :fen="fens[idx]"
@@ -101,6 +111,7 @@ import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
 import MoveFeed from '@/components/MoveFeed.vue'
+import EvalGraph from '@/components/EvalGraph.vue'
 import { useReplaysStore } from '@/stores/replays'
 import { useProfileStore } from '@/stores/profile'
 import { QUALITY, freshFighterState, tagKey } from '@/engine/combat'
@@ -258,6 +269,41 @@ async function playLoop() {
   }
   playing.value = false
 }
+
+// ---- разбор
+const hasEval = computed(() => !!rep.value?.log?.some((e) => e.ev != null || e.mate != null))
+const ACC = { brilliant: 100, great: 100, best: 100, excellent: 92, good: 78, forced: 100, inaccuracy: 50, mistake: 25, blunder: 0 }
+const accuracy = computed(() => {
+  const mine = (rep.value?.log || []).filter((e) => e.side === 'player')
+  return mine.length ? Math.round(mine.reduce((s, e) => s + (ACC[e.quality] ?? 70), 0) / mine.length) : 0
+})
+/** позицията ПРЕДИ най-лошия ход на играча (по загубен шанс за победа) */
+const worst = computed(() => {
+  let best = -1
+  let loss = 0.04
+  ;(rep.value?.log || []).forEach((e, i) => {
+    const l = e.wpLoss ?? (e.quality === 'blunder' ? 0.3 : e.quality === 'mistake' ? 0.15 : 0)
+    if (e.side === 'player' && l > loss) {
+      loss = l
+      best = i
+    }
+  })
+  return best
+})
+
+// ---- клавиши: ← → ход, интервал – пусни/спри, Home/End
+function onKey(e) {
+  if (e.target?.closest?.('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.key === 'ArrowLeft' && !busy.value && idx.value > 0) jumpTo(idx.value - 1)
+  else if (e.key === 'ArrowRight' && !busy.value && idx.value < total.value) stepOnce()
+  else if (e.key === ' ') togglePlay()
+  else if (e.key === 'Home' && !busy.value) jumpTo(0)
+  else if (e.key === 'End' && !busy.value) jumpTo(total.value)
+  else return
+  e.preventDefault()
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 function togglePlay() {
   sfx.unlock()

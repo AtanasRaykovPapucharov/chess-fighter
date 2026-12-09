@@ -51,6 +51,36 @@
       </div>
     </section>
 
+    <!-- общо спечелено / загубено + конвертор -->
+    <section class="two-col q-mb-xl">
+      <div class="glass q-pa-md q-pa-md-lg" data-totals>
+        <div class="row items-center q-mb-md">
+          <div class="section-title">{{ $t('wallet.totals') }}</div>
+          <q-space />
+        </div>
+        <q-btn-toggle v-model="unit" dense no-caps unelevated rounded spread toggle-color="primary" class="unit-toggle q-mb-md" :options="unitOpts" data-unit-toggle />
+        <div class="tot-grid">
+          <div class="tot won">
+            <div class="text-caption">{{ $t('wallet.won') }}</div>
+            <div class="font-display val" data-won>+{{ fmtUnit(wallet.totalIn('won', unit)) }}</div>
+          </div>
+          <div class="tot lost">
+            <div class="text-caption">{{ $t('wallet.lost') }}</div>
+            <div class="font-display val" data-lost>−{{ fmtUnit(wallet.totalIn('lost', unit)) }}</div>
+          </div>
+          <div class="tot net" :class="netVal >= 0 ? 'pos' : 'neg'">
+            <div class="text-caption">{{ $t('wallet.net') }}</div>
+            <div class="font-display val">{{ netVal >= 0 ? '+' : '−' }}{{ fmtUnit(Math.abs(netVal)) }}</div>
+          </div>
+        </div>
+        <div class="text-caption text-muted q-mt-sm">{{ ['USD', 'EUR'].includes(unit) ? $t('wallet.totalsFiat') : $t('wallet.totalsCoin') }}</div>
+      </div>
+      <div class="glass q-pa-md q-pa-md-lg">
+        <div class="section-title q-mb-md">{{ $t('conv.title') }}</div>
+        <CryptoConverter from="BTC" to="EUR" :amount="1" />
+      </div>
+    </section>
+
     <section class="glass q-pa-md q-pa-md-lg">
       <div class="row items-center q-mb-md">
         <div class="section-title">{{ $t('wallet.txs') }}</div>
@@ -98,6 +128,7 @@ import CoinIcon from '@/components/CoinIcon.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
 import { fmtUsd, fmtEur, fmtNum, fmtDate } from '@/utils/format'
+import CryptoConverter from '@/components/CryptoConverter.vue'
 import { sfx } from '@/fighter/sfx'
 import { t } from '@/i18n'
 
@@ -136,6 +167,15 @@ const updatedText = computed(() => {
   const s = Math.max(0, Math.round((Date.now() - wallet.pricesUpdatedAt) / 1000))
   return s < 2 ? t('live.justNow') : t('live.secAgo', { n: s })
 })
+// общо спечелено/загубено – мерна единица (BTC, ETH, SOL, USDT, USD, EUR)
+const unit = ref('USD')
+const unitOpts = [...COIN_KEYS, 'USD', 'EUR'].map((v) => ({ value: v, label: v }))
+const netVal = computed(() => wallet.totalIn('won', unit.value) - wallet.totalIn('lost', unit.value))
+function fmtUnit(v) {
+  if (unit.value === 'USD') return fmtUsd(v)
+  if (unit.value === 'EUR') return fmtEur(v)
+  return fmtNum(v, COINS[unit.value].decimals) + ' ' + unit.value
+}
 const share = (k) => (wallet.totalUsd ? (wallet.usd(k, wallet.balances[k]) / wallet.totalUsd) * 100 : 0)
 
 function claim() {
@@ -150,6 +190,53 @@ function claim() {
 </script>
 
 <style scoped lang="scss">
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+@media (max-width: 900px) {
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.unit-toggle {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 14px;
+  :deep(.q-btn) {
+    font-weight: 800;
+    font-size: 0.78rem;
+    padding: 4px 6px;
+  }
+}
+.tot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.tot {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  .text-caption {
+    color: var(--cf-muted);
+    font-weight: 700;
+  }
+  .val {
+    font-size: clamp(0.85rem, 1.5vw, 1.12rem);
+    font-weight: 700;
+    word-break: break-word;
+  }
+  &.won .val,
+  &.net.pos .val {
+    color: #4fe3a0;
+  }
+  &.lost .val,
+  &.net.neg .val {
+    color: #ff8a9b;
+  }
+}
 .eur-total {
   font-size: 1.15rem;
   font-weight: 700;

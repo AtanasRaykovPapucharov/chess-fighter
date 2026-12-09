@@ -22,6 +22,7 @@ const defaults = () => ({
   transactions: [{ id: uid(), type: 'bonus', coin: 'USDT', amount: 0, noteKey: 'tx.welcome', ts: Date.now() }],
   lastFaucet: 0,
   escrow: null,
+  totals: null, // { won: {coin: печалба}, lost: {coin: загубен залог} } – общо от всички битки
 })
 
 // ---- цени в реално време (Binance -> CoinGecko -> симулация), виж services/prices.js
@@ -70,8 +71,44 @@ export const useWalletStore = defineStore('wallet', () => {
     if (result === 'win') payout = round(coin, stake * multiplier)
     else if (result === 'draw') payout = stake
     if (payout > 0) state.value.balances[coin] = round(coin, state.value.balances[coin] + payout)
+    const tot = ensureTotals()
+    if (result === 'win') tot.won[coin] = (tot.won[coin] || 0) + Math.max(0, payout - stake)
+    else if (result === 'loss') tot.lost[coin] = (tot.lost[coin] || 0) + stake
     addTx({ type: result === 'win' ? 'win' : result === 'draw' ? 'refund' : 'loss', coin, amount: payout, battleId, noteKey, noteParams })
     return payout
+  }
+
+  // ---- общо спечелени / загубени (по монети; USD и EUR – по текущия курс)
+  function ensureTotals() {
+    const st = state.value
+    if (st.totals && st.totals.won) return st.totals
+    const zero = () => Object.fromEntries(COIN_KEYS.map((k) => [k, 0]))
+    const totals = { won: zero(), lost: zero() }
+    // миграция от транзакциите: залогът и резултатът се свързват по battleId
+    const bets = {}
+    for (const tx of st.transactions) if (tx.type === 'bet' && tx.battleId) bets[tx.battleId] = -tx.amount
+    for (const tx of st.transactions) {
+      if (!tx.battleId || !COINS[tx.coin]) continue
+      const stake = bets[tx.battleId] || 0
+      if (tx.type === 'win') totals.won[tx.coin] += Math.max(0, tx.amount - stake)
+      else if (tx.type === 'loss') totals.lost[tx.coin] += stake
+    }
+    st.totals = totals
+    return totals
+  }
+  const totals = computed(() => ensureTotals())
+  /** unit: BTC | ETH | SOL | USDT | USD | EUR */
+  function totalIn(kind, unit) {
+    const t = ensureTotals()[kind]
+    if (COINS[unit]) return t[unit] || 0
+    const usdSum = COIN_KEYS.reduce((s, k) => s + usd(k, t[k]), 0)
+    return unit === 'EUR' ? toEur(usdSum) : usdSum
+  }
+
+  /** Награда (напр. за ежедневното предизвикателство) */
+  function grant(coin, amount, noteKey) {
+    state.value.balances[coin] = round(coin, (state.value.balances[coin] || 0) + amount)
+    addTx({ type: 'bonus', coin, amount, noteKey })
   }
 
   function claimFaucet() {
@@ -81,7 +118,7 @@ export const useWalletStore = defineStore('wallet', () => {
     addTx({ type: 'faucet', coin: 'ALL', amount: 0, noteKey: 'tx.faucet' })
   }
 
-  return { state, eurUsd, toEur, eur, prices, history, change24, priceSource, pricesUpdatedAt, balances, transactions, totalUsd, faucetReadyIn, usd, round, placeBet, settle, claimFaucet }
+  return { state, grant, totals, totalIn, eurUsd, toEur, eur, prices, history, change24, priceSource, pricesUpdatedAt, balances, transactions, totalUsd, faucetReadyIn, usd, round, placeBet, settle, claimFaucet }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useWalletStore, import.meta.hot))

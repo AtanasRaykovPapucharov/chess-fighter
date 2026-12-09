@@ -11,6 +11,7 @@ const routes = [
     meta: { auth: true },
     children: [
       { path: '', name: 'lobby', component: () => import('@/pages/LobbyPage.vue') },
+      { path: 'daily', name: 'daily', component: () => import('@/pages/DailyPage.vue') },
       { path: 'map', name: 'map', component: () => import('@/pages/MapPage.vue') },
       { path: 'battle', name: 'battle', component: () => import('@/pages/BattlePage.vue') },
       { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
@@ -18,6 +19,12 @@ const routes = [
       { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
       { path: 'replay/:id', name: 'replay', component: () => import('@/pages/ReplayPage.vue') },
     ],
+  },
+  {
+    // лицензите са достъпни и без вход
+    path: '/licenses',
+    component: () => import('@/layouts/AuthLayout.vue'),
+    children: [{ path: '', name: 'licenses', component: () => import('@/pages/LicensesPage.vue') }],
   },
   { path: '/:catchAll(.*)*', component: () => import('@/pages/ErrorNotFound.vue') },
 ]

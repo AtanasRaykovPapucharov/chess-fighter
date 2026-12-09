@@ -21,13 +21,13 @@
       v-model="clubOpen"
       :accent="locOpen ? loc.color : '#8a87a8'"
       :width="loc.bots.length > 1 ? 820 : 520"
-      :title="$t('places.' + loc.id + '.name')"
-      :subtitle="$t('places.' + loc.id + '.desc')"
+      :title="$t('places.' + lkey + '.name')"
+      :subtitle="$t('places.' + lkey + '.desc')"
       data-club
     >
       <template #icon>
         <div class="cf-dialog__icon club-icon">
-          <svg viewBox="-80 -135 160 145" width="46" height="42" :style="locOpen ? null : 'filter: grayscale(1) brightness(.65)'"><BuildingArt :type="loc.id" /></svg>
+          <svg viewBox="-80 -135 160 145" width="46" height="42" :style="locOpen ? null : 'filter: grayscale(1) brightness(.65)'"><BuildingArt :type="lkey" /></svg>
         </div>
       </template>
       <div v-if="!locOpen" class="locked-note row items-center no-wrap q-mb-md" data-locked-club>
@@ -54,11 +54,13 @@
           >
             <div class="glow" />
             <div v-if="profile.isBeaten(b.id)" class="beaten-badge"><q-icon name="check_circle" /> {{ $t('map.beaten') }}</div>
+            <div v-else-if="profile.isNew(b.id)" class="beaten-badge new-badge" data-new>{{ $t('map.new') }}</div>
+        <div v-else-if="profile.isNew(b.id)" class="beaten-badge new-badge" data-new>{{ $t('map.new') }}</div>
             <div class="row items-center no-wrap q-mb-md">
-              <BotAvatar :colors="b.colors" :fstyle="b.style" :look="b.look" :size="62" />
+              <BotAvatar :colors="hid(b) ? SHADOW : b.colors" :fstyle="b.style" :look="b.look" :size="62" />
               <div class="q-ml-md">
-                <div class="font-display name">{{ $t('botNames.' + b.id) }}</div>
-                <div class="text-muted">{{ $t('bots.' + b.id)[0] }}</div>
+                <div class="font-display name">{{ hid(b) ? '???' : $t('botNames.' + b.id) }}</div>
+                <div class="text-muted">{{ hid(b) ? $t('map.secretBot') : $t('bots.' + b.id)[0] }}</div>
               </div>
             </div>
             <div class="row items-center justify-between q-mb-sm">
@@ -70,7 +72,8 @@
                 <div class="chip-soft">ELO {{ b.elo }}</div>
               </div>
             </div>
-            <div class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
+            <div v-if="!hid(b)" class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
+            <StarRow :n="profile.starsOf(b.id)" class="q-mt-xs" />
             <div class="row items-center justify-between q-mt-md">
               <div>
                 <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
@@ -96,11 +99,12 @@ import BotAvatar from '@/components/BotAvatar.vue'
 import WorldMap from '@/components/WorldMap.vue'
 import BuildingArt from '@/components/BuildingArt.vue'
 import BetDialog from '@/components/BetDialog.vue'
+import StarRow from '@/components/StarRow.vue'
 import CfDialog from '@/components/CfDialog.vue'
 import { STYLES } from '@/fighter/styles'
 import { ARENAS } from '@/fighter/environments'
 import { BOTS } from '@/engine/bots'
-import { LOCATIONS, locationOf, locationBots } from '@/engine/locations'
+import { LOCATIONS, locationOf, locationBots, locKey } from '@/engine/locations'
 import { useProfileStore } from '@/stores/profile'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
@@ -115,13 +119,14 @@ const selected = ref(null)
 const selLoc = ref(locationOf(BOTS[profile.unlockedIndex].id).id)
 const loc = computed(() => LOCATIONS.find((l) => l.id === selLoc.value))
 const clubBots = computed(() => (loc.value ? locationBots(loc.value) : []))
+const lkey = computed(() => (loc.value ? locKey(loc.value, profile.isUnlocked) : 'street'))
 const locOpen = computed(() => !!loc.value && loc.value.bots.some((id) => profile.isUnlocked(id)))
 const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).length)
 const allBeaten = computed(() => beatenCount.value === BOTS.length)
 
 function lockHint(b) {
   const prev = BOTS[BOTS.indexOf(b) - 1]
-  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locationOf(b.id).id + '.name') }) : ''
+  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }) : ''
 }
 
 const clubOpen = ref(false)
@@ -130,7 +135,11 @@ function openClub(id) {
   clubOpen.value = true
 }
 
+const hid = (b) => !!b.secret && !profile.isUnlocked(b.id)
+const SHADOW = { primary: '#2a2748', secondary: '#2a2748', skin: '#3a3660', band: '#3a3660', hair: '#2a2748' }
+
 function open(b) {
+  if (profile.isUnlocked(b.id)) profile.markSeen(b.id)
   if (!profile.isUnlocked(b.id)) {
     sfx.ui()
     $q.notify({ icon: 'lock', color: 'grey-9', message: lockHint(b) })
@@ -199,6 +208,10 @@ function open(b) {
 .club-name {
   font-size: 1.25rem;
   font-weight: 800;
+}
+.new-badge {
+  background: linear-gradient(110deg, #ffd36e, #ff8a5b);
+  animation: pulse-soft 1.6s ease-in-out infinite;
 }
 .beaten-badge {
   position: absolute;

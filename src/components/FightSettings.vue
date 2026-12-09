@@ -13,6 +13,7 @@ const f = computed(() => profile.state.fight)
 const speedOpts = [1, 1.5, 2].map((v) => ({ value: v, label: v + '×' }))
 const cameraOpts = computed(() => ['dynamic', 'cinematic', 'classic'].map((v) => ({ value: v, label: t('fight.cameraOpts.' + v) })))
 const fxOpts = computed(() => ['low', 'medium', 'high'].map((v) => ({ value: v, label: t('fight.fxOpts.' + v) })))
+const engineOpts = computed(() => ['stockfish', 'builtin'].map((v) => ({ value: v, label: t('fight.engineOpts.' + v) })))
 const toggles = ['shake', 'slowmo', 'numbers', 'evalBar', 'danger']
 </script>
 
@@ -46,6 +47,15 @@ const toggles = ['shake', 'slowmo', 'numbers', 'evalBar', 'danger']
         <div class="text-caption text-muted ellipsis-2-lines">{{ $t('fight.qualityHint') }}</div>
       </div>
       <q-toggle v-model="f.quality" color="secondary" data-quality-toggle />
+    </div>
+
+    <div class="engine-row q-mt-md">
+      <div class="label">{{ $t('fight.engine') }}</div>
+      <div class="row items-center q-gutter-sm no-wrap">
+        <q-btn-toggle v-model="f.engine" dense no-caps unelevated rounded toggle-color="primary" class="toggle" :options="engineOpts" data-engine-toggle />
+        <router-link to="/licenses" class="lic-link text-caption"><q-icon name="gavel" size="14px" /> GPL-3.0 · {{ $t('lic.link') }}</router-link>
+      </div>
+      <div class="text-caption text-muted q-mt-xs">{{ $t('fight.engineHint') }}</div>
     </div>
 
     <div class="switches">
@@ -91,6 +101,11 @@ const toggles = ['shake', 'slowmo', 'numbers', 'evalBar', 'danger']
   grid-template-columns: minmax(0, 1fr);
   margin-top: 12px;
   gap: 8px;
+}
+.lic-link {
+  color: #8fe9d4;
+  text-decoration: none;
+  white-space: nowrap;
 }
 .quality-row {
   padding: 10px 12px;

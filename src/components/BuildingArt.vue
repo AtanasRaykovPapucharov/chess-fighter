@@ -154,6 +154,42 @@ defineProps({ type: { type: String, required: true } })
     <circle cx="0" cy="-60" r="5" fill="#ffd36e" />
   </g>
 
+  <!-- ===================== Небесният връх (таен бос) ===================== -->
+  <g v-else-if="type === 'summit'">
+    <ellipse cx="0" cy="-60" rx="62" ry="62" fill="#b98cff" opacity="0.12" />
+    <path d="M-70 4 L-40 -22 L-10 -10 L20 -30 L70 4 Z" fill="#5c5480" />
+    <path d="M-40 -22 L-30 -14 L-20 -18 L-10 -10 L-18 -8 Z" fill="#efeaff" opacity="0.6" />
+    <path d="M-34 -26 L34 -26 L28 -34 L-28 -34 Z" fill="#cfc6f0" />
+    <g fill="#f2eeff">
+      <rect x="-26" y="-62" width="6" height="28" />
+      <rect x="-9" y="-62" width="6" height="28" />
+      <rect x="3" y="-62" width="6" height="28" />
+      <rect x="20" y="-62" width="6" height="28" />
+    </g>
+    <path d="M-34 -62 L0 -78 L34 -62 Z" fill="#7a5cd6" />
+    <!-- огромен цар -->
+    <g transform="translate(0 -84)">
+      <path d="M-11 0 L11 0 L8 -8 L13 -28 L-13 -28 L-8 -8 Z" fill="#ffd36e" />
+      <ellipse cx="0" cy="-30" rx="15" ry="4" fill="#ffe08a" />
+      <path d="M-8 -33 Q0 -46 8 -33 Z" fill="#ffd36e" />
+      <path d="M0 -46 V-56 M-5 -51 H5" stroke="#ffd36e" stroke-width="3" stroke-linecap="round" />
+    </g>
+    <g fill="#fff" opacity="0.22">
+      <ellipse cx="-50" cy="-6" rx="30" ry="7" />
+      <ellipse cx="48" cy="-2" rx="26" ry="6" />
+    </g>
+  </g>
+
+  <!-- ===================== Тайно място (??? ) ===================== -->
+  <g v-else-if="type === 'secret'">
+    <g fill="#8f88b8" opacity="0.55">
+      <ellipse cx="-24" cy="-40" rx="30" ry="20" />
+      <ellipse cx="18" cy="-48" rx="34" ry="26" />
+      <ellipse cx="0" cy="-26" rx="52" ry="18" />
+    </g>
+    <text x="0" y="-30" text-anchor="middle" font-size="44" font-weight="900" fill="#e9e6ff" font-family="Unbounded, sans-serif">?</text>
+  </g>
+
   <!-- ===================== Нинджа крепост ===================== -->
   <g v-else-if="type === 'fortress'">
     <circle cx="44" cy="-118" r="20" fill="#f3efd8" opacity="0.85" />

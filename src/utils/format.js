@@ -1,4 +1,5 @@
 import { numLocale } from '@/i18n'
+import { market } from '@/services/prices'
 
 export const fmtUsd = (v, digits = 2) => {
   const n = new Intl.NumberFormat(numLocale.value, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Math.abs(v || 0))
@@ -9,6 +10,11 @@ export const fmtEur = (v, digits = 2) => {
   const n = new Intl.NumberFormat(numLocale.value, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Math.abs(v || 0))
   return (v < 0 ? '−€' : '€') + n
 }
+
+/** USD -> EUR по текущия курс (Binance EURUSDT / CoinGecko / ЕЦБ) */
+export const usdToEur = (usd) => (usd || 0) / (market.eurUsd || 1.16)
+/** "$1 234,00 · €1 063,79" – навсякъде, където има стойност в USD, показваме и EUR */
+export const fmtUsdEur = (usd, digits = 2) => `${fmtUsd(usd, digits)} · ${fmtEur(usdToEur(usd), digits)}`
 
 export const fmtNum = (v, digits = 4) =>
   new Intl.NumberFormat(numLocale.value, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(v || 0)

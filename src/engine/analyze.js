@@ -38,7 +38,7 @@ function center(sq) {
   return Math.abs(3.5 - r) + Math.abs(3.5 - c) // 1 = център, 7 = ъгъл
 }
 
-export function analyzeMove(Chess, { fen, from, to, promotion, timeMs = 450, maxDepth = 4 }) {
+export function analyzeMove(Chess, { fen, from, to, promotion, timeMs = 450, maxDepth = 4, sf = null }) {
   const chess = new Chess(fen)
   const mover = chess.turn()
   const them = mover === 'w' ? 'b' : 'w'
@@ -59,7 +59,13 @@ export function analyzeMove(Chess, { fen, from, to, promotion, timeMs = 450, max
 
   // ---- 1) най-добър ход и оценка преди хода
   const forced = legal.length === 1
-  const search = iterativeSearch(chess, { maxDepth, timeMs, minDepth: 2 })
+  // оценка от Stockfish (ако е подадена) – иначе собственото търсене
+  let search = null
+  if (sf?.bestUci) {
+    const bm = legal.find((m) => chess.algebraic(m.from) + chess.algebraic(m.to) + (m.promotion || '') === sf.bestUci)
+    if (bm) search = { move: bm, score: sf.bestScore, depth: sf.depth || 0, nodes: 0, sf: true }
+  }
+  if (!search) search = iterativeSearch(chess, { maxDepth, timeMs, minDepth: 2 })
   const bestMove = search.move
   const bestSan = bestMove ? chess.move_san(bestMove) : null
   const bestScore = search.score
@@ -70,6 +76,7 @@ export function analyzeMove(Chess, { fen, from, to, promotion, timeMs = 450, max
   chess.make_raw(played)
   let playedScore
   if (isBest) playedScore = bestScore
+  else if (search.sf && sf.playedScore != null) playedScore = sf.playedScore
   else playedScore = -fixedSearch(chess, Math.max(0, search.depth - 1))
 
   // ---- 4) тактически белези (на позицията СЛЕД хода)
@@ -186,5 +193,6 @@ export function analyzeMove(Chess, { fen, from, to, promotion, timeMs = 450, max
     quality,
     depth: search.depth,
     nodes: search.nodes,
+    engine: search.sf ? 'stockfish' : 'builtin',
   }
 }

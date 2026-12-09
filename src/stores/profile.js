@@ -3,6 +3,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { computed } from 'vue'
 import { perUserState } from './perUser'
 import { BOTS, botIndex } from '@/engine/bots'
+import { STAR_KINDS, starsNeeded, checkAchievements } from '@/engine/progress'
 
 export const FIGHTER_PALETTE = {
   primary: ['#4fe3c1', '#8b7cff', '#ff8a7a', '#ffc857', '#7ab8ff', '#ff6b8b', '#f4f1ff', '#2f2d5c'],
@@ -24,6 +25,7 @@ export const DEFAULT_FIGHT = {
   slowmo: true,
   numbers: true,
   badges: true,
+  engine: 'stockfish', // 'stockfish' | 'builtin' – двигател за анализ, подсказки и силните ботове
   quality: true, // оценка на всеки ход (!! Brilliant, ★ Great, ✓ Best …)
   evalBar: true,
   danger: true,
@@ -44,6 +46,11 @@ const defaults = () => ({
   records: null, // { botId: { w, l, d } } – баланс на победите срещу всеки противник
   beaten: null, // победени противници (остават отключени завинаги)
   mapSeen: null, // до кой противник е стигнал маркерът на картата (за анимацията на пътуването)
+  stars: {}, // { botId: { win, clean, ko } } – до 3 звезди на противник
+  achievements: {}, // { id: timestamp }
+  winStreak: 0,
+  seenBots: [], // отключени противници, които играчът вече е видял ("Нов!" значка)
+  dailyDone: null, // 'YYYY-MM-DD' – решено ежедневно предизвикателство
 })
 
 export const useProfileStore = defineStore('profile', () => {
@@ -123,6 +130,7 @@ export const useProfileStore = defineStore('profile', () => {
     s.blunders += g.blunders || 0
     s.damage += g.damage || 0
     if (g.result === 'win' && ['checkmate', 'ko'].includes(g.reason)) s.knockouts++
+    state.value.winStreak = g.result === 'win' ? (state.value.winStreak || 0) + 1 : g.result === 'loss' ? 0 : state.value.winStreak || 0
     ensureRecords()
     const rec = (state.value.records[g.botId] ||= { w: 0, l: 0, d: 0 })
     if (g.result === 'win') rec.w++
@@ -134,7 +142,50 @@ export const useProfileStore = defineStore('profile', () => {
 
   const unlockedIndex = computed(() => frontier())
 
-  return { state, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
+  // ---- звезди
+  const starsOf = (botId) => {
+    const s = state.value.stars?.[botId] || {}
+    return STAR_KINDS.filter((k) => s[k]).length
+  }
+  const totalStars = computed(() => BOTS.reduce((n, b) => n + starsOf(b.id), 0))
+  /** записва звездите от победа; връща колко нови звезди са спечелени */
+  function addStars(botId, got) {
+    if (!state.value.stars) state.value.stars = {}
+    const cur = (state.value.stars[botId] ||= {})
+    let gained = 0
+    for (const k of STAR_KINDS)
+      if (got[k] && !cur[k]) {
+        cur[k] = true
+        gained++
+      }
+    return gained
+  }
+  /** елемент от външния вид, който се отключва със звезди */
+  const lookNeeds = (kind, value) => starsNeeded(kind, value)
+  const isLookUnlocked = (kind, value) => totalStars.value >= starsNeeded(kind, value)
+
+  // ---- постижения
+  function unlockAchievements(g) {
+    if (!state.value.achievements) state.value.achievements = {}
+    const ids = checkAchievements({ ...g, totalStars: totalStars.value, winStreak: state.value.winStreak }, state.value.achievements)
+    for (const id of ids) state.value.achievements[id] = Date.now()
+    return ids
+  }
+  function grantAchievement(id) {
+    if (!state.value.achievements) state.value.achievements = {}
+    if (state.value.achievements[id]) return false
+    state.value.achievements[id] = Date.now()
+    return true
+  }
+
+  // ---- "Нов!" противник
+  const isNew = (botId) => botIndex(botId) > 0 && isUnlocked(botId) && !isBeaten(botId) && !(state.value.seenBots || []).includes(botId)
+  function markSeen(botId) {
+    if (!state.value.seenBots) state.value.seenBots = []
+    if (!state.value.seenBots.includes(botId)) state.value.seenBots.push(botId)
+  }
+
+  return { state, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))

@@ -48,10 +48,12 @@
                 :key="o"
                 type="button"
                 class="look-btn"
-                :class="{ on: (p.look?.[key] || DEFAULT_LOOK[key]) === o }"
+                :class="{ on: (p.look?.[key] || DEFAULT_LOOK[key]) === o, locked: !profile.isLookUnlocked(key, o) }"
+                :data-look="key + ':' + o"
                 @click="setLook(key, o)"
               >
                 {{ $t('look.' + key + 'Opts.' + o) }}
+                <span v-if="!profile.isLookUnlocked(key, o)" class="need"><q-icon name="lock" size="11px" /> {{ $t('stars.needs', { n: profile.lookNeeds(key, o) }) }}</span>
               </button>
             </div>
           </div>
@@ -99,6 +101,43 @@
           </div>
         </section>
 
+        <!-- постижения -->
+        <section class="glass q-pa-lg" data-achievements-grid>
+          <div class="row items-center q-mb-md">
+            <div class="section-title">{{ $t('ach.title') }}</div>
+            <q-space />
+            <div class="chip-soft">{{ achCount }} / {{ ACHIEVEMENTS.length }}</div>
+            <div class="chip-soft q-ml-xs"><q-icon name="star" color="warning" /> {{ $t('stars.total', { n: profile.totalStars }) }}</div>
+          </div>
+          <div class="achs">
+            <div v-for="a in ACHIEVEMENTS" :key="a.id" class="ach" :class="{ on: !!p.achievements?.[a.id] }" :style="{ '--ac': a.color }">
+              <div class="ach-ico"><q-icon :name="p.achievements?.[a.id] ? a.icon : 'lock'" size="22px" /></div>
+              <div class="col">
+                <div class="text-weight-bold">{{ $t('ach.' + a.id + '.name') }}</div>
+                <div class="text-caption text-muted">{{ $t('ach.' + a.id + '.desc') }}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- класиране (всички бойци на това устройство) -->
+        <section class="glass q-pa-lg" data-leaderboard>
+          <div class="section-title q-mb-xs">{{ $t('lb.title') }}</div>
+          <div class="text-caption text-muted q-mb-md">{{ $t('lb.sub') }}</div>
+          <div class="lb">
+            <div class="lb-row head">
+              <span>#</span><span>{{ $t('lb.fighter') }}</span><span>★</span><span>{{ $t('lb.wins') }}</span><span>{{ $t('lb.profit') }}</span>
+            </div>
+            <div v-for="(r, i) in leaderboard" :key="r.key" class="lb-row" :class="{ me: r.me }">
+              <span class="pos">{{ i + 1 }}</span>
+              <span class="ellipsis">{{ r.name }}</span>
+              <span>{{ r.stars }}</span>
+              <span>{{ r.wins }}</span>
+              <span :class="r.profit >= 0 ? 'text-positive' : 'text-negative'">{{ r.profit >= 0 ? '+' : '' }}{{ fmtUsd(r.profit, 0) }}</span>
+            </div>
+          </div>
+        </section>
+
         <!-- история -->
         <section class="glass q-pa-lg">
           <div class="section-title q-mb-md">{{ $t('profile.recent') }}</div>
@@ -125,7 +164,7 @@
                   :to="`/replay/${g.id}`"
                 />
                 <span class="text-caption" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">
-                  {{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsd(g.payoutUsd - g.stakeUsd) }}
+                  {{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsdEur(g.payoutUsd - g.stakeUsd) }}
                 </span>
               </q-item-section>
             </q-item>
@@ -170,12 +209,14 @@ import { t } from '@/i18n'
 import { STYLES, STYLE_IDS } from '@/fighter/styles'
 import { useReplaysStore } from '@/stores/replays'
 import { LOOK_OPTIONS, DEFAULT_LOOK } from '@/fighter/Fighter'
+import { ACHIEVEMENTS } from '@/engine/progress'
+import { storage } from '@/utils/storage'
 import { FIGHTER_PALETTE } from '@/stores/profile'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
 import { getBot } from '@/engine/bots'
-import { fmtUsd, fmtDate } from '@/utils/format'
+import { fmtDate, fmtUsd, fmtUsdEur } from '@/utils/format'
 
 defineOptions({ name: 'ProfilePage' })
 
@@ -186,6 +227,22 @@ const profile = useProfileStore()
 const battle = useBattleStore()
 const replays = useReplaysStore()
 const p = computed(() => profile.state)
+const achCount = computed(() => ACHIEVEMENTS.filter((a) => p.value.achievements?.[a.id]).length)
+// локално класиране: профилите на всички регистрирани на това устройство
+const leaderboard = computed(() => {
+  void p.value.stats.games
+  void profile.totalStars
+  const users = storage.get('users', {}) || {}
+  return Object.entries(users)
+    .map(([key, u]) => {
+      const pr = key === auth.username.toLowerCase() ? p.value : storage.get('profile:' + key, null) || {}
+      const st = pr.stats || {}
+      const stars = Object.values(pr.stars || {}).reduce((n, s) => n + ['win', 'clean', 'ko'].filter((k) => s?.[k]).length, 0)
+      return { key, name: pr.nickname || u.username, stars, wins: st.wins || 0, profit: st.profitUsd || 0, me: key === auth.username.toLowerCase() }
+    })
+    .sort((a, b) => b.stars - a.stars || b.wins - a.wins || b.profit - a.profit)
+    .slice(0, 10)
+})
 const preview = ref(null)
 const oldPass = ref('')
 const newPass = ref('')
@@ -201,17 +258,21 @@ const stats = computed(() => {
     { label: t('profile.s.brilliants'), value: s.brilliants, icon: 'auto_awesome', color: 'info' },
     { label: t('profile.s.streak'), value: s.bestStreak, icon: 'local_fire_department', color: 'accent' },
     { label: t('profile.s.damage'), value: s.damage, icon: 'sports_mma', color: 'negative' },
-    { label: t('profile.s.wagered'), value: fmtUsd(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
-    { label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsd(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
+    { label: t('profile.s.wagered'), value: fmtUsdEur(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
+    { label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsdEur(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
   ]
 })
 
 function setLook(key, value) {
+  if (!profile.isLookUnlocked(key, value)) {
+    $q.notify({ icon: 'star', color: 'grey-9', message: t('look.locked', { n: profile.lookNeeds(key, value), have: profile.totalStars }) })
+    return
+  }
   p.value.look = { ...DEFAULT_LOOK, ...(p.value.look || {}), [key]: value }
 }
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 function randomLook() {
-  p.value.look = Object.fromEntries(Object.entries(LOOK_OPTIONS).map(([k, opts]) => [k, k === 'headband' ? 'auto' : pick(opts)]))
+  p.value.look = Object.fromEntries(Object.entries(LOOK_OPTIONS).map(([k, opts]) => [k, k === 'headband' ? 'auto' : pick(opts.filter((o) => profile.isLookUnlocked(k, o)))]))
   for (const k of Object.keys(FIGHTER_PALETTE)) p.value.colors[k] = pick(FIGHTER_PALETTE[k])
   setTimeout(() => preview.value?.play('taunt'), 60)
 }
@@ -328,6 +389,71 @@ function remove() {
   &.custom .q-icon {
     color: #fff;
     filter: drop-shadow(0 1px 2px #000);
+  }
+}
+.look-btn.locked {
+  opacity: 0.5;
+  .need {
+    margin-left: 4px;
+    font-size: 0.66rem;
+    color: #ffd36e;
+  }
+}
+.achs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.ach {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  opacity: 0.55;
+  &.on {
+    opacity: 1;
+    background: color-mix(in srgb, var(--ac) 10%, rgba(255, 255, 255, 0.03));
+    border-color: color-mix(in srgb, var(--ac) 40%, transparent);
+  }
+}
+.ach-ico {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 15%, transparent);
+  .ach:not(.on) & {
+    color: var(--cf-muted);
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+.lb-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 50px 70px 110px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  &.head {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--cf-muted);
+  }
+  &.me {
+    background: rgba(139, 124, 255, 0.14);
+    border: 1px solid rgba(139, 124, 255, 0.35);
+    font-weight: 700;
+  }
+  .pos {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
   }
 }
 .look-row {

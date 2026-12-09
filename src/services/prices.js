@@ -19,6 +19,15 @@ export const COINS_META = {
   USDT: { pair: null, gecko: 'tether', fallback: 1 },
 }
 const KEYS = Object.keys(COINS_META)
+/** Допълнителни активи само за конвертора (Binance XXXUSDT; CoinGecko id; резервна цена) */
+export const EXTRA_META = {
+  USDC: { pair: 'USDCUSDT', gecko: 'usd-coin', fallback: 1 },
+  BNB: { pair: 'BNBUSDT', gecko: 'binancecoin', fallback: 650 },
+  XRP: { pair: 'XRPUSDT', gecko: 'ripple', fallback: 2.2 },
+  ADA: { pair: 'ADAUSDT', gecko: 'cardano', fallback: 0.7 },
+  DOGE: { pair: 'DOGEUSDT', gecko: 'dogecoin', fallback: 0.2 },
+}
+const EXTRA_KEYS = Object.keys(EXTRA_META)
 const REST_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com']
 const WS_HOSTS = ['wss://data-stream.binance.vision/stream', 'wss://stream.binance.com:9443/stream']
 const HISTORY = 60
@@ -29,9 +38,15 @@ export const market = reactive({
   history: Object.fromEntries(KEYS.map((k) => [k, []])),
   source: 'connecting', // binance | binanceRest | coingecko | sim | connecting
   updatedAt: 0,
+  extra: Object.fromEntries(EXTRA_KEYS.map((k) => [k, EXTRA_META[k].fallback])), // цени в USD за конвертора
   eurUsd: 1.16, // колко USD е 1 EUR (резервна стойност до първите данни)
   eurSource: 'fallback', // binance | coingecko | ecb | fallback
 })
+
+function setExtra(sym, usdtPrice) {
+  const k = EXTRA_KEYS.find((x) => EXTRA_META[x].pair === sym)
+  if (k && usdtPrice > 0) market.extra[k] = usdtPrice * (market.prices.USDT || 1)
+}
 
 function setEur(usdPerEur, source) {
   if (!(usdPerEur > 0.5 && usdPerEur < 2)) return
@@ -107,7 +122,7 @@ async function loadHistory() {
 
 // ---------------------------------------------------------------- 1) WebSocket
 function connectWs() {
-  const streams = [...KEYS.filter((k) => COINS_META[k].pair).map((k) => COINS_META[k].pair.toLowerCase() + '@miniTicker'), 'usdcusdt@miniTicker', 'eurusdt@miniTicker']
+  const streams = [...KEYS.filter((k) => COINS_META[k].pair).map((k) => COINS_META[k].pair.toLowerCase() + '@miniTicker'), 'usdcusdt@miniTicker', 'eurusdt@miniTicker', ...EXTRA_KEYS.filter((k) => k !== 'USDC').map((k) => EXTRA_META[k].pair.toLowerCase() + '@miniTicker')]
   const url = `${WS_HOSTS[wsHost % WS_HOSTS.length]}?streams=${streams.join('/')}`
   let opened = false
   try {
@@ -130,8 +145,11 @@ function connectWs() {
       const c = +d.c
       const o = +d.o
       const change = o ? ((c - o) / o) * 100 : 0
-      if (d.s === 'USDCUSDT') setPrice('USDT', c ? 1 / c : 1, -change)
-      else if (d.s === 'EURUSDT') setEur(c * (market.prices.USDT || 1), 'binance')
+      if (d.s === 'USDCUSDT') {
+        setPrice('USDT', c ? 1 / c : 1, -change)
+        setExtra('USDCUSDT', c)
+      } else if (d.s === 'EURUSDT') setEur(c * (market.prices.USDT || 1), 'binance')
+      else if (EXTRA_KEYS.some((k) => EXTRA_META[k].pair === d.s)) setExtra(d.s, c)
       else {
         const coin = KEYS.find((k) => COINS_META[k].pair === d.s)
         if (coin) setPrice(coin, c, change)
@@ -155,13 +173,16 @@ function connectWs() {
 
 // ---------------------------------------------------------------- 2) Binance REST
 async function pollBinance() {
-  const symbols = encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'USDCUSDT', 'EURUSDT']))
+  const symbols = encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'USDCUSDT', 'EURUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT']))
   const list = await binance(`/api/v3/ticker/24hr?symbols=${symbols}`)
   for (const t of list) {
     const price = +t.lastPrice
     const ch = +t.priceChangePercent
-    if (t.symbol === 'USDCUSDT') setPrice('USDT', price ? 1 / price : 1, -ch)
-    else if (t.symbol === 'EURUSDT') setEur(price * (market.prices.USDT || 1), 'binance')
+    if (t.symbol === 'USDCUSDT') {
+      setPrice('USDT', price ? 1 / price : 1, -ch)
+      setExtra('USDCUSDT', price)
+    } else if (t.symbol === 'EURUSDT') setEur(price * (market.prices.USDT || 1), 'binance')
+    else if (EXTRA_KEYS.some((k) => EXTRA_META[k].pair === t.symbol)) setExtra(t.symbol, price)
     else {
       const coin = KEYS.find((k) => COINS_META[k].pair === t.symbol)
       if (coin) setPrice(coin, price, ch)
@@ -171,12 +192,13 @@ async function pollBinance() {
 
 // ---------------------------------------------------------------- 3) CoinGecko
 async function pollGecko() {
-  const ids = KEYS.map((k) => COINS_META[k].gecko).join(',')
+  const ids = [...KEYS.map((k) => COINS_META[k].gecko), ...EXTRA_KEYS.map((k) => EXTRA_META[k].gecko)].join(',')
   const d = await fetchJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd,eur&include_24hr_change=true`)
   for (const k of KEYS) {
     const x = d[COINS_META[k].gecko]
     if (x) setPrice(k, x.usd, x.usd_24h_change)
   }
+  for (const k of EXTRA_KEYS) if (d[EXTRA_META[k].gecko]?.usd) market.extra[k] = d[EXTRA_META[k].gecko].usd
   const btc = d.bitcoin
   if (btc?.usd && btc?.eur) setEur(btc.usd / btc.eur, 'coingecko')
 }
