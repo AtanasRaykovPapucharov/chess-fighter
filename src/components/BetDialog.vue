@@ -78,8 +78,8 @@ function fight() {
 </script>
 
 <template>
-  <q-dialog :model-value="modelValue" :maximized="$q.screen.xs" transition-show="jump-up" @update:model-value="emit('update:modelValue', $event)">
-    <q-card v-if="bot" class="bet-card">
+  <q-dialog :model-value="modelValue" :maximized="$q.screen.xs" transition-show="jump-up" transition-hide="fade" @update:model-value="emit('update:modelValue', $event)">
+    <q-card v-if="bot" class="bet-card cf-dialog" :style="{ '--dlg-accent': bot.colors.band }">
       <div class="bet-grid">
         <!-- противник -->
         <div class="preview-col" :style="{ '--c': bot.colors.band }">
@@ -100,10 +100,13 @@ function fight() {
 
         <!-- форма -->
         <div class="form-col">
-          <div class="form-head row items-center">
-            <div class="section-title">{{ $t('bet.title') }}</div>
-            <q-space />
-            <q-btn flat round dense icon="close" @click="emit('update:modelValue', false)" />
+          <div class="cf-dialog__head">
+            <div class="cf-dialog__icon"><q-icon name="casino" size="24px" /></div>
+            <div class="col">
+              <div class="cf-dialog__title">{{ $t('bet.title') }}</div>
+              <div class="cf-dialog__sub">{{ $t('botNames.' + bot.id) }} · ×{{ bot.multiplier }}</div>
+            </div>
+            <q-btn flat round dense icon="close" class="cf-dialog__close self-start" @click="emit('update:modelValue', false)" />
           </div>
 
           <div class="form-scroll">
@@ -180,7 +183,7 @@ function fight() {
               </div>
             </div>
             <div v-if="battle.isPlaying" class="text-warning text-caption q-mb-xs">{{ $t('bet.finishFirst') }}</div>
-            <q-btn class="soft-btn btn-glow full-width" size="lg" unelevated :disable="!canFight" @click="fight">
+            <q-btn class="cf-btn btn-glow full-width" size="lg" unelevated no-caps :disable="!canFight" @click="fight">
               <q-icon name="sports_kabaddi" class="q-mr-sm" /> {{ $t('bet.fight') }}
             </q-btn>
           </div>
@@ -204,6 +207,7 @@ function fight() {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 .bet-card {
+  --dlg-accent: #8b7cff;
   width: 1040px;
   max-width: 96vw;
   height: min(860px, 92vh);
@@ -264,9 +268,9 @@ function fight() {
   }
 }
 .form-foot {
-  padding: 12px 20px 18px;
-  border-top: 1px solid var(--cf-border);
-  background: linear-gradient(180deg, rgba(29, 30, 66, 0.9), #1d1e42);
+  padding: 14px 22px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.14);
 }
 .label {
   font-size: 0.78rem;

@@ -379,6 +379,8 @@ export default {
     danger: 'Червен пулс при малко HP',
     defaultMode: 'Режим по подразбиране',
     quick: 'Бой',
+    quality: 'Оценка на всеки ход',
+    qualityHint: '!! Brilliant · ★ Great · ✓ Best · ✓ Excellent · → Good · ?! Inaccuracy · ? Mistake · ?? Blunder – над бойците, върху дъската и в списъка с ходове',
   },
   map: {
     title: 'Пътят на бойеца',

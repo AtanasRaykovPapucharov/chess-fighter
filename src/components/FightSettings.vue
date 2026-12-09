@@ -13,7 +13,7 @@ const f = computed(() => profile.state.fight)
 const speedOpts = [1, 1.5, 2].map((v) => ({ value: v, label: v + '×' }))
 const cameraOpts = computed(() => ['dynamic', 'cinematic', 'classic'].map((v) => ({ value: v, label: t('fight.cameraOpts.' + v) })))
 const fxOpts = computed(() => ['low', 'medium', 'high'].map((v) => ({ value: v, label: t('fight.fxOpts.' + v) })))
-const toggles = ['shake', 'slowmo', 'numbers', 'badges', 'evalBar', 'danger']
+const toggles = ['shake', 'slowmo', 'numbers', 'evalBar', 'danger']
 </script>
 
 <template>
@@ -36,6 +36,16 @@ const toggles = ['shake', 'slowmo', 'numbers', 'badges', 'evalBar', 'danger']
         <div class="label">{{ $t('fight.fx') }}</div>
         <q-btn-toggle v-model="f.fx" spread dense no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle" :options="fxOpts" />
       </div>
+    </div>
+
+    <!-- оценка на ходовете – отделно и на видно място -->
+    <div class="quality-row row items-center no-wrap q-mt-md" :class="{ on: f.quality }">
+      <div class="q-icon-tile"><q-icon name="grading" size="20px" /></div>
+      <div class="col q-ml-sm">
+        <div class="text-weight-bold">{{ $t('fight.quality') }}</div>
+        <div class="text-caption text-muted ellipsis-2-lines">{{ $t('fight.qualityHint') }}</div>
+      </div>
+      <q-toggle v-model="f.quality" color="secondary" data-quality-toggle />
     </div>
 
     <div class="switches">
@@ -81,6 +91,26 @@ const toggles = ['shake', 'slowmo', 'numbers', 'badges', 'evalBar', 'danger']
   grid-template-columns: minmax(0, 1fr);
   margin-top: 12px;
   gap: 8px;
+}
+.quality-row {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: border-color 0.2s, background 0.2s;
+  &.on {
+    border-color: rgba(79, 227, 193, 0.35);
+    background: rgba(79, 227, 193, 0.06);
+  }
+}
+.q-icon-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  color: #4fe3c1;
+  background: rgba(79, 227, 193, 0.12);
 }
 .sw {
   font-size: 0.85rem;

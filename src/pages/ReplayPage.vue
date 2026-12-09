@@ -31,7 +31,7 @@
         </div>
         <div v-if="!mobile" class="info-area">
           <div class="feed-card glass q-pa-sm">
-            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" />
+            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" :show-quality="fightCfg.quality" />
           </div>
         </div>
       </template>
@@ -72,7 +72,7 @@
             :interactive="false"
             :legal-moves="() => []"
             :last-move="idx ? moves[idx - 1] : null"
-            :badge="fightCfg.badges ? badge : null"
+            :badge="fightCfg.quality ? badge : null"
             :check-square="checkSquares[idx]"
             :theme="boardCfg.theme"
             :pieces="boardCfg.pieces"
@@ -82,7 +82,7 @@
         </div>
         <div v-if="mobile" class="info-area">
           <div class="feed-card glass q-pa-sm">
-            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" />
+            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" :show-quality="fightCfg.quality" />
           </div>
         </div>
       </template>
@@ -211,7 +211,7 @@ async function stepOnce() {
     if (styled) plan.actionName = styled
     const q = QUALITY[plan.quality]
     const nums = fightCfg.value.numbers
-    if (nums) AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
+    if (fightCfg.value.quality) AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
     await A.exchange(plan, side, {
       onImpact: ({ last }) => {
         if (!last) return nums && AR.float(other, t('battle.hit'), { color: '#fff', size: 0.7, part: 'head' })

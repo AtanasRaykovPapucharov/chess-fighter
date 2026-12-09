@@ -1,4 +1,5 @@
 <script setup>
+import CfDialog from './CfDialog.vue'
 /**
  * Шахматна дъска (gchessboard web component) – надградена версия на приложения ChessBoard.vue.
  *  - легални цели при влачене (movestart -> setTargets)
@@ -183,26 +184,14 @@ const PROMO = [
         </q-btn>
       </div>
     </transition>
-    <q-dialog v-model="promo.open">
-      <q-card class="q-pa-md promo-card">
-        <div class="section-title q-mb-sm text-center">{{ $t('board.promo') }}</div>
-        <div class="text-muted text-center q-mb-md">{{ $t('board.promoText') }}</div>
-        <div class="row q-gutter-sm justify-center">
-          <q-btn
-            v-for="x in PROMO"
-            :key="x.p"
-            class="promo-btn"
-            unelevated
-            @click="choosePromotion(x.p)"
-          >
-            <div class="column items-center">
-              <span class="promo-piece">{{ promo.color === 'w' ? x.w : x.b }}</span>
-              <span class="text-caption">{{ $t('pieceNames.' + x.p) }}</span>
-            </div>
-          </q-btn>
-        </div>
-      </q-card>
-    </q-dialog>
+    <CfDialog v-model="promo.open" :title="$t('board.promo')" :subtitle="$t('board.promoText')" icon="upgrade" tone="warning" :width="440">
+      <div class="promo-grid">
+        <button v-for="x in PROMO" :key="x.p" type="button" class="promo-btn" @click="choosePromotion(x.p)">
+          <span class="promo-piece">{{ promo.color === 'w' ? x.w : x.b }}</span>
+          <span class="promo-name">{{ $t('pieceNames.' + x.p) }}</span>
+        </button>
+      </div>
+    </CfDialog>
   </div>
 </template>
 
@@ -251,17 +240,41 @@ const PROMO = [
   border-radius: 99px;
   padding: 0 10px;
 }
-.promo-card {
-  min-width: 320px;
+.promo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
 }
 .promo-btn {
-  background: rgba(255, 255, 255, 0.07);
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px 8px;
   border-radius: 16px;
-  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.15s;
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--dlg-accent, #ffd36e) 14%, rgba(255, 255, 255, 0.04));
+    border-color: color-mix(in srgb, var(--dlg-accent, #ffd36e) 60%, transparent);
+    transform: translateY(-2px);
+  }
 }
 .promo-piece {
-  font-size: 2.4rem;
+  font-size: 2.5rem;
   line-height: 1.1;
+}
+.promo-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--cf-muted);
 }
 </style>
 

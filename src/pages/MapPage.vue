@@ -12,26 +12,31 @@
           {{ allBeaten ? $t('map.champion') : $t('map.progress', { n: beatenCount, total: BOTS.length }) }}
         </div>
       </div>
-      <WorldMap :selected="selLoc" @select="selLoc = $event" />
+      <WorldMap :selected="selLoc" @select="openClub" />
     </section>
 
-    <!-- избраният клуб -->
-    <transition name="page" mode="out-in">
-      <section v-if="loc" :key="loc.id" class="club glass q-pa-lg" :style="{ '--lc': loc.color }">
-        <div class="row items-center q-mb-md no-wrap">
-          <div class="club-icon">
-            <svg viewBox="-80 -135 160 145" width="70" height="64"><BuildingArt :type="loc.id" /></svg>
-          </div>
-          <div class="q-ml-md col">
-            <div class="font-display club-name">{{ $t('places.' + loc.id + '.name') }}</div>
-            <div class="text-muted">{{ $t('places.' + loc.id + '.desc') }}</div>
-            <div class="arena-chip q-mt-xs" :style="{ background: ARENAS[loc.arena].css }">
-              <q-icon :name="ARENAS[loc.arena].icon" size="14px" /> {{ $t('bet.arena') }}: {{ $t('arenas.' + loc.arena) }}
-            </div>
-          </div>
-          <div v-if="loc.bots.length > 1" class="chip-soft gt-xs">{{ $t('map.choose') }}</div>
+    <!-- избраният клуб (диалог) -->
+    <CfDialog
+      v-if="loc"
+      v-model="clubOpen"
+      :accent="loc.color"
+      :width="loc.bots.length > 1 ? 820 : 520"
+      :title="$t('places.' + loc.id + '.name')"
+      :subtitle="$t('places.' + loc.id + '.desc')"
+      data-club
+    >
+      <template #icon>
+        <div class="cf-dialog__icon club-icon">
+          <svg viewBox="-80 -135 160 145" width="46" height="42"><BuildingArt :type="loc.id" /></svg>
         </div>
-        <div class="bots">
+      </template>
+      <div class="row items-center q-mb-md q-gutter-sm">
+        <div class="arena-chip" :style="{ background: ARENAS[loc.arena].css }">
+          <q-icon :name="ARENAS[loc.arena].icon" size="14px" /> {{ $t('bet.arena') }}: {{ $t('arenas.' + loc.arena) }}
+        </div>
+        <div v-if="loc.bots.length > 1" class="chip-soft"><q-icon name="group" size="15px" /> {{ $t('map.choose') }}</div>
+      </div>
+      <div class="bots" :class="{ single: loc.bots.length === 1 }">
           <div
             v-for="b in clubBots"
             :key="b.id"
@@ -73,8 +78,7 @@
             <div v-if="!profile.isUnlocked(b.id)" class="lock-veil"><q-icon name="lock" size="26px" /></div>
           </div>
         </div>
-      </section>
-    </transition>
+    </CfDialog>
 
     <BetDialog v-model="dialog" :bot="selected" />
   </q-page>
@@ -88,6 +92,7 @@ import BotAvatar from '@/components/BotAvatar.vue'
 import WorldMap from '@/components/WorldMap.vue'
 import BuildingArt from '@/components/BuildingArt.vue'
 import BetDialog from '@/components/BetDialog.vue'
+import CfDialog from '@/components/CfDialog.vue'
 import { STYLES } from '@/fighter/styles'
 import { ARENAS } from '@/fighter/environments'
 import { BOTS } from '@/engine/bots'
@@ -114,6 +119,12 @@ function lockHint(b) {
   return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locationOf(b.id).id + '.name') }) : ''
 }
 
+const clubOpen = ref(false)
+function openClub(id) {
+  selLoc.value = id
+  clubOpen.value = true
+}
+
 function open(b) {
   if (!profile.isUnlocked(b.id)) {
     sfx.ui()
@@ -121,6 +132,7 @@ function open(b) {
     return
   }
   selected.value = b
+  clubOpen.value = false
   dialog.value = true
 }
 </script>
@@ -163,13 +175,12 @@ function open(b) {
   border-color: color-mix(in srgb, var(--lc) 30%, rgba(255, 255, 255, 0.08));
 }
 .club-icon {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 76px;
-  border-radius: 18px;
-  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--lc) 30%, transparent), rgba(255, 255, 255, 0.03));
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+.bots.single {
+  grid-template-columns: minmax(0, 1fr);
 }
 .club-name {
   font-size: 1.25rem;

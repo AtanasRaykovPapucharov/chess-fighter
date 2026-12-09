@@ -163,6 +163,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
+import { confirmDialog } from '@/utils/dialogs'
 import FighterPreview from '@/components/FighterPreview.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
 import { t } from '@/i18n'
@@ -234,12 +235,15 @@ function logout() {
   router.replace('/auth')
 }
 function remove() {
-  $q.dialog({
+  confirmDialog($q, {
     title: t('profile.deleteTitle'),
     message: t('profile.deleteText'),
-    prompt: { model: '', type: 'text', outlined: true },
-    cancel: { flat: true, label: t('common.cancel'), noCaps: true },
-    ok: { label: t('profile.deleteOk'), color: 'negative', unelevated: true, noCaps: true },
+    icon: 'delete_forever',
+    tone: 'danger',
+    prompt: true,
+    promptLabel: auth.username,
+    cancelLabel: t('common.cancel'),
+    okLabel: t('profile.deleteOk'),
   }).onOk((v) => {
     if (v !== auth.username) return $q.notify({ type: 'warning', message: t('err.nameMismatch') })
     if (battle.isPlaying) battle.state.active = null

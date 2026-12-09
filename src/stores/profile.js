@@ -21,6 +21,7 @@ export const DEFAULT_FIGHT = {
   slowmo: true,
   numbers: true,
   badges: true,
+  quality: true, // оценка на всеки ход (!! Brilliant, ★ Great, ✓ Best …)
   evalBar: true,
   danger: true,
 }
@@ -45,7 +46,7 @@ export const useProfileStore = defineStore('profile', () => {
   const state = perUserState('profile', defaults)
   // миграция на стари профили (без настройки на дъската)
   if (!state.value.board) state.value.board = defaults().board
-  state.value.fight = { ...DEFAULT_FIGHT, ...(state.value.fight || {}) }
+  state.value.fight = { ...DEFAULT_FIGHT, quality: state.value.fight?.badges ?? true, ...(state.value.fight || {}) }
   // миграция (за всеки потребител при зареждане): старите победи от историята отключват противниците
   function ensureProgress() {
     if (Array.isArray(state.value.beaten)) return

@@ -90,6 +90,7 @@ import { soundState } from '@/fighter/soundState'
 import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
+import { confirmDialog } from '@/utils/dialogs'
 import AppLogo from '@/components/AppLogo.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -120,11 +121,13 @@ const nav = computed(() => [
 const isActive = (n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))
 
 function logout() {
-  $q.dialog({
+  confirmDialog($q, {
     title: t('menu.logoutTitle'),
     message: battle.isPlaying ? t('menu.logoutBattle') : t('menu.logoutSure'),
-    cancel: { flat: true, label: t('common.cancel'), noCaps: true },
-    ok: { label: t('nav.logout'), color: 'negative', unelevated: true, noCaps: true },
+    icon: 'logout',
+    tone: 'danger',
+    cancelLabel: t('common.cancel'),
+    okLabel: t('nav.logout'),
   }).onOk(() => {
     auth.logout()
     router.replace('/auth')

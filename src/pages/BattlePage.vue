@@ -30,7 +30,7 @@
           </div>
         </div>
         <div class="feed-card glass q-pa-sm">
-          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" />
+          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" :show-quality="fightCfg.quality" />
         </div>
       </div>
       </template>
@@ -44,6 +44,9 @@
           <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="q-mr-xs" @remove="premove = null">
             {{ premove.from }}→{{ premove.to }}
           </q-chip>
+          <q-btn flat round dense icon="grading" class="q-mr-xs" :color="fightCfg.quality ? 'secondary' : 'grey-6'" data-quality-quick @click="profile.state.fight.quality = !fightCfg.quality">
+            <q-tooltip>{{ $t('fight.quality') }}: {{ fightCfg.quality ? 'ON' : 'OFF' }}</q-tooltip>
+          </q-btn>
           <q-btn flat round dense icon="tune" class="q-mr-xs">
             <q-tooltip>{{ $t('settings.fight') }}</q-tooltip>
             <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
@@ -101,7 +104,7 @@
               :legal-moves="legalMoves"
               :last-move="a.lastMove"
               :check-square="checkSquare"
-              :badge="fightCfg.badges ? badge : null"
+              :badge="fightCfg.quality ? badge : null"
               :hint="hint"
               :theme="boardCfg.theme"
               :pieces="boardCfg.pieces"
@@ -148,13 +151,18 @@
     </BattleLayout>
 
     <!-- РЕЗУЛТАТ -->
-    <q-dialog v-model="showResult" persistent transition-show="jump-up">
-      <q-card v-if="a && a.result" class="result-card q-pa-lg text-center">
-        <div class="result-icon">{{ a.result.result === 'win' ? '🏆' : a.result.result === 'draw' ? '🤝' : '💫' }}</div>
-        <div class="font-display result-title" :class="a.result.result">
-          {{ a.result.result === 'win' ? $t('battle.victory') : a.result.result === 'draw' ? $t('battle.draw') : $t('battle.loss') }}
-        </div>
-        <div class="text-muted q-mb-md">{{ $t('reason.' + a.result.reason) }}</div>
+    <CfDialog
+      v-if="a && a.result"
+      v-model="showResult"
+      persistent
+      no-close
+      class="result-card"
+      :width="590"
+      :tone="a.result.result === 'win' ? 'success' : a.result.result === 'draw' ? 'warning' : 'danger'"
+      :icon="a.result.result === 'win' ? 'emoji_events' : a.result.result === 'draw' ? 'handshake' : 'heart_broken'"
+      :title="a.result.result === 'win' ? $t('battle.victory') : a.result.result === 'draw' ? $t('battle.draw') : $t('battle.loss')"
+      :subtitle="$t('reason.' + a.result.reason)"
+    >
         <div v-if="a.result.unlocked" class="unlock-box q-mb-md row items-center no-wrap" :style="{ '--lc': unlockedLoc.color }">
           <BotAvatar :colors="unlockedBot.colors" :fstyle="unlockedBot.style" :look="unlockedBot.look" :size="46" />
           <div class="q-ml-md text-left col">
@@ -177,7 +185,7 @@
             <div class="font-display text-h5">−{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
           </template>
         </div>
-        <div class="row q-col-gutter-sm q-mb-lg stats">
+        <div class="row q-col-gutter-sm stats">
           <div class="col-4">
             <div class="font-display text-h6">{{ accuracy }}%</div>
             <div class="text-caption text-muted">{{ $t('battle.accuracy') }}</div>
@@ -191,14 +199,13 @@
             <div class="text-caption text-muted">{{ $t('battle.moves') }}</div>
           </div>
         </div>
-        <div class="row q-gutter-sm justify-center">
-          <q-btn class="soft-btn" outline no-caps :label="a.result.unlocked ? $t('battle.toMap') : $t('battle.toArena')" :icon="a.result.unlocked ? 'map' : 'home'" @click="leave" />
-          <q-btn class="soft-btn" outline no-caps color="secondary" :label="$t('battle.replay')" icon="slow_motion_video" @click="watchReplay" />
-          <q-btn class="soft-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
-        </div>
-        <div v-if="!canRematch" class="text-caption text-muted q-mt-sm">{{ $t('battle.noFunds', { coin: a.coin }) }}</div>
-      </q-card>
-    </q-dialog>
+      <div v-if="!canRematch" class="text-caption text-muted q-mt-sm text-center">{{ $t('battle.noFunds', { coin: a.coin }) }}</div>
+      <template #actions>
+        <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="a.result.unlocked ? $t('battle.toMap') : $t('battle.toArena')" :icon="a.result.unlocked ? 'map' : 'home'" @click="leave" />
+        <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="$t('battle.replay')" icon="slow_motion_video" @click="watchReplay" />
+        <q-btn class="cf-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
+      </template>
+    </CfDialog>
   </q-page>
 </template>
 
@@ -221,6 +228,7 @@ import ChessClock from '@/components/ChessClock.vue'
 import BoardSettings from '@/components/BoardSettings.vue'
 import EvalBar from '@/components/EvalBar.vue'
 import FightSettings from '@/components/FightSettings.vue'
+import CfDialog from '@/components/CfDialog.vue'
 import MoveFeed from '@/components/MoveFeed.vue'
 import CoinIcon from '@/components/CoinIcon.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
@@ -235,6 +243,7 @@ import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
 import { getMode } from '@/engine/modes'
 import { DEFAULT_FIGHT } from '@/stores/profile'
+import { confirmDialog } from '@/utils/dialogs'
 import { t } from '@/i18n'
 import { styleMoveName } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
@@ -665,7 +674,8 @@ async function runFight(side, mv, analysisP, ply) {
     return
   }
   const showNums = fightCfg.value.numbers
-  if (showNums) AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
+  const showQ = fightCfg.value.quality
+  if (showQ) AR.float(side, `${q.short} ${t('quality.' + plan.quality)}`, { color: q.color, size: 0.75, part: 'top', dy: -18 })
   // при голяма опашка тихите ходове (без удар) се пропускат, за да настигне боят шаха
   const quiet = !plan.damage && plan.reaction === 'none' && !['fortress', 'energyBlast', 'stumble'].includes(plan.action)
   if (!hpKo && ((backlog.value > 2 && quiet) || (backlog.value > 4 && plan.reaction === 'dodge'))) {
@@ -675,12 +685,12 @@ async function runFight(side, mv, analysisP, ply) {
     return
   }
   const special = ['pawnStorm', 'knightLeap', 'bishopCyclone', 'rookCharge', 'queenStorm', 'kingSlam', 'energyBlast', 'fortress'].includes(plan.action)
-  if (plan.quality === 'brilliant') {
+  if (showQ && plan.quality === 'brilliant') {
     AR.shout('BRILLIANT!!', { color: q.color, sub: plan.actionName })
     sfx.announce('Brilliant!')
   } else if (plan.isSuper) {
     AR.shout('SUPER!', { color: '#ffd36e', sub: plan.actionName })
-  } else if (plan.quality === 'blunder') AR.shout(t('battle.blunderShout'), { color: q.color, sub: t('battle.blunderSub'), duration: 1000 })
+  } else if (showQ && plan.quality === 'blunder') AR.shout(t('battle.blunderShout'), { color: q.color, sub: t('battle.blunderSub'), duration: 1000 })
   else if (special && backlog.value <= 1) AR.shout(plan.actionName, { color: q.color === '#b9c9a4' ? '#8b7cff' : q.color, duration: 900, small: true })
 
   await A.exchange(plan, side, {
@@ -796,11 +806,13 @@ function watchReplay() {
 }
 
 function resign() {
-  $q.dialog({
+  confirmDialog($q, {
     title: t('battle.resignTitle'),
     message: t('battle.resignText'),
-    cancel: { flat: true, label: t('battle.resignNo'), noCaps: true },
-    ok: { label: t('battle.resignYes'), color: 'negative', unelevated: true, noCaps: true },
+    icon: 'flag',
+    tone: 'danger',
+    cancelLabel: t('battle.resignNo'),
+    okLabel: t('battle.resignYes'),
   }).onOk(() => finishGame('bot', 'resign', { resign: true }))
 }
 
@@ -917,29 +929,12 @@ onBeforeUnmount(() => {
 .board-row {
   align-items: stretch;
 }
-.result-card {
-  width: 420px;
-  max-width: 94vw;
-}
-.result-icon {
-  font-size: 3.4rem;
-  line-height: 1;
-}
-.result-title {
-  font-size: 2.2rem;
-  font-weight: 800;
-  margin-top: 8px;
-  &.win {
-    color: #4fe3c1;
-  }
-  &.loss {
-    color: #ff8a9b;
-  }
-  &.draw {
-    color: #7ab8ff;
-  }
+.stats {
+  text-align: center;
+  padding: 10px 0 0;
 }
 .payout-box {
+  text-align: center;
   padding: 14px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.05);

@@ -4,6 +4,7 @@ import { ref, watch, nextTick } from 'vue'
 import { QUALITY } from '@/engine/combat'
 
 const props = defineProps({
+  showQuality: { type: Boolean, default: true },
   log: { type: Array, default: () => [] },
   playerName: { type: String, default: 'You' },
   botName: { type: String, default: 'Bot' },
@@ -71,7 +72,7 @@ const ICON = {
         <div class="body">
           <div class="row items-center no-wrap q-gutter-x-xs">
             <span class="san font-display">{{ e.san }}</span>
-            <span class="q-badge-soft" :style="{ background: QUALITY[e.quality]?.color }">
+            <span v-if="showQuality" class="q-badge-soft" :style="{ background: QUALITY[e.quality]?.color }">
               {{ QUALITY[e.quality]?.short }} {{ $t('quality.' + e.quality) }}
             </span>
           </div>
@@ -84,7 +85,7 @@ const ICON = {
           </div>
           <div class="meta text-muted">
             {{ e.side === 'player' ? playerName : botName }} · {{ $t('piece.' + e.piece) }}
-            <template v-if="e.bestSan && e.bestSan !== e.san && ['inaccuracy', 'mistake', 'blunder'].includes(e.quality)">
+            <template v-if="showQuality && e.bestSan && e.bestSan !== e.san && ['inaccuracy', 'mistake', 'blunder'].includes(e.quality)">
               · {{ $t('battle.better') }} <b>{{ e.bestSan }}</b>
             </template>
           </div>

@@ -379,6 +379,8 @@ export default {
     danger: 'Red pulse at low HP',
     defaultMode: 'Default mode',
     quick: 'Fight',
+    quality: 'Rate every move',
+    qualityHint: '!! Brilliant · ★ Great · ✓ Best · ✓ Excellent · → Good · ?! Inaccuracy · ? Mistake · ?? Blunder – above the fighters, on the board and in the move list',
   },
   map: {
     title: "The Fighter's Road",
