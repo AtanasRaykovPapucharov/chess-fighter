@@ -41,6 +41,10 @@
                 <q-item-section avatar><q-icon name="person" /></q-item-section>
                 <q-item-section>{{ $t('nav.profile') }}</q-item-section>
               </q-item>
+              <q-item v-close-popup clickable to="/history">
+                <q-item-section avatar><q-icon name="history" /></q-item-section>
+                <q-item-section>{{ $t('nav.history') }}</q-item-section>
+              </q-item>
               <q-item v-close-popup clickable to="/settings">
                 <q-item-section avatar><q-icon name="tune" /></q-item-section>
                 <q-item-section>{{ $t('nav.settings') }}</q-item-section>
@@ -121,13 +125,14 @@ const nav = computed(() => [
   { to: '/', label: t('nav.arena'), icon: 'sports_kabaddi', exact: true },
   { to: '/map', label: t('nav.map'), icon: 'map' },
   { to: '/school', label: t('nav.school'), icon: 'school' },
+  { to: '/history', label: t('nav.history'), icon: 'history' },
   ...(battle.active ? [{ to: '/battle', label: t('nav.battle'), icon: 'local_fire_department' }] : []),
   { to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' },
   { to: '/profile', label: t('nav.profile'), icon: 'person' },
   { to: '/settings', label: t('nav.settings'), icon: 'tune' },
 ])
 // на телефона "Настройки" са в менюто на аватара – долната лента остава широка
-const footNav = computed(() => nav.value.filter((n) => n.to !== '/settings'))
+const footNav = computed(() => nav.value.filter((n) => !['/settings', '/history'].includes(n.to)))
 const isActive = (n) => (n.exact ? route.path === n.to : route.path.startsWith(n.to))
 
 // навигацията се свива до икони, когато не се побира (напр. с бутона "Битка" на по-тесен екран)
@@ -192,7 +197,7 @@ function logout() {
   font-variant-numeric: tabular-nums;
 }
 .cf-header {
-  background: rgba(15, 16, 38, 0.72);
+  background: color-mix(in srgb, var(--cf-bg) 72%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--cf-border);
@@ -264,7 +269,7 @@ function logout() {
   animation: pulse-soft 1s infinite;
 }
 .cf-footer {
-  background: rgba(15, 16, 38, 0.88);
+  background: color-mix(in srgb, var(--cf-bg) 88%, transparent);
   backdrop-filter: blur(16px);
   border-top: 1px solid var(--cf-border);
   padding-bottom: env(safe-area-inset-bottom);

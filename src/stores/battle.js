@@ -163,9 +163,25 @@ export const useBattleStore = defineStore('battle', () => {
       bestStreak = Math.max(bestStreak, streak)
     }
     a.status = 'finished'
+    const common = {
+      id: a.id,
+      date: Date.now(),
+      botId: a.botId,
+      botName: b.name,
+      result,
+      reason,
+      moves: Math.ceil(a.sans.length / 2),
+      color: a.playerColor,
+      mode: a.mode || 'classic',
+      kind: a.training ? 'training' : a.friendly ? 'friendly' : 'bet',
+      arenaId: a.arenaId,
+      minutes: a.minutes,
+      duration: a.startedAt ? Date.now() - a.startedAt : null,
+    }
     if (a.training) {
-      // тренировката не се брои: без статистика, звезди, отключване и постижения
+      // тренировката не се брои: без статистика, звезди, отключване и постижения – само в историята
       a.result = { winner, reason, result, payout: 0, payoutUsd: 0, endedAt: Date.now(), unlocked: null, training: true }
+      profile.addHistory({ ...common, coin: a.coin, stake: 0, stakeUsd: 0, payout: 0, payoutUsd: 0 })
       return a.result
     }
     // победа -> противникът остава отключен завинаги и отключва следващия
@@ -178,19 +194,12 @@ export const useBattleStore = defineStore('battle', () => {
     const starsGained = result === 'win' ? profile.addStars(a.botId, { win: true, clean: blunders === 0, ko: ['checkmate', 'ko'].includes(reason) }) : 0
     a.result = { winner, reason, result, payout, payoutUsd: wallet.usd(a.coin, payout), endedAt: Date.now(), unlocked, starsGained, achievements: [] }
     profile.recordGame({
-      id: a.id,
-      date: Date.now(),
-      botId: a.botId,
-      botName: b.name,
-      result,
-      reason,
-      moves: Math.ceil(a.sans.length / 2),
+      ...common,
       coin: a.coin,
       stake: a.stake,
       stakeUsd: a.stakeUsd,
       payout,
       payoutUsd: wallet.usd(a.coin, payout),
-      color: a.playerColor,
       bestStreak,
       brilliants: mine.filter((e) => e.quality === 'brilliant').length,
       blunders: mine.filter((e) => e.quality === 'blunder').length,

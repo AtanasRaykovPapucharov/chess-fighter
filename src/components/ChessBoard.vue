@@ -8,6 +8,7 @@ import CfDialog from './CfDialog.vue'
  *  - маркиране на последния ход, шах и значка за качеството на хода
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useProfileStore } from '@/stores/profile'
 import 'gchessboard'
 import { boardVars, ensurePieceStyles, ANIM_SPEEDS } from '@/utils/themes'
 
@@ -35,6 +36,9 @@ const props = defineProps({
   mate: { type: Object, default: null },
 })
 ensurePieceStyles()
+// предпочитания на играча за дъската (точки, последен ход, автоматична царица)
+const profile = useProfileStore()
+const prefs = computed(() => profile.state.board || {})
 const themeStyle = computed(() => boardVars(props.theme))
 const animMs = computed(() => String(ANIM_SPEEDS[props.speed]?.ms ?? 110))
 const emit = defineEmits(['move', 'premove'])
@@ -73,6 +77,7 @@ function onMoveEnd(e) {
     return
   }
   if (legal.some((m) => m.promotion)) {
+    if (prefs.value.autoQueen) return emit('move', { from, to, promotion: 'q' })
     promo.value = { open: true, pending: true, from, to, color: piece.color === 'white' ? 'w' : 'b' }
     return
   }
@@ -113,7 +118,7 @@ function renderMarks() {
     d.innerHTML = html
     el.appendChild(d)
   }
-  if (props.lastMove) {
+  if (props.lastMove && prefs.value.lastMove !== false) {
     add(props.lastMove.from, 'last')
     add(props.lastMove.to, 'last')
   }
@@ -131,7 +136,7 @@ function renderMarks() {
   }
 }
 
-watch(() => [props.lastMove, props.checkSquare, props.badge, props.hint, props.premoveSquares], () => nextTick(renderMarks), { deep: true })
+watch(() => [props.lastMove, props.checkSquare, props.badge, props.hint, props.premoveSquares, prefs.value.lastMove], () => nextTick(renderMarks), { deep: true })
 watch(
   () => props.fen,
   (f) => {
@@ -169,7 +174,7 @@ const PROMO = [
 </script>
 
 <template>
-  <div class="cf-board-wrap" :class="{ locked: !interactive }" @dblclick="reopenPromotion">
+  <div class="cf-board-wrap" :class="{ locked: !interactive, 'no-dots': prefs.legalDots === false }" @dblclick="reopenPromotion">
     <g-chess-board
       ref="board"
       class="cf-board"
@@ -218,6 +223,10 @@ const PROMO = [
 </template>
 
 <style scoped lang="scss">
+.cf-board-wrap.no-dots :deep(g-chess-board) {
+  --move-target-marker-color-dark-square: transparent;
+  --move-target-marker-color-light-square: transparent;
+}
 .cf-board-wrap {
   position: relative;
   /* влаченето на фигура не превърта страницата (телефон) и не маркира текст */

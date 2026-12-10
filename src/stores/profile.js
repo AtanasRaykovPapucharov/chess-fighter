@@ -36,8 +36,13 @@ const defaults = () => ({
   nickname: '',
   motto: '',
   colors: { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff', hair: '#2b2040' },
-  board: { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true },
+  // legalDots: точки за възможните ходове; lastMove: оцветяване на последния ход; autoQueen: промоция направо в царица
+  board: { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true, legalDots: true, lastMove: true, autoQueen: false },
   defaultMinutes: 3,
+  // предпочитания за нова битка и за самата битка
+  prefs: { color: 'w', coin: 'auto', pct: 10, confirmResign: true, premoves: true },
+  // интерфейс: фон, движение, къде излизат известията
+  ui: { bg: 'night', motion: 'auto', notify: 'top' },
   arena: 'random',
   style: 'mixed',
   fight: { ...DEFAULT_FIGHT },
@@ -63,7 +68,7 @@ export const useProfileStore = defineStore('profile', () => {
   // миграция (за всеки потребител при зареждане): старите победи от историята отключват противниците
   function ensureProgress() {
     if (Array.isArray(state.value.beaten)) return
-    state.value.beaten = [...new Set((state.value.history || []).filter((g) => g.result === 'win').map((g) => g.botId))]
+    state.value.beaten = [...new Set((state.value.history || []).filter((g) => g.result === 'win' && g.kind !== 'training').map((g) => g.botId))]
     state.value.mapSeen = frontier()
   }
 
@@ -72,6 +77,7 @@ export const useProfileStore = defineStore('profile', () => {
     if (state.value.records && typeof state.value.records === 'object') return
     const r = {}
     for (const g of state.value.history || []) {
+      if (g.kind === 'training') continue // тренировките не влизат в баланса
       const x = (r[g.botId] ||= { w: 0, l: 0, d: 0 })
       if (g.result === 'win') x.w++
       else if (g.result === 'loss') x.l++
@@ -144,8 +150,17 @@ export const useProfileStore = defineStore('profile', () => {
     if (g.result === 'win') rec.w++
     else if (g.result === 'loss') rec.l++
     else rec.d++
-    state.value.history.unshift(g)
-    if (state.value.history.length > 50) state.value.history.length = 50
+    addHistory(g)
+  }
+
+  /** запис в историята (тренировките влизат само тук – без статистика) */
+  const HISTORY_MAX = 1000
+  function addHistory(g) {
+    if (!Array.isArray(state.value.history)) state.value.history = []
+    state.value.history = [g, ...state.value.history.filter((x) => x.id !== g.id)].slice(0, HISTORY_MAX)
+  }
+  function removeHistory(id) {
+    state.value.history = (state.value.history || []).filter((x) => x.id !== id)
   }
 
   const unlockedIndex = computed(() => frontier())
@@ -211,7 +226,7 @@ export const useProfileStore = defineStore('profile', () => {
     if (!state.value.seenBots.includes(botId)) state.value.seenBots.push(botId)
   }
 
-  return { state, isDrillDone, isComboLearned, learnedCombos, drillsDone, saveDrill, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
+  return { state, addHistory, removeHistory, isDrillDone, isComboLearned, learnedCombos, drillsDone, saveDrill, starsOf, totalStars, addStars, lookNeeds, isLookUnlocked, unlockAchievements, grantAchievement, isNew, markSeen, winRate, level, recordGame, recordVs, canBet, isUnlocked, isBeaten, markBeaten, frontier, unlockedIndex }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useProfileStore, import.meta.hot))

@@ -3,7 +3,7 @@
     <div v-if="!rep" class="flex flex-center column q-pa-xl text-muted">
       <q-icon name="videocam_off" size="48px" class="q-mb-md" />
       <div>{{ $t('replay.notFound') }}</div>
-      <q-btn class="soft-btn q-mt-md" outline no-caps to="/profile" :label="$t('nav.profile')" />
+      <q-btn class="soft-btn q-mt-md" outline no-caps to="/history" :label="$t('nav.history')" />
     </div>
 
     <BattleLayout v-else>
@@ -47,6 +47,8 @@
               <q-btn flat round dense icon="last_page" :disable="busy" @click="jumpTo(total)" />
               <q-space />
               <q-btn-toggle v-model="speed" dense no-caps unelevated rounded toggle-color="primary" class="speed" :options="[1, 2, 3].map((v) => ({ value: v, label: v + '×' }))" />
+              <q-btn flat round dense icon="download" data-replay-pgn @click="downloadPgn"><q-tooltip>{{ $t('history.pgn') }}</q-tooltip></q-btn>
+              <q-btn flat round dense icon="history" to="/history"><q-tooltip>{{ $t('nav.history') }}</q-tooltip></q-btn>
             </div>
             <q-slider
               class="q-mt-xs"
@@ -125,6 +127,7 @@ import { getMode } from '@/engine/modes'
 import { getCombo } from '@/engine/combos'
 import { playComboChain } from '@/fighter/comboFx'
 import { DEFAULT_FIGHT } from '@/stores/profile'
+import { buildPgn, downloadText } from '@/utils/pgn'
 
 defineOptions({ name: 'ReplayPage' })
 
@@ -132,6 +135,11 @@ const route = useRoute()
 const replays = useReplaysStore()
 const profile = useProfileStore()
 const rep = computed(() => replays.get(route.params.id))
+function downloadPgn() {
+  const r = rep.value
+  if (!r) return
+  downloadText(`chess-fighter-${new Date(r.date).toISOString().slice(0, 10)}-${r.botId}.pgn`, buildPgn(r, { playerName: r.playerName, botName: botName.value }))
+}
 const botLook = computed(() => (rep.value ? getBot(rep.value.botId).look || {} : {}))
 const botName = computed(() => (rep.value ? t('botNames.' + rep.value.botId) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })

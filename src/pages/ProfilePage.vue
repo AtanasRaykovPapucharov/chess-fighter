@@ -140,9 +140,13 @@
 
         <!-- история -->
         <section class="glass q-pa-lg">
-          <div class="section-title q-mb-md">{{ $t('profile.recent') }}</div>
+          <div class="row items-center q-mb-md">
+            <div class="section-title">{{ $t('profile.recent') }}</div>
+            <q-space />
+            <q-btn flat dense no-caps color="secondary" icon-right="arrow_forward" :label="$t('history.all2', { n: p.history.length })" to="/history" data-history-link />
+          </div>
           <q-list separator>
-            <q-item v-for="g in p.history.slice(0, 12)" :key="g.id" class="q-px-none">
+            <q-item v-for="g in p.history.slice(0, 6)" :key="g.id" class="q-px-none">
               <q-item-section avatar>
                 <BotAvatar :colors="getBot(g.botId).colors" :fstyle="getBot(g.botId).style" :look="getBot(g.botId).look" :size="40" />
               </q-item-section>

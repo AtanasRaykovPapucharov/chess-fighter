@@ -67,6 +67,12 @@ function set(k, v) {
       />
       <q-toggle :model-value="b.coords" dense :label="$t('board.coords')" color="secondary" @update:model-value="set('coords', $event)" />
     </div>
+    <!-- помощ при игра -->
+    <div class="row items-center q-mt-sm q-gutter-x-md q-gutter-y-xs">
+      <q-toggle :model-value="b.legalDots !== false" dense :label="$t('board.legalDots')" color="secondary" data-opt-dots @update:model-value="set('legalDots', $event)" />
+      <q-toggle :model-value="b.lastMove !== false" dense :label="$t('board.lastMove')" color="secondary" @update:model-value="set('lastMove', $event)" />
+      <q-toggle :model-value="!!b.autoQueen" dense :label="$t('board.autoQueen')" color="secondary" data-opt-autoqueen @update:model-value="set('autoQueen', $event)" />
+    </div>
   </div>
 </template>
 

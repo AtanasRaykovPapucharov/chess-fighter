@@ -251,6 +251,7 @@ async function onMove({ from, to, promotion }) {
     return
   }
   sfx.unlock()
+  const my = run // ако урокът се смени/рестартира по време на анимацията – спираме
   busy.value = true
   hint.value = null
   fen.value = game.fen()
@@ -274,7 +275,7 @@ async function onMove({ from, to, promotion }) {
       sfx.block()
       await fight('player', quickAnalysis(mv, 'mistake'))
     }
-    if (!alive) return
+    if (!alive || my !== run) return
     takeBack()
     busy.value = false
     return
@@ -289,13 +290,14 @@ async function onMove({ from, to, promotion }) {
   const isLast = idx.value >= total.value
   say(isLast ? 'done' : 'good', t('school.good') + t(`drill.${drill.value.id}.w${idx.value}`) + (isLast ? '' : ' → ' + taskText(idx.value)))
   await fight('player', quickAnalysis(mv, 'best', { isFork: feats.fork }))
-  if (!alive) return
+  if (!alive || my !== run) return
   if (isLast) return complete()
 
   // отговорът на противника
   const reply = typeof st.reply === 'string' ? st.reply : st.reply?.[uci]
   phase.value = 'defend'
   await sleep(250)
+  if (my !== run) return
   if (reply) {
     const r = game.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] })
     fen.value = game.fen()

@@ -19,7 +19,17 @@ const routes = [
       { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
       { path: 'profile', name: 'profile', component: () => import('@/pages/ProfilePage.vue') },
       { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
-      { path: 'replay/:id', name: 'replay', component: () => import('@/pages/ReplayPage.vue') },
+      {
+        path: 'replay/:id',
+        name: 'replay',
+        component: () => import('@/pages/ReplayPage.vue'),
+        // записът е в IndexedDB – зареждаме го преди страницата да се покаже
+        beforeEnter: async (to) => {
+          const { useReplaysStore } = await import('@/stores/replays')
+          await useReplaysStore().load(to.params.id)
+        },
+      },
+      { path: 'history', name: 'history', component: () => import('@/pages/HistoryPage.vue') },
     ],
   },
   {

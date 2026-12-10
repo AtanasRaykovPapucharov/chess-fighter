@@ -70,8 +70,12 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      coin.value = COIN_KEYS.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), 'USDT')
-      pct.value = 10
+      const pr = profile.state.prefs || {}
+      // монета: избраната в настройките (ако има баланс) или тази с най-голям баланс
+      const richest = COIN_KEYS.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), 'USDT')
+      coin.value = pr.coin && pr.coin !== 'auto' && wallet.balances[pr.coin] > 0 ? pr.coin : richest
+      pct.value = pr.pct || 10
+      color.value = pr.color || 'w'
       minutes.value = profile.state.defaultMinutes ?? 3
       mode.value = profile.state.fight?.mode || 'classic'
       place.value = home.value.id
@@ -87,6 +91,8 @@ function fight() {
   try {
     sfx.unlock()
     profile.state.defaultMinutes = minutes.value
+    // запомняме избора на цвят за следващата битка
+    if (profile.state.prefs) profile.state.prefs.color = color.value
     if (profile.state.fight) profile.state.fight.mode = mode.value
     battle.start({
       botId: props.bot.id,

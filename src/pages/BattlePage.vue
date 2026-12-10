@@ -401,7 +401,7 @@ const fightDlg = ref(false)
 const designDlg = ref(false) // на телефон арената може да се свие до тясна лента
 const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
 const myTurn = computed(() => playing.value && !thinking.value && sideToMove.value === a.value.playerColor)
-const premoveMode = computed(() => playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
+const premoveMode = computed(() => profile.state.prefs?.premoves !== false && playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
 const clockRunning = computed(() => playing.value && !!a.value?.clock)
 const moveNo = computed(() => Math.floor((a.value?.sans.length || 0) / 2) + 1)
 const statusText = computed(() => {
@@ -942,6 +942,9 @@ function saveReplay() {
     playerLook: { ...(profile.state.look || {}) },
     arenaId: A.arenaId,
     mode: A.mode || 'classic',
+    kind: A.training ? 'training' : A.friendly ? 'friendly' : 'bet',
+    coin: A.coin,
+    stake: A.friendly ? 0 : A.stake,
     playerColor: A.playerColor,
     minutes: A.minutes,
     startFen: A.startFen,
@@ -1021,6 +1024,8 @@ onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 function resign() {
+  // настройка: предаване без потвърждение
+  if (profile.state.prefs?.confirmResign === false) return finishGame('bot', 'resign', { resign: true })
   confirmDialog($q, {
     title: t('battle.resignTitle'),
     message: t('battle.resignText'),

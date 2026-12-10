@@ -22,13 +22,57 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-body {
+/* body.body--dark: Quasar иначе слага плътен фон (--q-dark-page) върху градиентите */
+body,
+body.body--dark {
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(139, 124, 255, 0.22), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgba(79, 227, 193, 0.13), transparent 60%),
-    radial-gradient(900px 700px at 50% 120%, rgba(255, 138, 122, 0.12), transparent 60%),
+    radial-gradient(1200px 600px at 10% -10%, var(--cf-glow-a, rgba(139, 124, 255, 0.22)), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, var(--cf-glow-b, rgba(79, 227, 193, 0.13)), transparent 60%),
+    radial-gradient(900px 700px at 50% 120%, var(--cf-glow-c, rgba(255, 138, 122, 0.12)), transparent 60%),
     var(--cf-bg);
   background-attachment: fixed;
+}
+
+/* ---- фон (Настройки → Интерфейс) */
+html[data-bg='midnight'] {
+  --cf-bg: #07070d;
+  --cf-glow-a: rgba(139, 124, 255, 0.1);
+  --cf-glow-b: rgba(79, 227, 193, 0.06);
+  --cf-glow-c: rgba(255, 138, 122, 0.05);
+}
+html[data-bg='ocean'] {
+  --cf-bg: #071a26;
+  --cf-glow-a: rgba(64, 170, 255, 0.22);
+  --cf-glow-b: rgba(79, 227, 193, 0.16);
+  --cf-glow-c: rgba(60, 120, 255, 0.12);
+}
+html[data-bg='forest'] {
+  --cf-bg: #0b1a14;
+  --cf-glow-a: rgba(79, 227, 140, 0.18);
+  --cf-glow-b: rgba(200, 230, 120, 0.1);
+  --cf-glow-c: rgba(79, 200, 170, 0.1);
+}
+html[data-bg='ember'] {
+  --cf-bg: #1c0d10;
+  --cf-glow-a: rgba(255, 110, 90, 0.2);
+  --cf-glow-b: rgba(255, 190, 90, 0.12);
+  --cf-glow-c: rgba(255, 80, 130, 0.12);
+}
+html[data-bg='slate'] {
+  --cf-bg: #15171c;
+  --cf-glow-a: rgba(180, 190, 210, 0.1);
+  --cf-glow-b: rgba(160, 200, 220, 0.07);
+  --cf-glow-c: rgba(200, 180, 200, 0.06);
+}
+
+/* ---- намалено движение (Настройки → Интерфейс или системната настройка) */
+html.cf-reduce-motion *,
+html.cf-reduce-motion *::before,
+html.cf-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 .font-display {

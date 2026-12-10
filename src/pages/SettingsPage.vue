@@ -47,8 +47,42 @@
           class="toggle"
           :options="[0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? $t('bet.min', { n: v }) : '∞' }))"
         />
+        <div class="label q-mt-lg">{{ $t('settings.color') }}</div>
+        <q-btn-toggle v-model="prefs.color" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle" :options="colorOpts" data-pref-color />
+        <div class="row q-col-gutter-md q-mt-sm">
+          <div class="col-12 col-sm-6">
+            <div class="label q-mt-sm">{{ $t('settings.coin') }}</div>
+            <q-select v-model="prefs.coin" :options="coinOpts" emit-value map-options dense outlined data-pref-coin />
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="label q-mt-sm">{{ $t('settings.pct') }}</div>
+            <q-btn-toggle v-model="prefs.pct" spread dense no-caps unelevated rounded toggle-color="primary" class="toggle" :options="[5, 10, 25, 50].map((v) => ({ value: v, label: v + '%' }))" />
+          </div>
+        </div>
+        <div class="column q-mt-md q-gutter-y-xs">
+          <q-toggle v-model="prefs.confirmResign" dense color="secondary" :label="$t('settings.confirmResign')" data-pref-confirm />
+          <q-toggle v-model="prefs.premoves" dense color="secondary" :label="$t('settings.premoves')" />
+        </div>
         <div class="label q-mt-lg">{{ $t('settings.language') }}</div>
         <LangSwitch />
+      </section>
+
+      <!-- интерфейс -->
+      <section class="glass q-pa-lg" data-settings-ui>
+        <div class="section-title q-mb-md">{{ $t('settings.ui') }}</div>
+        <div class="label">{{ $t('settings.bg') }}</div>
+        <div class="bgs">
+          <button v-for="b in BGS" :key="b.id" type="button" class="bg" :class="{ on: ui.bg === b.id }" :style="{ '--b1': b.c1, '--b2': b.c2 }" :data-bg-opt="b.id" @click="ui.bg = b.id">
+            <span class="sw" />
+            <span class="tname">{{ $t('settings.bgs.' + b.id) }}</span>
+          </button>
+        </div>
+        <div class="label q-mt-lg">{{ $t('settings.motion') }}</div>
+        <q-btn-toggle v-model="ui.motion" spread no-caps unelevated rounded toggle-color="primary" class="toggle" :options="['auto', 'full', 'reduced'].map((v) => ({ value: v, label: $t('settings.motions.' + v) }))" />
+        <div class="text-caption text-muted q-mt-xs">{{ $t('settings.motionHint') }}</div>
+        <div class="label q-mt-lg">{{ $t('settings.notify') }}</div>
+        <q-btn-toggle v-model="ui.notify" spread no-caps unelevated rounded toggle-color="primary" class="toggle" :options="['top', 'bottom'].map((v) => ({ value: v, label: $t('settings.notifyPos.' + v) }))" />
+        <q-btn flat no-caps color="secondary" icon="restart_alt" class="q-mt-lg" :label="$t('settings.resetUi')" @click="resetUi" />
       </section>
 
       <section class="glass q-pa-lg">
@@ -66,11 +100,32 @@ import FightSettings from '@/components/FightSettings.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
 import { useProfileStore } from '@/stores/profile'
+import { COIN_KEYS } from '@/stores/wallet'
+import { t } from '@/i18n'
 
 defineOptions({ name: 'SettingsPage' })
 
 const profile = useProfileStore()
 const board = computed(() => profile.state.board)
+const prefs = computed(() => profile.state.prefs)
+const ui = computed(() => profile.state.ui)
+const BGS = [
+  { id: 'night', c1: '#0f1026', c2: '#3a2f7a' },
+  { id: 'midnight', c1: '#07070d', c2: '#1a1a2a' },
+  { id: 'ocean', c1: '#071a26', c2: '#14527a' },
+  { id: 'forest', c1: '#0b1a14', c2: '#1f6a48' },
+  { id: 'ember', c1: '#1c0d10', c2: '#7a2a22' },
+  { id: 'slate', c1: '#15171c', c2: '#3c4250' },
+]
+const colorOpts = computed(() => [
+  { value: 'w', label: t('common.white') },
+  { value: 'b', label: t('common.black') },
+  { value: 'random', label: t('common.random') },
+])
+const coinOpts = computed(() => [{ value: 'auto', label: t('settings.coinAuto') }, ...COIN_KEYS.map((k) => ({ value: k, label: k }))])
+function resetUi() {
+  profile.state.ui = { bg: 'night', motion: 'auto', notify: 'top' }
+}
 const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4'
 </script>
 
@@ -90,6 +145,36 @@ const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQ
   gap: 20px;
   .design {
     grid-column: 1 / -1;
+  }
+}
+.bgs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  .bg {
+    all: unset;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    &.on {
+      border-color: #4fe3c1;
+    }
+    .sw {
+      height: 38px;
+      border-radius: 10px;
+      background: radial-gradient(circle at 20% 0%, var(--b2), var(--b1) 70%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .tname {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-align: center;
+    }
   }
 }
 .preview-board {
