@@ -55,7 +55,6 @@
             <div class="glow" />
             <div v-if="profile.isBeaten(b.id)" class="beaten-badge"><q-icon name="check_circle" /> {{ $t('map.beaten') }}</div>
             <div v-else-if="profile.isNew(b.id)" class="beaten-badge new-badge" data-new>{{ $t('map.new') }}</div>
-        <div v-else-if="profile.isNew(b.id)" class="beaten-badge new-badge" data-new>{{ $t('map.new') }}</div>
             <div class="row items-center no-wrap q-mb-md">
               <BotAvatar :colors="hid(b) ? SHADOW : b.colors" :fstyle="b.style" :look="b.look" :size="62" />
               <div class="q-ml-md">

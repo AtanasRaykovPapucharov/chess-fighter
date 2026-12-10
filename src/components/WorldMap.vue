@@ -28,6 +28,13 @@ const PIN_DX = -52 // маркерът стои вляво от входа
 
 const locIndex = (botIdx) => LOCATIONS.indexOf(locationOf(BOTS[Math.max(0, botIdx)].id))
 const frontierLoc = computed(() => locIndex(profile.unlockedIndex))
+// старите профили пазеха индекс по стария ред на противниците (преди Лейди Хупс и Акеми Рен)
+const LEGACY_ORDER = ['pawnee', 'bishop', 'siamtiger', 'knightmare', 'sensei', 'ironqueen', 'whiteninja', 'blackninja', 'grandmaster', 'phantom']
+function seenIndex(v) {
+  const id = typeof v === 'number' ? LEGACY_ORDER[v] : v
+  const i = BOTS.findIndex((b) => b.id === id)
+  return i >= 0 ? Math.min(i, profile.unlockedIndex) : profile.unlockedIndex
+}
 
 const states = computed(() =>
   LOCATIONS.map((l) => {
@@ -90,7 +97,7 @@ function travel(from, to) {
 
 onMounted(async () => {
   const target = frontierLoc.value
-  const seenBot = profile.state.mapSeen ?? profile.unlockedIndex
+  const seenBot = seenIndex(profile.state.mapSeen)
   const from = locIndex(seenBot)
   placePin(from)
   if (target > from) {
@@ -104,7 +111,7 @@ onMounted(async () => {
     $q.notify({ type: 'positive', icon: 'lock_open', message: t('map.unlockedToast', { name: t('botNames.' + nb.id), place: t('places.' + loc.id + '.name') }) })
     emit('select', loc.id)
   }
-  profile.state.mapSeen = profile.unlockedIndex
+  profile.state.mapSeen = BOTS[profile.unlockedIndex].id
 })
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 

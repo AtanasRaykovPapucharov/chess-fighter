@@ -372,7 +372,7 @@ import { confirmDialog } from '@/utils/dialogs'
 import { t } from '@/i18n'
 import { styleMoveName, pickStyle } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
-import { fmtNum, fmtUsd, fmtUsdEur } from '@/utils/format'
+import { fmtNum, fmtUsdEur } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
 
 defineOptions({ name: 'BattlePage' })
@@ -416,6 +416,7 @@ const centerLabel = computed(() => {
   if (r.winner === 'draw') return 'DRAW'
   if (r.reason === 'resign') return 'T.K.O.'
   if (r.reason === 'timeout') return 'TIME'
+  if (r.reason === 'hill') return 'HILL'
   return 'K.O.'
 })
 engine.setMode(fightCfg.value.engine)
@@ -771,7 +772,11 @@ function fallbackAnalysis(mv) {
 
 /** Сърцето: анализ на хода -> бойна размяна -> анимация */
 async function runFight(side, mv, analysisP, ply) {
-  const analysis = (await analysisP) || fallbackAnalysis(mv)
+  let analysis = (await analysisP) || fallbackAnalysis(mv)
+  // "Цар на хълма": двигателят не знае правилото – царят в центъра печели, значи това е най-добрият ход (като мат)
+  if (a.value?.variant === 'koth' && mv.piece === 'k' && ['d4', 'e4', 'd5', 'e5'].includes(mv.to)) {
+    analysis = { ...analysis, quality: 'best', isMate: true, mateIn: null, cpLoss: 0, bestSan: null, wpAfter: 1 }
+  }
   if (!alive || !a.value || koDone) return
   const other = side === 'player' ? 'bot' : 'player'
   const f = a.value.fighters
@@ -995,7 +1000,13 @@ async function finishGame(winner, reason, { resign = false } = {}) {
   await arena()?.finale(winner, { resign, ...winLook() })
   if (!alive) return
   sfx.stopMusic()
-  if (res?.result === 'win') {
+  if (local.value && winner !== 'draw') {
+    // двама играчи: печели човек, не "ти"
+    sfx.win()
+    const name = winner === 'player' ? playerName.value : botName.value
+    sfx.announce(name + ' wins!')
+    AR?.shout((name + ' WINS!').toUpperCase(), { color: '#4fe3c1', duration: 1600 })
+  } else if (res?.result === 'win') {
     sfx.win()
     sfx.announce('You win!')
     AR?.shout('YOU WIN!', { color: '#4fe3c1', duration: 1600 })

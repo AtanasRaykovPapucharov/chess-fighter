@@ -40,7 +40,7 @@
 /** Седмичните предизвикателства: 3 задачи, награда за всяка и значка за цялата седмица */
 import { coinSym } from '@/utils/money'
 import { economyOn } from '@/utils/moneyMode'
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
@@ -57,11 +57,18 @@ onMounted(() => (timer = setInterval(() => (now.value = Date.now()), 60000)))
 onBeforeUnmount(() => clearInterval(timer))
 
 // състоянието на наградите е за текущата седмица; нова седмица -> нулиране
+watch(
+  () => [weekKey(now.value), profile.state.weekly?.key],
+  ([k]) => {
+    const st = profile.state.weekly
+    if (!st || st.key !== k) profile.state.weekly = { key: k, claimed: {}, bonus: false }
+  },
+  { immediate: true },
+)
 const w = computed(() => {
   const k = weekKey(now.value)
   const st = profile.state.weekly
-  if (!st || st.key !== k) profile.state.weekly = { key: k, claimed: {}, bonus: false }
-  return profile.state.weekly
+  return st && st.key === k ? st : { key: k, claimed: {}, bonus: false }
 })
 const claimed = computed(() => w.value.claimed || {})
 const prog = computed(() =>

@@ -193,7 +193,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
-import { fmtNum, fmtUsd, fmtUsdEur } from '@/utils/format'
+import { fmtNum, fmtUsdEur } from '@/utils/format'
 
 defineOptions({ name: 'LobbyPage' })
 

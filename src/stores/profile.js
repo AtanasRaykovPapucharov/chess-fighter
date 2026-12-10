@@ -53,7 +53,7 @@ const defaults = () => ({
   history: [],
   records: null, // { botId: { w, l, d } } – баланс на победите срещу всеки противник
   beaten: null, // победени противници (остават отключени завинаги)
-  mapSeen: null, // до кой противник е стигнал маркерът на картата (за анимацията на пътуването)
+  mapSeen: null, // id на противника, до който е стигнал маркерът на картата (за анимацията на пътуването)
   stars: {}, // { botId: { win, clean, ko } } – до 3 звезди на противник
   achievements: {}, // { id: timestamp }
   winStreak: 0,
@@ -81,7 +81,7 @@ export const useProfileStore = defineStore('profile', () => {
   function ensureProgress() {
     if (Array.isArray(state.value.beaten)) return
     state.value.beaten = [...new Set((state.value.history || []).filter((g) => g.result === 'win' && g.kind !== 'training').map((g) => g.botId))]
-    state.value.mapSeen = frontier()
+    state.value.mapSeen = BOTS[frontier()].id
   }
 
   // ---- баланс срещу всеки противник (залагането е разрешено само при баланс < BET_LIMIT)

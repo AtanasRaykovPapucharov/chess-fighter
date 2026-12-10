@@ -239,9 +239,14 @@ function setBadge(i) {
   badge.value = { square: moves.value[i - 1].to, text: q.short, color: q.color }
 }
 
+// клик по време на анимация (напр. ключов момент или ход от списъка) – изпълнява се веднага след нея
+let pendingJump = null
 function jumpTo(i) {
-  if (busy.value) return
   playing.value = false
+  if (busy.value) {
+    pendingJump = i
+    return
+  }
   idx.value = Math.max(0, Math.min(total.value, i))
   Object.assign(hud.player, hudAt(idx.value).player)
   Object.assign(hud.bot, hudAt(idx.value).bot)
@@ -303,6 +308,11 @@ async function stepOnce() {
     AR?.shout(r.result === 'win' ? 'YOU WIN!' : r.result === 'draw' ? 'DRAW' : 'YOU LOSE', { color: r.result === 'win' ? '#4fe3c1' : r.result === 'draw' ? '#7ab8ff' : '#ff6b81', duration: 1600 })
   }
   busy.value = false
+  if (pendingJump !== null) {
+    const j = pendingJump
+    pendingJump = null
+    jumpTo(j)
+  }
 }
 
 async function playLoop() {

@@ -2,7 +2,7 @@
  * Портфейл с ВИРТУАЛНО крипто. Цените са симулирани (случайно блуждаене).
  */
 import { defineStore, acceptHMRUpdate } from 'pinia'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { perUserState } from './perUser'
 import { uid } from '@/utils/format'
 import { t } from '@/i18n'

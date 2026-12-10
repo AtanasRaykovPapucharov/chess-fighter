@@ -567,7 +567,7 @@ export default {
     phantom: { name: 'Shadow hunter', desc: 'Beat the Phantom.' },
     daily: { name: 'Every day', desc: 'Solve the daily challenge.' },
     combo: { name: 'Student', desc: 'Learn your first combo in the School.' },
-    sensei: { name: 'Sensei', desc: 'Learn every combo.' },
+    sensei: { name: 'Sensei', desc: 'Finish every lesson in the School.' },
     comboHit: { name: 'Combo!', desc: 'Fire a combo in battle.' },
   },
   daily: {
