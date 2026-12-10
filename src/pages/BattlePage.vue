@@ -715,8 +715,8 @@ async function botTurn() {
   if (a.value.clock) timeMs = Math.max(120, Math.min(b.timeMs, clock[botColor.value] / 25))
   let res
   try {
-    // най-силните противници играят със Stockfish (ограничен до тяхното ELO)
-    const useStockfish = b.elo >= 1700 ? { elo: b.elo, movetime: Math.max(300, timeMs) } : null
+    // противниците след Сенсей Куро играят със Stockfish (ограничен до тяхното ELO); до него – вграденият двигател
+    const useStockfish = b.stockfish ? { elo: b.elo, movetime: Math.max(300, timeMs) } : null
     res = await engine.bestMove({ fen: fenBefore, depth: b.depth, timeMs, randomness: b.randomness, blunderRate: b.blunderRate, useStockfish })
   } catch (e) {
     console.error(e)

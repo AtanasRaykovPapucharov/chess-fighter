@@ -17,7 +17,7 @@ const EASE = {
 const TAU = Math.PI * 2
 const WRAP = ['fx', 'fy']
 
-export const DEFAULT_LOOK = { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' }
+export const DEFAULT_LOOK = { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto', figure: 'm' }
 export const LOOK_OPTIONS = {
   hair: ['spiky', 'short', 'buzz', 'mohawk', 'afro', 'ponytail', 'bun', 'long', 'braids', 'bald'],
   beard: ['none', 'beard', 'goatee', 'mustache'],
@@ -25,6 +25,7 @@ export const LOOK_OPTIONS = {
   build: ['slim', 'normal', 'bulky'],
   height: ['short', 'normal', 'tall'],
   headband: ['auto', 'on', 'off'],
+  figure: ['m', 'f'],
 }
 
 export const DEFAULT_COLORS = { primary: '#4fe3c1', secondary: '#eafff8', skin: '#f0c7a3', band: '#8b7cff' }
@@ -58,6 +59,7 @@ export class Fighter {
 
     this.mats = {
       skin: mat(colors.skin, { roughness: 0.6 }),
+      lips: mat('#b8505e', { roughness: 0.45 }),
       dark: mat('#1b1733', { roughness: 0.3 }),
       hair: mat(colors.hair || '#2b2040', { roughness: 0.7 }),
       white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
@@ -117,6 +119,9 @@ export class Fighter {
     spine.position.y = 0.08
     hips.add(spine)
     part(cap(0.2, 0.24), M.top, spine, [0, 0.29, 0], [1.18, 1, 0.82])
+    // женска фигура: мек силует на гърдите (в цвета на горнището)
+    this.parts.fem = []
+    for (const s of [1, -1]) this.parts.fem.push(part(sph(0.085), M.top, spine, [0.085 * s, 0.36, 0.125], [1, 0.85, 0.7]))
     // ревери на кимоното
     this.parts.lapels.push(part(new THREE.BoxGeometry(0.05, 0.3, 0.02), M.trim, spine, [0.05, 0.33, 0.16]))
     this.parts.lapels[0].rotation.z = -0.45
@@ -137,7 +142,14 @@ export class Fighter {
       const hl = new THREE.Mesh(sph(0.007), M.white)
       hl.position.set(0.06 * s + 0.006, 0.034, 0.168)
       head.add(hl)
+      // мигли (само при женска фигура)
+      const lash = part(new THREE.BoxGeometry(0.05, 0.008, 0.012), M.dark, head, [0.064 * s, 0.05, 0.155])
+      lash.rotation.z = -0.35 * s
+      this.parts.fem.push(lash)
     }
+    // устни (само при женска фигура)
+    this.parts.fem.push(part(new THREE.CapsuleGeometry(0.012, 0.03, 4, 8), M.lips, head, [0, -0.085, 0.155], [1, 1, 0.6]))
+    this.parts.fem[this.parts.fem.length - 1].rotation.z = Math.PI / 2
     // лента на главата + опашки
     const band = part(new THREE.TorusGeometry(0.168, 0.026, 10, 32), M.headband, head, [0, 0.07, 0], [1, 1, 1.02])
     band.rotation.x = Math.PI / 2 - 0.12
@@ -320,9 +332,14 @@ export class Fighter {
     // телосложение и ръст
     const J = this.joints
     const [bx, bz, lx] = { slim: [0.9, 0.92, 0.9], normal: [1, 1, 1], bulky: [1.16, 1.12, 1.12] }[L.build] || [1, 1, 1]
-    J.spine.scale.set(bx, 1, bz)
-    J.neck.scale.set(1 / bx, 1, 1 / bz)
-    for (const k of ['lHip', 'rHip']) J[k].scale.set(lx, 1, lx)
+    // женска фигура: по-тесни рамене, по-широк таз, по-тънка шия
+    const fem = L.figure === 'f'
+    const fs = fem ? 0.9 : 1
+    J.spine.scale.set(bx * fs, 1, bz * (fem ? 0.94 : 1))
+    J.neck.scale.set(1 / (bx * fs) * (fem ? 0.9 : 1), 1, 1 / bz)
+    for (const k of ['lHip', 'rHip']) J[k].scale.set(lx * (fem ? 1.06 : 1), 1, lx)
+    J.hips.scale.set(fem ? 1.08 : 1, 1, 1)
+    for (const m of this.parts.fem || []) m.visible = fem && !(O.hood && m.parent === J.head)
     const h = { short: 0.92, normal: 1, tall: 1.07 }[L.height] || 1
     J.spinner.scale.setScalar(h)
     J.spinner.position.y = 0.95 * h

@@ -366,3 +366,93 @@ html.cf-fs-board .board-holder {
 html.cf-fs-board body {
   overflow: hidden;
 }
+
+/* ---------------------------------------------------------------- селекти (q-select) – десктоп и телефон */
+.q-field--outlined.q-select,
+.q-field--outlined.q-input {
+  .q-field__control {
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.045);
+    transition: background 0.2s;
+    &:before {
+      border-color: var(--cf-border);
+    }
+    &:hover:before {
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+  }
+  &.q-field--focused .q-field__control {
+    background: rgba(139, 124, 255, 0.08);
+    &:after {
+      border-color: #8b7cff;
+      border-width: 1.5px;
+    }
+  }
+  .q-field__label {
+    color: var(--cf-muted);
+    font-weight: 600;
+  }
+  .q-field__native,
+  .q-field__input {
+    color: var(--cf-text);
+    font-weight: 600;
+  }
+}
+.q-select .q-select__dropdown-icon {
+  color: var(--cf-muted);
+  transition: transform 0.2s;
+}
+.q-select.q-field--focused .q-select__dropdown-icon {
+  color: #4fe3c1;
+}
+
+/* падащото меню (десктоп) и диалогът с опции (телефон) */
+.q-select__menu,
+.q-select__dialog {
+  background: #1b1a40 !important;
+  border: 1px solid rgba(139, 124, 255, 0.28);
+  border-radius: 16px !important;
+  box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.85) !important;
+  padding: 6px;
+  color: var(--cf-text);
+  .q-item {
+    min-height: 42px;
+    border-radius: 10px;
+    margin: 2px 0;
+    font-weight: 600;
+    color: var(--cf-text);
+    &.q-manual-focusable--focused > .q-focus-helper,
+    &:hover > .q-focus-helper {
+      background: rgba(139, 124, 255, 0.18) !important;
+      opacity: 1 !important;
+    }
+  }
+  .q-item--active {
+    color: #4fe3c1 !important;
+    background: rgba(79, 227, 193, 0.1);
+    &::after {
+      content: '✓';
+      margin-left: auto;
+      padding-left: 12px;
+      font-weight: 900;
+    }
+  }
+}
+.q-select__menu {
+  margin-top: 6px !important;
+}
+/* телефон: опциите излизат като карта отдолу, с големи полета за пръст */
+.q-select__dialog {
+  width: min(92vw, 420px) !important;
+  max-height: 70vh !important;
+  .q-field {
+    margin-bottom: 6px;
+  }
+  .q-item {
+    min-height: 50px;
+    font-size: 1rem;
+  }
+}
+.q-dialog__inner--minimized > .q-select__dialog {
+  max-width: 92vw;
+}

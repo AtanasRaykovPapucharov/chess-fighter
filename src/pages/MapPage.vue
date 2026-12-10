@@ -131,7 +131,10 @@ function lockHint(b) {
   const prev = BOTS.slice(0, BOTS.indexOf(b))
     .filter((x) => !x.unlock)
     .pop()
-  return prev ? t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }) : ''
+  if (!prev) return ''
+  // втори противник в същия клуб (напр. Лейди Хупс след Pawnee Kid)
+  if (locationOf(prev.id) === locationOf(b.id)) return t('map.lockedHintSame', { name: t('botNames.' + prev.id), bot: t('botNames.' + b.id) })
+  return t('map.lockedHint', { name: t('botNames.' + prev.id), place: t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') })
 }
 
 const clubOpen = ref(false)

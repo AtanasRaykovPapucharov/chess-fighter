@@ -19,6 +19,21 @@ export const BOTS = [
     colors: { primary: '#ffb86b', secondary: '#fff1d6', skin: '#f2c9a5', band: '#ff7a59', hair: '#5a3a22' },
   },
   {
+    // Уличното игрище: кралицата на баскетболния кош – бърза и непредсказуема
+    id: 'hoops',
+    look: { hair: 'ponytail', brows: 'fierce', build: 'slim', height: 'normal', headband: 'on', figure: 'f' },
+    name: 'Lady Hoops',
+    style: 'mixed',
+    elo: 850,
+    depth: 1,
+    timeMs: 320,
+    randomness: 0.65,
+    blunderRate: 0.07,
+    multiplier: 1.7,
+    difficulty: 1,
+    colors: { primary: '#ff5d8f', secondary: '#ffffff', skin: '#8d5a3b', band: '#ffd36e', hair: '#1b1410' },
+  },
+  {
     id: 'bishop',
     look: { hair: 'buzz', beard: 'goatee', brows: 'fierce', build: 'bulky' },
     name: 'Bishop Brawler',
@@ -61,6 +76,21 @@ export const BOTS = [
     colors: { primary: '#f4f2ff', secondary: '#ffffff', skin: '#8d5f45', band: '#9b4dff', hair: '#1b1410' },
   },
   {
+    // Карате доджото: най-добрата ученичка на Сенсей Куро – трябва да я победиш, преди да стигнеш до него
+    id: 'akemi',
+    look: { hair: 'bun', brows: 'calm', build: 'slim', height: 'normal', headband: 'on', figure: 'f' },
+    name: 'Akemi Ren',
+    style: 'karate',
+    elo: 1580,
+    depth: 3,
+    timeMs: 950,
+    randomness: 0.1,
+    blunderRate: 0,
+    multiplier: 3,
+    difficulty: 3,
+    colors: { primary: '#ffffff', secondary: '#1b1733', skin: '#f0d0b0', band: '#ff5d73', hair: '#151018' },
+  },
+  {
     id: 'sensei',
     look: { hair: 'bun', beard: 'beard', brows: 'calm' },
     name: 'Sensei Kuro',
@@ -76,7 +106,7 @@ export const BOTS = [
   },
   {
     id: 'ironqueen',
-    look: { hair: 'ponytail', brows: 'neutral', build: 'slim', height: 'tall' },
+    look: { hair: 'ponytail', brows: 'neutral', build: 'slim', height: 'tall', figure: 'f' },
     name: 'Iron Queen',
     style: 'kungfu',
     elo: 1750,
@@ -152,6 +182,13 @@ export const BOTS = [
   },
 ]
 
+/**
+ * Двигател на противниците: до Сенсей Куро включително – вграденият (по-човешки, с грешки);
+ * всички след него – Stockfish, ограничен до тяхното ELO.
+ */
+const SENSEI_AT = BOTS.findIndex((b) => b.id === 'sensei')
+BOTS.forEach((b, i) => (b.stockfish = i > SENSEI_AT))
+
 /** Втори играч при игра на едно устройство (не е в списъка с противници) */
 export const FRIEND = {
   id: 'friend',
@@ -171,6 +208,8 @@ export const FRIEND = {
 /** музикална тема и диктор за всеки противник (транспониране, темпо, глас) */
 export const BOT_SOUND = {
   pawnee: { tr: 2, bpm: 100, pitch: 1.1, rate: 1.1, voice: 'm' },
+  hoops: { tr: 4, bpm: 106, pitch: 1.2, rate: 1.1, voice: 'f' },
+  akemi: { tr: -4, bpm: 92, pitch: 1.15, rate: 0.95, voice: 'f' },
   bishop: { tr: 0, bpm: 94, pitch: 0.8, rate: 0.95, voice: 'm' },
   siamtiger: { tr: 3, bpm: 104, pitch: 1.0, rate: 1.05, voice: 'm' },
   knightmare: { tr: -2, bpm: 108, pitch: 0.95, rate: 1.1, voice: 'm' },

@@ -40,6 +40,11 @@
         <path v-if="L.beard === 'beard'" d="M18.5 33c2 9 7 12 13.5 12s11.5-3 13.5-12c-3 4-7 5-13.5 5s-10.5-1-13.5-5z" :fill="hairC" />
         <ellipse v-if="L.beard === 'goatee'" cx="32" cy="43" rx="3.2" ry="2.6" :fill="hairC" />
         <rect v-if="['beard', 'goatee', 'mustache'].includes(L.beard)" x="27" y="37" width="10" height="2.4" rx="1.2" :fill="hairC" />
+        <!-- женска фигура: мигли и устни -->
+        <template v-if="L.figure === 'f'">
+          <path d="M24 29.3l-1.6-1.4M25.6 28.6l-0.9-1.8M40 29.3l1.6-1.4M38.4 28.6l0.9-1.8" stroke="#1b1733" stroke-width="1" stroke-linecap="round" />
+          <path d="M29 39.2c1.8 1.4 4.2 1.4 6 0c-1 -0.6 -2 -0.4 -3 0c-1 -0.4 -2 -0.6 -3 0z" fill="#b8505e" />
+        </template>
       </template>
     </svg>
     <div v-if="badge" class="badge"><q-icon :name="badge" size="13px" /></div>

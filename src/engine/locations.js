@@ -7,11 +7,11 @@
 import { BOTS } from './bots.js'
 
 export const LOCATIONS = [
-  { id: 'street', arena: 'neon', bots: ['pawnee'], x: 110, y: 470, color: '#ff9a5b' },
+  { id: 'street', arena: 'neon', bots: ['pawnee', 'hoops'], x: 110, y: 470, color: '#ff9a5b' },
   { id: 'boxing', arena: 'gym', bots: ['bishop'], x: 285, y: 330, color: '#4f8bff' },
   { id: 'muaythai', arena: 'jungle', bots: ['siamtiger'], x: 455, y: 475, color: '#ffc845' },
   { id: 'dojang', arena: 'temple', bots: ['knightmare'], x: 625, y: 315, color: '#9b7bff' },
-  { id: 'dojo', arena: 'dojo', bots: ['sensei'], x: 795, y: 470, color: '#ff5d73' },
+  { id: 'dojo', arena: 'dojo', bots: ['akemi', 'sensei'], x: 795, y: 470, color: '#ff5d73' },
   { id: 'shaolin', arena: 'ice', bots: ['ironqueen'], x: 950, y: 300, color: '#ffcf4a' },
   { id: 'fortress', arena: 'volcano', bots: ['whiteninja', 'blackninja'], x: 1105, y: 165, color: '#d01f3c' },
   // таен клуб – показва се като "???", докато не победиш Черната нинджа
