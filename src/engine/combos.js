@@ -81,6 +81,8 @@ export function moveFeatures(chess, mv) {
     // топ или царица на 7-мия ред (2-рия за черните)
     seventh: (mv.piece === 'r' || mv.piece === 'q') && mv.to[1] === (me === 'w' ? '7' : '2'),
     hitsQueen: false,
+    // царят е навлязъл в половината на противника (5-и ред и нагоре за белите)
+    kingUp: mv.piece === 'k' && (me === 'w' ? +mv.to[1] >= 5 : +mv.to[1] <= 4),
   }
   // вилица: преместената фигура напада поне две ценни фигури (≥ кон или царя)
   let targets = 0
@@ -136,6 +138,9 @@ function stepMatches(spec, f, prev) {
     } else if (k === 'same') {
       // същата фигура като в предишната стъпка
       if (v && (!prev || prev.to !== f.from)) return false
+    } else if (k === 'other') {
+      // друга фигура (не тази от предишната стъпка)
+      if (v && (!prev || prev.to === f.from)) return false
     } else if (!!f[k] !== v) return false
   }
   return true
@@ -311,6 +316,33 @@ COMBOS.push(
     bonus: 7,
     pattern: [{ piece: 'r', seventh: true }, { piece: 'r', capture: true, same: true }],
   },
+  {
+    id: 'lure',
+    name: 'Lure Strike',
+    icon: 'phishing',
+    color: '#ff5fa2',
+    chain: ['cross', 'knee', 'knightLeap'],
+    bonus: 10,
+    pattern: [{ capture: true, check: true }, { piece: 'n', fork: true, check: true }],
+  },
+  {
+    id: 'pigs',
+    name: 'Twin Rams',
+    icon: 'view_week',
+    color: '#c3a6ff',
+    chain: ['frontKick', 'frontKick', 'rookCharge'],
+    bonus: 9,
+    pattern: [{ piece: ['r', 'q'], seventh: true }, { piece: ['r', 'q'], seventh: true, other: true }],
+  },
+  {
+    id: 'kingmarch',
+    name: "King's March",
+    icon: 'directions_run',
+    color: '#ffcf4a',
+    chain: ['jab', 'headbutt', 'kingSlam'],
+    bonus: 7,
+    pattern: [{ piece: 'k' }, { piece: 'k', same: true }, { piece: 'k', same: true, kingUp: true }],
+  },
 )
 
 // комбота от Ковачницата (на текущия потребител) – подават се от профила
@@ -343,6 +375,28 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'london',
+    combo: 'opening',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    steps: [
+      { ok: ['d2d4'], reply: 'd7d5' },
+      { ok: ['g1f3'], also: ['b1c3', 'c2c4'], reply: 'g8f6' },
+      { ok: ['c1f4'], also: ['c1g5'] },
+    ],
+  },
+  {
+    id: 'opening2',
+    combo: 'opening',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    steps: [
+      { ok: ['e7e5'], also: ['c7c5', 'e7e6', 'd7d5'], reply: 'g1f3' },
+      { ok: ['b8c6'], also: ['g8f6', 'd7d6'], reply: 'f1c4' },
+      { ok: ['f8c5'], also: ['g8f6', 'f8e7'] },
+    ],
+  },
+  {
     id: 'twin',
     group: 'open',
     fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
@@ -362,12 +416,33 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'tempo2',
+    combo: 'tempo',
+    group: 'open',
+    fen: 'rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2',
+    steps: [
+      { ok: ['e5d4'], reply: 'd1d4' },
+      { ok: ['b8c6'] },
+    ],
+  },
+  {
     id: 'castle',
     group: 'open',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
     steps: [
       { ok: ['f1c4'], also: ['f1b5'], reply: 'f8c5' },
       { ok: ['b1c3'], also: ['d2d3', 'c2c3'], reply: 'g8f6' },
+      { ok: ['e1g1'] },
+    ],
+  },
+  {
+    id: 'castle2',
+    combo: 'castle',
+    group: 'open',
+    fen: 'rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N1P3/PP3PPP/R2QKBNR w KQ - 1 6',
+    steps: [
+      { ok: ['g1f3'], also: ['a1c1', 'c4d5'], reply: 'b8d7' },
+      { ok: ['f1d3'], also: ['d1c2', 'a1c1'], reply: 'c7c6' },
       { ok: ['e1g1'] },
     ],
   },
@@ -380,6 +455,18 @@ export const DRILLS = [
       { ok: ['g2g3'], also: ['d2d4', 'c2c4'], reply: 'g8f6' },
       { ok: ['f1g2'], reply: 'g7g6' },
       { ok: ['e1g1'] },
+    ],
+  },
+  {
+    id: 'fianchetto2',
+    combo: 'fianchetto',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1',
+    steps: [
+      { ok: ['g8f6'], also: ['d7d5'], reply: 'c2c4' },
+      { ok: ['g7g6'], also: ['e7e6', 'c7c6'], reply: 'b1c3' },
+      { ok: ['f8g7'], also: ['d7d5'], reply: 'e2e4' },
+      { ok: ['e8g8'], also: ['d7d6'] },
     ],
   },
   {
@@ -404,6 +491,17 @@ export const DRILLS = [
   },
   // ---------------------------------------------------------------- тактика
   {
+    id: 'ep2',
+    combo: 'ep',
+    group: 'open',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    steps: [
+      { ok: ['d2d4'], reply: 'g8f6' },
+      { ok: ['d4d5'], also: ['c2c4', 'g1f3', 'c1f4'], reply: 'e7e5' },
+      { ok: ['d5e6'] },
+    ],
+  },
+  {
     id: 'fork',
     group: 'tactic',
     fen: 'r3k3/pp3ppp/8/1N6/8/8/PP3PPP/4K3 w - - 0 1',
@@ -423,12 +521,32 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'fork3',
+    combo: 'fork',
+    group: 'tactic',
+    fen: '3r2k1/p3qppp/8/8/Q2N4/7P/PP3PP1/6K1 w - - 0 1',
+    steps: [
+      { ok: ['d4c6'], reply: 'e7e6' },
+      { ok: ['c6d8'] },
+    ],
+  },
+  {
     id: 'pawnfork',
     group: 'tactic',
     fen: 'r3k2r/ppp2ppp/2n1n3/8/3P4/8/PPPB1PPP/R3KB1R w KQkq - 0 1',
     steps: [
       { ok: ['d4d5'], reply: 'e6d8' },
       { ok: ['d5c6'] },
+    ],
+  },
+  {
+    id: 'pawnfork2',
+    combo: 'pawnfork',
+    group: 'tactic',
+    fen: '6k1/pp3ppp/3r1n2/8/4P3/4B2P/PP3PP1/R5K1 w - - 0 1',
+    steps: [
+      { ok: ['e4e5'], reply: 'd6d7' },
+      { ok: ['e5f6'] },
     ],
   },
   {
@@ -471,6 +589,16 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'skewer3',
+    combo: 'skewer',
+    group: 'tactic',
+    fen: '2Q5/8/8/4k3/8/7P/6PK/q7 w - - 0 1',
+    steps: [
+      { ok: ['c8h8'], reply: 'e5e4' },
+      { ok: ['h8a1'] },
+    ],
+  },
+  {
     id: 'pin',
     group: 'tactic',
     fen: 'r1bqr1bk/ppppp2p/6p1/4n3/8/1P2P3/P1PP1PPP/RNBQ1RK1 w - - 0 1',
@@ -500,6 +628,16 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'discovered3',
+    combo: 'discovered',
+    group: 'tactic',
+    fen: '3k2q1/8/8/3N4/8/8/5PPP/3R2K1 w - - 0 1',
+    steps: [
+      { ok: ['d5f6'], reply: 'd8e7' },
+      { ok: ['f6g8'] },
+    ],
+  },
+  {
     id: 'double',
     group: 'tactic',
     fen: '4k3/8/8/8/q3B3/8/5PPP/4R1K1 w - - 0 1',
@@ -510,6 +648,25 @@ export const DRILLS = [
   },
   // ---------------------------------------------------------------- ендшпил
   {
+    id: 'double2',
+    combo: 'double',
+    group: 'tactic',
+    fen: '4k3/5q2/8/8/4N3/8/5PPP/4R1K1 w - - 0 1',
+    steps: [
+      { ok: ['e4d6'], reply: 'e8d7' },
+      { ok: ['d6f7'] },
+    ],
+  },
+  {
+    id: 'lure',
+    group: 'tactic',
+    fen: '4k3/pppp1ppp/8/7B/4q3/5N2/PPP2PPP/6K1 w - - 0 1',
+    steps: [
+      { ok: ['h5f7'], reply: 'e8f7' },
+      { ok: ['f3g5'] },
+    ],
+  },
+  {
     id: 'promo',
     group: 'end',
     fen: '8/8/8/4P3/8/k7/8/6K1 w - - 0 1',
@@ -517,6 +674,17 @@ export const DRILLS = [
       { ok: ['e5e6'], reply: 'a3a4' },
       { ok: ['e6e7'], reply: 'a4b4' },
       { ok: ['e7e8q'], also: ['e7e8r'] },
+    ],
+  },
+  {
+    id: 'promo2',
+    combo: 'promo',
+    group: 'end',
+    fen: '7K/8/8/8/3p4/8/8/k7 b - - 0 1',
+    steps: [
+      { ok: ['d4d3'], reply: 'h8g7' },
+      { ok: ['d3d2'], reply: 'g7f6' },
+      { ok: ['d2d1q'], also: ['d2d1r'] },
     ],
   },
   {
@@ -529,12 +697,44 @@ export const DRILLS = [
     ],
   },
   {
+    id: 'rebirth2',
+    combo: 'rebirth',
+    group: 'end',
+    fen: '8/q1P1k3/8/8/8/8/6PP/7K w - - 0 1',
+    steps: [
+      { ok: ['c7c8n'], also: ['c7c8q'], reply: 'e7d7' },
+      { ok: ['c8a7'] },
+    ],
+  },
+  {
     id: 'seventh',
     group: 'end',
     fen: '6k1/pp3pp1/7p/8/8/8/PP3PPP/3R2K1 w - - 0 1',
     steps: [
       { ok: ['d1d7'], also: ['d1d8'], reply: 'g7g6' },
       { ok: ['d7b7'] },
+    ],
+  },
+
+
+  {
+    id: 'pigs',
+    group: 'end',
+    fen: '2r3k1/pp3ppp/8/8/8/8/PP3PPP/3RR1K1 w - - 0 1',
+    steps: [
+      { ok: ['d1d7'], also: ['d1c1'], reply: 'c8b8' },
+      { ok: ['e1e7'] },
+    ],
+  },
+  {
+    id: 'kingmarch',
+    group: 'end',
+    fen: '7k/p5pp/1p6/8/8/8/P4PPP/3K4 w - - 0 1',
+    steps: [
+      { ok: ['d1c2', 'd1d2', 'd1e2'], reply: 'h8g8' },
+      { ok: ['c2c3', 'c2d3', 'c2b3', 'd2d3', 'd2c3', 'e2d3'], reply: 'g8f7' },
+      { ok: ['c3c4', 'c3b4', 'd3c4', 'b3c4', 'b3b4'], reply: 'f7e6' },
+      { ok: ['c4b5', 'b4b5'] },
     ],
   },
 ]
