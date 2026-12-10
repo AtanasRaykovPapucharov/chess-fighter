@@ -166,15 +166,15 @@
           <div class="section-title q-mb-xs">{{ $t('lb.title') }}</div>
           <div class="text-caption text-muted q-mb-md">{{ $t('lb.sub') }}</div>
           <div class="lb">
-            <div class="lb-row head">
-              <span>#</span><span>{{ $t('lb.fighter') }}</span><span>★</span><span>{{ $t('lb.wins') }}</span><span>{{ $t('lb.profit') }}</span>
+            <div class="lb-row head" :class="{ 'no-money': !$econ.on }">
+              <span>#</span><span>{{ $t('lb.fighter') }}</span><span>★</span><span>{{ $t('lb.wins') }}</span><span v-if="$econ.on">{{ $t('lb.profit') }}</span>
             </div>
-            <div v-for="(r, i) in leaderboard" :key="r.key" class="lb-row" :class="{ me: r.me }">
+            <div v-for="(r, i) in leaderboard" :key="r.key" class="lb-row" :class="{ me: r.me, 'no-money': !$econ.on }">
               <span class="pos">{{ i + 1 }}</span>
               <span class="ellipsis">{{ r.name }}</span>
               <span>{{ r.stars }}</span>
               <span>{{ r.wins }}</span>
-              <span :class="r.profit >= 0 ? 'text-positive' : 'text-negative'">{{ r.profit >= 0 ? '+' : '' }}{{ fmtUsd(r.profit, 0) }}</span>
+              <span v-if="$econ.on" :class="r.profit >= 0 ? 'text-positive' : 'text-negative'">{{ r.profit >= 0 ? '+' : '' }}{{ fmtUsd(r.profit, 0) }}</span>
             </div>
           </div>
         </section>
@@ -208,7 +208,7 @@
                   :label="$t('replay.watch')"
                   :to="`/replay/${g.id}`"
                 />
-                <span class="text-caption" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">
+                <span v-if="$econ.on" class="text-caption" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">
                   {{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsdEur(g.payoutUsd - g.stakeUsd) }}
                 </span>
               </q-item-section>
@@ -264,6 +264,7 @@ import { useProfileStore } from '@/stores/profile'
 import { useBattleStore } from '@/stores/battle'
 import { getBot } from '@/engine/bots'
 import { fmtDate, fmtUsd, fmtUsdEur } from '@/utils/format'
+import { economyOn } from '@/utils/moneyMode'
 
 defineOptions({ name: 'ProfilePage' })
 
@@ -305,8 +306,8 @@ const stats = computed(() => {
     { label: t('profile.s.brilliants'), value: s.brilliants, icon: 'auto_awesome', color: 'info' },
     { label: t('profile.s.streak'), value: s.bestStreak, icon: 'local_fire_department', color: 'accent' },
     { label: t('profile.s.damage'), value: s.damage, icon: 'sports_mma', color: 'negative' },
-    { key: 'wagered', wide: true, label: t('profile.s.wagered'), value: fmtUsdEur(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
-    { key: 'net', wide: true, label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsdEur(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
+    ...(economyOn() ? [{ key: 'wagered', wide: true, label: t('profile.s.wagered'), value: fmtUsdEur(s.wageredUsd, 0), icon: 'casino', color: 'warning' },
+    { key: 'net', wide: true, label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsdEur(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' }] : []),
   ]
 })
 
@@ -494,6 +495,9 @@ function remove() {
 .lb-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) 50px 70px 110px;
+  &.no-money {
+    grid-template-columns: 34px minmax(0, 1fr) 50px 70px;
+  }
   gap: 8px;
   align-items: center;
   padding: 8px 10px;

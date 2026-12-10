@@ -5,6 +5,7 @@ import { perUserState } from './perUser'
 import { BOTS, botIndex } from '@/engine/bots'
 import { STAR_KINDS, starsNeeded, checkAchievements } from '@/engine/progress'
 import { COMBOS, DRILLS, drillsOfCombo, setCustomCombos } from '@/engine/combos'
+import { setMoneyMode } from '@/utils/moneyMode'
 
 export const FIGHTER_PALETTE = {
   primary: ['#4fe3c1', '#8b7cff', '#ff8a7a', '#ffc857', '#7ab8ff', '#ff6b8b', '#f4f1ff', '#2f2d5c'],
@@ -40,7 +41,7 @@ const defaults = () => ({
   board: { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true, legalDots: true, lastMove: true, autoQueen: false },
   defaultMinutes: 3,
   // предпочитания за нова битка и за самата битка
-  prefs: { color: 'w', coin: 'auto', pct: 10, confirmResign: true, premoves: true },
+  prefs: { color: 'w', coin: 'auto', pct: 10, confirmResign: true, premoves: true, money: 'coins' },
   // интерфейс: фон, движение, къде излизат известията
   ui: { bg: 'night', motion: 'auto', notify: 'top' },
   arena: 'random',
@@ -69,6 +70,8 @@ const defaults = () => ({
 
 export const useProfileStore = defineStore('profile', () => {
   const state = perUserState('profile', defaults)
+  // режимът на парите (монети / крипто / без залози) – за форматирането и портфейла
+  watch(() => state.value.prefs?.money, (m) => setMoneyMode(m || 'coins'), { immediate: true })
   // комботата от Ковачницата се регистрират, за да ги намират битката, дневникът и повторението
   watch(() => state.value.customCombos, (l) => setCustomCombos(l), { immediate: true, deep: true })
   // миграция на стари профили (без настройки на дъската)

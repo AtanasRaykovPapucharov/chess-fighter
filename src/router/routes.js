@@ -17,7 +17,16 @@ const routes = [
       { path: 'school/mistakes', name: 'mistakes', component: () => import('@/pages/MistakesPage.vue') },
       { path: 'school/:id', name: 'drill', component: () => import('@/pages/DrillPage.vue') },
       { path: 'battle', name: 'battle', component: () => import('@/pages/BattlePage.vue') },
-      { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
+      {
+        path: 'wallet',
+        name: 'wallet',
+        component: () => import('@/pages/WalletPage.vue'),
+        // портфейлът е изключен от настройките -> към Арената
+        beforeEnter: async () => {
+          const { useProfileStore } = await import('@/stores/profile')
+          if (useProfileStore().state.prefs?.money === 'off') return '/'
+        },
+      },
       { path: 'profile', name: 'profile', component: () => import('@/pages/ProfilePage.vue') },
       { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
       {

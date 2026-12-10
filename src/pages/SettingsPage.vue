@@ -47,10 +47,13 @@
           class="toggle"
           :options="[0, 1, 2, 3, 5].map((v) => ({ value: v, label: v ? $t('bet.min', { n: v }) : '∞' }))"
         />
+        <div class="label q-mt-lg">{{ $t('settings.money') }}</div>
+        <q-btn-toggle v-model="prefs.money" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle" :options="moneyOpts" data-pref-money />
+        <div class="text-caption text-muted q-mt-xs">{{ $t('settings.moneyHint.' + (prefs.money || 'coins')) }}</div>
         <div class="label q-mt-lg">{{ $t('settings.color') }}</div>
         <q-btn-toggle v-model="prefs.color" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle" :options="colorOpts" data-pref-color />
-        <div class="row q-col-gutter-md q-mt-sm">
-          <div class="col-12 col-sm-6">
+        <div v-if="$econ.on" class="row q-col-gutter-md q-mt-sm">
+          <div v-if="$econ.crypto" class="col-12 col-sm-6">
             <div class="label q-mt-sm">{{ $t('settings.coin') }}</div>
             <q-select v-model="prefs.coin" :options="coinOpts" emit-value map-options dense outlined data-pref-coin />
           </div>
@@ -139,6 +142,11 @@ const colorOpts = computed(() => [
   { value: 'w', label: t('common.white') },
   { value: 'b', label: t('common.black') },
   { value: 'random', label: t('common.random') },
+])
+const moneyOpts = computed(() => [
+  { value: 'coins', label: '◈ ' + t('settings.moneys.coins'), icon: undefined },
+  { value: 'crypto', label: '₿ ' + t('settings.moneys.crypto') },
+  { value: 'off', label: t('settings.moneys.off') },
 ])
 const coinOpts = computed(() => [{ value: 'auto', label: t('settings.coinAuto') }, ...COIN_KEYS.map((k) => ({ value: k, label: k }))])
 const auth = useAuthStore()

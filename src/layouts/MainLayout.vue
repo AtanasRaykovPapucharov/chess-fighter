@@ -18,9 +18,9 @@
         <!-- ако няма място, навигацията става само с икони (етикет остава само на активната) -->
         <div ref="spacer" class="col" />
 
-        <router-link to="/wallet" class="balance chip-soft no-decoration">
+        <router-link v-if="$econ.on" to="/wallet" class="balance chip-soft no-decoration" data-header-balance>
           <q-icon name="account_balance_wallet" size="16px" color="secondary" />
-          <span>{{ fmtUsd(wallet.totalUsd) }}</span><span class="eur-mini">{{ fmtEur(usdToEur(wallet.totalUsd)) }}</span>
+          <span>{{ fmtUsd(wallet.totalUsd) }}</span><span v-if="$econ.crypto" class="eur-mini">{{ fmtEur(usdToEur(wallet.totalUsd)) }}</span>
         </router-link>
 
         <LangSwitch v-if="$q.screen.gt.xs" class="q-ml-sm" />
@@ -49,7 +49,7 @@
                 <q-item-section avatar><q-icon name="tune" /></q-item-section>
                 <q-item-section>{{ $t('nav.settings') }}</q-item-section>
               </q-item>
-              <q-item v-close-popup clickable to="/wallet">
+              <q-item v-if="$econ.on" v-close-popup clickable to="/wallet">
                 <q-item-section avatar><q-icon name="account_balance_wallet" /></q-item-section>
                 <q-item-section>{{ $t('nav.wallet') }}</q-item-section>
               </q-item>
@@ -121,13 +121,15 @@ const profile = useProfileStore()
 const battle = useBattleStore()
 const sndState = soundState
 
+// залагания и портфейл – по избор (Настройки → Битка)
+const econOn = computed(() => (profile.state.prefs?.money || 'coins') !== 'off')
 const nav = computed(() => [
   { to: '/', label: t('nav.arena'), icon: 'sports_kabaddi', exact: true },
   { to: '/map', label: t('nav.map'), icon: 'map' },
   { to: '/school', label: t('nav.school'), icon: 'school' },
   { to: '/history', label: t('nav.history'), icon: 'history' },
   ...(battle.active ? [{ to: '/battle', label: t('nav.battle'), icon: 'local_fire_department' }] : []),
-  { to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' },
+  ...(econOn.value ? [{ to: '/wallet', label: t('nav.wallet'), icon: 'account_balance_wallet' }] : []),
   { to: '/profile', label: t('nav.profile'), icon: 'person' },
   { to: '/settings', label: t('nav.settings'), icon: 'tune' },
 ])

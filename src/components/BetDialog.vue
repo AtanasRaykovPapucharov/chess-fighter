@@ -12,7 +12,8 @@ import BuildingArt from './BuildingArt.vue'
 import { STYLES } from '@/fighter/styles'
 import { ARENAS } from '@/fighter/environments'
 import { locationOf, LOCATIONS, isHiddenLoc } from '@/engine/locations'
-import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
+import { useWalletStore, COINS, activeCoins } from '@/stores/wallet'
+import { economyOn } from '@/utils/moneyMode'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore, BET_LIMIT } from '@/stores/profile'
 import { fmtUsdEur, fmtNum } from '@/utils/format'
@@ -48,7 +49,7 @@ const kind = ref('bet')
 const betAllowed = computed(() => !!props.bot && profile.canBet(props.bot.id))
 const friendly = computed(() => kind.value !== 'bet' || !betAllowed.value)
 const kindOpts = computed(() => [
-  { value: 'bet', label: t('bet.kindBet'), icon: 'paid', disable: !betAllowed.value },
+  ...(economyOn() ? [{ value: 'bet', label: t('bet.kindBet'), icon: 'paid', disable: !betAllowed.value }] : []),
   { value: 'friendly', label: t('bet.friendlyShort'), icon: 'handshake' },
   { value: 'training', label: t('train.title'), icon: 'school' },
 ])
@@ -74,15 +75,16 @@ watch(
     if (open) {
       const pr = profile.state.prefs || {}
       // монета: избраната в настройките (ако има баланс) или тази с най-голям баланс
-      const richest = COIN_KEYS.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), 'USDT')
-      coin.value = pr.coin && pr.coin !== 'auto' && wallet.balances[pr.coin] > 0 ? pr.coin : richest
+      const keys = activeCoins()
+      const richest = keys.reduce((a, b) => (wallet.usd(b, wallet.balances[b]) > wallet.usd(a, wallet.balances[a]) ? b : a), keys[0])
+      coin.value = keys.includes(pr.coin) && wallet.balances[pr.coin] > 0 ? pr.coin : richest
       pct.value = pr.pct || 10
       color.value = pr.color || 'w'
       minutes.value = profile.state.defaultMinutes ?? 3
       mode.value = profile.state.fight?.mode || 'classic'
       variant.value = profile.state.prefs?.variant || 'standard'
       place.value = home.value.id
-      kind.value = props.bot && profile.canBet(props.bot.id) ? 'bet' : 'friendly'
+      kind.value = economyOn() && props.bot && profile.canBet(props.bot.id) ? 'bet' : 'friendly'
       // 3D прегледът се пуска след анимацията на диалога (без премигване)
       showPreview.value = false
       setTimeout(() => (showPreview.value = true), 280)
@@ -148,7 +150,7 @@ function fight() {
             <div class="cf-dialog__icon"><q-icon name="casino" size="24px" /></div>
             <div class="col">
               <div class="cf-dialog__title">{{ $t('bet.title') }}</div>
-              <div class="cf-dialog__sub">{{ $t('botNames.' + bot.id) }} · ×{{ bot.multiplier }}</div>
+              <div class="cf-dialog__sub">{{ $t('botNames.' + bot.id) }}<template v-if="$econ.on"> · ×{{ bot.multiplier }}</template></div>
             </div>
             <q-btn flat round dense icon="close" class="cf-dialog__close self-start" @click="emit('update:modelValue', false)" />
           </div>
@@ -156,7 +158,7 @@ function fight() {
           <div class="form-scroll">
             <section>
               <q-btn-toggle v-model="kind" spread no-caps unelevated rounded toggle-color="primary" class="toggle q-mb-sm" :options="kindOpts" data-kind />
-              <div class="record row items-center no-wrap" :class="{ stop: !betAllowed }" data-record>
+              <div v-if="$econ.on" class="record row items-center no-wrap" :class="{ stop: !betAllowed }" data-record>
                 <q-icon :name="!betAllowed ? 'block' : 'scoreboard'" size="20px" class="q-mr-sm" />
                 <div class="col">
                   <div class="text-weight-bold">{{ $t('bet.record', { w: record.w, l: record.l, d: record.d }) }} <span class="net">({{ record.net > 0 ? '+' : '' }}{{ record.net }})</span></div>
@@ -168,10 +170,10 @@ function fight() {
             <section v-if="!friendly">
               <div class="label">{{ $t('bet.coin') }}</div>
               <div class="coins">
-                <button v-for="k in COIN_KEYS" :key="k" type="button" class="coin-opt" :class="{ active: coin === k }" @click="coin = k">
+                <button v-for="k in activeCoins()" :key="k" type="button" class="coin-opt" :class="{ active: coin === k }" @click="coin = k">
                   <CoinIcon :coin="k" :size="26" />
                   <div class="text-left">
-                    <div class="text-weight-bold">{{ k }}</div>
+                    <div class="text-weight-bold">{{ $econ.crypto ? k : COINS[k].name }}</div>
                     <div class="text-caption text-muted">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }}</div>
                   </div>
                 </button>
@@ -189,7 +191,7 @@ function fight() {
                   <CoinIcon :coin="coin" :size="26" />
                   <div class="q-ml-sm">
                     <div class="font-display text-weight-bold">{{ fmtNum(stake, COINS[coin].decimals) }}</div>
-                    <div class="text-caption text-muted">≈ {{ fmtUsdEur(stakeUsd) }}</div>
+                    <div v-if="$econ.crypto" class="text-caption text-muted">≈ {{ fmtUsdEur(stakeUsd) }}</div>
                   </div>
                 </div>
               </div>
@@ -263,7 +265,7 @@ function fight() {
             <div v-else class="payout row items-center justify-between no-wrap q-mb-sm">
               <div>
                 <div class="text-caption text-muted">{{ $t('bet.onWin', { m: bot.multiplier }) }}</div>
-                <div class="font-display text-positive text-weight-bold">+{{ fmtNum(payout, COINS[coin].decimals) }} {{ coin }}</div>
+                <div class="font-display text-positive text-weight-bold">+{{ fmtNum(payout, COINS[coin].decimals) }} {{ $coin(coin) }}</div>
               </div>
               <div class="text-right text-caption text-muted">
                 {{ $t('bet.drawRule') }}<br />

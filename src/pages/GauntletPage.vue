@@ -1,7 +1,7 @@
 <template>
   <q-page class="gauntlet-page q-pa-md q-pa-md-lg">
     <h2 class="font-display title q-my-xs">{{ $t('gauntlet.title') }}</h2>
-    <div class="text-muted q-mb-lg">{{ $t('gauntlet.sub', { n: GAUNTLET_PRIZE }) }}</div>
+    <div class="text-muted q-mb-lg">{{ $econ.on ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE, coin: $coin(mainCoin()) }) : $t('gauntlet.subOff') }}</div>
 
     <section v-if="run && run.status === 'active'" class="glass q-pa-lg q-mb-lg" data-gauntlet-run>
       <div class="section-title q-mb-md">{{ $t('gauntlet.current') }} · {{ $t('gauntlet.progress', { n: run.wins, total: run.bots.length }) }}</div>
@@ -26,11 +26,11 @@
       <div class="section-title q-mb-md">{{ $t('gauntlet.new') }}</div>
       <div class="label">{{ $t('gauntlet.length') }}</div>
       <q-btn-toggle v-model="len" spread no-caps unelevated rounded toggle-color="secondary" toggle-text-color="dark" class="toggle q-mb-md" :options="[3, 5].map((v) => ({ value: v, label: $t('gauntlet.opps', { n: v }) }))" />
-      <div class="text-caption text-muted q-mb-md">{{ $t('gauntlet.rules', { n: GAUNTLET_PRIZE * len }) }}</div>
+      <div class="text-caption text-muted q-mb-md">{{ $econ.on ? $t('gauntlet.rules', { n: GAUNTLET_PRIZE * len, coin: $coin(mainCoin()) }) : $t('gauntlet.rulesOff') }}</div>
       <q-btn unelevated no-caps class="cf-btn btn-glow" icon="military_tech" :label="$t('gauntlet.start')" :disable="battle.isPlaying || unlocked < 2" data-gauntlet-start @click="startNew" />
       <div v-if="unlocked < 2" class="text-caption text-warning q-mt-sm">{{ $t('gauntlet.needMore') }}</div>
       <div v-else-if="run && run.status !== 'active'" class="text-caption q-mt-md" :class="run.status === 'won' ? 'text-positive' : 'text-negative'">
-        {{ run.status === 'won' ? $t('gauntlet.lastWon', { n: run.prize }) : $t('gauntlet.lastLost', { n: run.wins, total: run.bots.length }) }}
+        {{ run.status === 'won' ? $econ.on ? $t('gauntlet.lastWon', { n: run.prize, coin: $coin(mainCoin()) }) : $t('gauntlet.won0') : $t('gauntlet.lastLost', { n: run.wins, total: run.bots.length }) }}
       </div>
     </section>
 
@@ -57,6 +57,7 @@ import { BOTS, getBot } from '@/engine/bots'
 import { fmtDate } from '@/utils/format'
 import { confirmDialog } from '@/utils/dialogs'
 import { t } from '@/i18n'
+import { mainCoin } from '@/utils/money'
 
 defineOptions({ name: 'GauntletPage' })
 const $q = useQuasar()

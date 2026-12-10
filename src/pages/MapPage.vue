@@ -76,8 +76,10 @@
             <StarRow :n="profile.starsOf(b.id)" class="q-mt-xs" />
             <div class="row items-center justify-between q-mt-md">
               <div>
-                <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
-                <div class="font-display mult">×{{ b.multiplier }}</div>
+                <template v-if="$econ.on">
+                  <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
+                  <div class="font-display mult">×{{ b.multiplier }}</div>
+                </template>
               </div>
               <q-btn v-if="profile.isUnlocked(b.id)" rounded unelevated no-caps class="go" icon-right="arrow_forward" :label="profile.isBeaten(b.id) ? $t('map.rematch') : $t('map.fight')" />
               <div v-else class="lock-note"><q-icon name="lock" /> {{ lockHint(b) }}</div>

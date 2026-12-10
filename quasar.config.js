@@ -4,7 +4,7 @@ import { defineConfig } from '#q-app'
 
 export default defineConfig(() => {
   return {
-    boot: ['fonts', 'i18n'],
+    boot: ['fonts', 'i18n', 'econ'],
     css: ['app.scss'],
     extras: ['material-icons', 'material-icons-round'],
 

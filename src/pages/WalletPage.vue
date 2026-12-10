@@ -4,8 +4,9 @@
       <div class="col-12 col-md">
         <div class="text-muted text-weight-bold">{{ $t('wallet.virtual') }}</div>
         <h2 class="font-display title">{{ fmtUsd(wallet.totalUsd) }}</h2>
-        <div class="font-display eur-total q-mb-sm">≈ {{ fmtEur(wallet.toEur(wallet.totalUsd)) }}</div>
-        <div class="row items-center q-gutter-sm">
+        <div v-if="$econ.crypto" class="font-display eur-total q-mb-sm">≈ {{ fmtEur(wallet.toEur(wallet.totalUsd)) }}</div>
+        <div v-else class="text-muted q-mb-sm" data-coins-note>{{ $t('coins.note') }}</div>
+        <div v-if="$econ.crypto" class="row items-center q-gutter-sm">
           <span class="live chip-soft" :class="wallet.priceSource">
             <span class="dot" />
             {{ $t('live.' + wallet.priceSource) }}
@@ -13,7 +14,7 @@
           <span v-if="wallet.pricesUpdatedAt" class="text-caption text-muted">{{ $t('live.updated', { t: updatedText }) }}</span>
           <span class="chip-soft eur-rate" data-eur-rate>1 EUR = {{ fmtUsd(wallet.eurUsd, 4) }}</span>
         </div>
-        <div class="text-muted text-caption q-mt-xs">{{ $t('live.disclaimer') }}</div>
+        <div v-if="$econ.crypto" class="text-muted text-caption q-mt-xs">{{ $t('live.disclaimer') }}</div>
       </div>
       <div class="col-12 col-md-auto">
         <div class="faucet glass q-pa-md row items-center no-wrap">
@@ -30,21 +31,21 @@
     </div>
 
     <section class="coins q-mb-xl">
-      <div v-for="k in COIN_KEYS" :key="k" class="coin-card glass q-pa-lg" :style="{ '--c': COINS[k].color }">
+      <div v-for="k in activeCoins()" :key="k" class="coin-card glass q-pa-lg" :style="{ '--c': COINS[k].color }">
         <div class="row items-center no-wrap">
           <CoinIcon :coin="k" :size="40" />
           <div class="q-ml-md col">
             <div class="text-weight-bold">{{ COINS[k].name }}</div>
-            <div class="text-caption text-muted" data-price>{{ fmtUsd(wallet.prices[k], k === 'USDT' ? 4 : 2) }} · {{ fmtEur(wallet.toEur(wallet.prices[k]), k === 'USDT' ? 4 : 2) }}</div>
+            <div v-if="$econ.crypto" class="text-caption text-muted" data-price>{{ fmtUsd(wallet.prices[k], k === 'USDT' ? 4 : 2) }} · {{ fmtEur(wallet.toEur(wallet.prices[k]), k === 'USDT' ? 4 : 2) }}</div>
           </div>
-          <div class="change" :class="change(k) >= 0 ? 'up' : 'down'">
+          <div v-if="$econ.crypto" class="change" :class="change(k) >= 0 ? 'up' : 'down'">
             {{ change(k) >= 0 ? '▲' : '▼' }} {{ Math.abs(change(k)).toFixed(2) }}%
             <span class="per">{{ $t('live.change24') }}</span>
           </div>
         </div>
-        <SparkLine class="q-my-md" :data="wallet.history[k]" :color="COINS[k].color" />
-        <div class="font-display amount">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }} <span class="sym">{{ k }}</span></div>
-        <div class="text-muted">≈ {{ fmtUsd(wallet.usd(k, wallet.balances[k])) }} · {{ fmtEur(wallet.eur(k, wallet.balances[k])) }}</div>
+        <SparkLine v-if="$econ.crypto" class="q-my-md" :data="wallet.history[k]" :color="COINS[k].color" />
+        <div class="font-display amount" :class="{ 'q-mt-md': !$econ.crypto }">{{ fmtNum(wallet.balances[k], COINS[k].decimals) }} <span class="sym">{{ $coin(k) }}</span></div>
+        <div v-if="$econ.crypto" class="text-muted">≈ {{ fmtUsd(wallet.usd(k, wallet.balances[k])) }} · {{ fmtEur(wallet.eur(k, wallet.balances[k])) }}</div>
         <div class="share q-mt-sm">
           <div class="share-fill" :style="{ width: share(k) + '%' }" />
         </div>
@@ -52,30 +53,30 @@
     </section>
 
     <!-- общо спечелено / загубено + конвертор -->
-    <section class="two-col q-mb-xl">
+    <section class="q-mb-xl" :class="$econ.crypto ? 'two-col' : 'one-col'">
       <div class="glass q-pa-md q-pa-md-lg" data-totals>
         <div class="row items-center q-mb-md">
           <div class="section-title">{{ $t('wallet.totals') }}</div>
           <q-space />
         </div>
-        <q-btn-toggle v-model="unit" dense no-caps unelevated rounded spread toggle-color="primary" class="unit-toggle q-mb-md" :options="unitOpts" data-unit-toggle />
+        <q-btn-toggle v-if="$econ.crypto" v-model="unit" dense no-caps unelevated rounded spread toggle-color="primary" class="unit-toggle q-mb-md" :options="unitOpts" data-unit-toggle />
         <div class="tot-grid">
           <div class="tot won">
             <div class="text-caption">{{ $t('wallet.won') }}</div>
-            <div class="font-display val" data-won>+{{ fmtUnit(wallet.totalIn('won', unit)) }}</div>
+            <div class="font-display val" data-won>+{{ fmtUnit(wallet.totalIn('won', unitNow)) }}</div>
           </div>
           <div class="tot lost">
             <div class="text-caption">{{ $t('wallet.lost') }}</div>
-            <div class="font-display val" data-lost>−{{ fmtUnit(wallet.totalIn('lost', unit)) }}</div>
+            <div class="font-display val" data-lost>−{{ fmtUnit(wallet.totalIn('lost', unitNow)) }}</div>
           </div>
           <div class="tot net" :class="netVal >= 0 ? 'pos' : 'neg'">
             <div class="text-caption">{{ $t('wallet.net') }}</div>
             <div class="font-display val">{{ netVal >= 0 ? '+' : '−' }}{{ fmtUnit(Math.abs(netVal)) }}</div>
           </div>
         </div>
-        <div class="text-caption text-muted q-mt-sm">{{ ['USD', 'EUR'].includes(unit) ? $t('wallet.totalsFiat') : $t('wallet.totalsCoin') }}</div>
+        <div v-if="$econ.crypto" class="text-caption text-muted q-mt-sm">{{ ['USD', 'EUR'].includes(unit) ? $t('wallet.totalsFiat') : $t('wallet.totalsCoin') }}</div>
       </div>
-      <div class="glass q-pa-md q-pa-md-lg">
+      <div v-if="$econ.crypto" class="glass q-pa-md q-pa-md-lg">
         <div class="section-title q-mb-md">{{ $t('conv.title') }}</div>
         <CryptoConverter from="BTC" to="EUR" :amount="1" />
       </div>
@@ -111,7 +112,7 @@
           </q-item-section>
           <q-item-section side>
             <div v-if="t.coin !== 'ALL'" class="tx-amount" :class="t.amount > 0 ? 'pos' : t.amount < 0 ? 'neg' : ''">
-              {{ t.amount > 0 ? '+' : '' }}{{ fmtNum(t.amount, COINS[t.coin]?.decimals ?? 4) }} {{ t.coin }}
+              {{ t.amount > 0 ? '+' : '' }}{{ fmtNum(t.amount, COINS[t.coin]?.decimals ?? 4) }} {{ $coin(t.coin) }}
             </div>
           </q-item-section>
         </q-item>
@@ -126,11 +127,13 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import CoinIcon from '@/components/CoinIcon.vue'
 import SparkLine from '@/components/SparkLine.vue'
-import { useWalletStore, COINS, COIN_KEYS } from '@/stores/wallet'
+import { useWalletStore, COINS, COIN_KEYS, activeCoins } from '@/stores/wallet'
+import { isCrypto } from '@/utils/moneyMode'
 import { fmtUsd, fmtEur, fmtNum, fmtDate } from '@/utils/format'
 import CryptoConverter from '@/components/CryptoConverter.vue'
 import { sfx } from '@/fighter/sfx'
 import { t } from '@/i18n'
+import { coinSym } from '@/utils/money'
 
 defineOptions({ name: 'WalletPage' })
 
@@ -151,8 +154,9 @@ const TX = {
   bonus: { icon: 'redeem' },
 }
 
+// без крипто: само движенията в монети ◈ (старите крипто записи са скрити, не изтрити)
 const txs = computed(() =>
-  wallet.transactions.filter((x) => filter.value === 'all' || x.type === filter.value || (filter.value === 'win' && x.type === 'refund')),
+  wallet.transactions.filter((x) => (isCrypto() ? x.coin !== 'FC' : x.coin === 'FC' || x.coin === 'ALL') && filter.value === 'all' || x.type === filter.value || (filter.value === 'win' && x.type === 'refund')),
 )
 const cooldown = computed(() => {
   void now.value
@@ -169,12 +173,15 @@ const updatedText = computed(() => {
 })
 // общо спечелено/загубено – мерна единица (BTC, ETH, SOL, USDT, USD, EUR)
 const unit = ref('USD')
+// в режим "монети" единицата е ◈
+const unitNow = computed(() => (isCrypto() ? unit.value : 'FC'))
 const unitOpts = [...COIN_KEYS, 'USD', 'EUR'].map((v) => ({ value: v, label: v }))
-const netVal = computed(() => wallet.totalIn('won', unit.value) - wallet.totalIn('lost', unit.value))
+const netVal = computed(() => wallet.totalIn('won', unitNow.value) - wallet.totalIn('lost', unitNow.value))
 function fmtUnit(v) {
-  if (unit.value === 'USD') return fmtUsd(v)
-  if (unit.value === 'EUR') return fmtEur(v)
-  return fmtNum(v, COINS[unit.value].decimals) + ' ' + unit.value
+  const u = unitNow.value
+  if (u === 'USD') return fmtUsd(v)
+  if (u === 'EUR') return fmtEur(v)
+  return fmtNum(v, COINS[u].decimals) + ' ' + coinSym(u)
 }
 const share = (k) => (wallet.totalUsd ? (wallet.usd(k, wallet.balances[k]) / wallet.totalUsd) * 100 : 0)
 

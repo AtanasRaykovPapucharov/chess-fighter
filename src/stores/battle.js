@@ -17,6 +17,7 @@ import { uid } from '@/utils/format'
 import { arenaOf, LOCATIONS } from '@/engine/locations'
 import { MODES } from '@/engine/modes'
 import { t } from '@/i18n'
+import { mainCoin } from '@/utils/money'
 
 const defaults = () => ({ active: null })
 
@@ -256,7 +257,7 @@ export const useBattleStore = defineStore('battle', () => {
       if (run.idx >= run.bots.length) {
         run.status = 'won'
         const prize = GAUNTLET_PRIZE * run.bots.length
-        wallet.grant('USDT', prize, 'tx.gauntlet')
+        wallet.grant(mainCoin(), prize, 'tx.gauntlet')
         run.prize = prize
         profile.state.gauntlets = [{ id: run.id, won: true, at: Date.now(), wins: run.wins, total: run.bots.length }, ...(profile.state.gauntlets || [])].slice(0, 50)
       }
@@ -285,7 +286,7 @@ export const useBattleStore = defineStore('battle', () => {
     return start({
       botId: run.bots[run.idx],
       color,
-      coin: 'USDT',
+      coin: mainCoin(),
       stake: 0,
       minutes: run.minutes,
       mode: run.mode,

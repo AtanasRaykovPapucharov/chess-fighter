@@ -11,11 +11,11 @@
           {{ $t('auth.headline1') }}<br />
           <span class="gradient-text">{{ $t('auth.headline2') }}</span>
         </h1>
-        <p class="lead">{{ $t('auth.lead') }}</p>
+        <p class="lead">{{ $t($econ.crypto ? 'auth.lead' : 'auth.leadCoins') }}</p>
         <div class="row q-gutter-sm features">
           <div class="chip-soft"><q-icon name="psychology" color="primary" /> {{ $t('auth.f1') }}</div>
           <div class="chip-soft"><q-icon name="sports_mma" color="accent" /> {{ $t('auth.f2') }}</div>
-          <div class="chip-soft"><q-icon name="currency_bitcoin" color="warning" /> {{ $t('auth.f3') }}</div>
+          <div class="chip-soft"><q-icon :name="$econ.crypto ? 'currency_bitcoin' : 'toll'" color="warning" /> {{ $t($econ.crypto ? 'auth.f3' : 'auth.f3Coins') }}</div>
         </div>
       </div>
     </div>
@@ -45,7 +45,7 @@
             </q-input>
             <div class="bonus row items-center no-wrap">
               <q-icon name="redeem" size="22px" color="warning" class="q-mr-sm" />
-              <div>{{ $t('auth.bonus') }}</div>
+              <div>{{ $t($econ.crypto ? 'auth.bonus' : 'auth.bonusCoins') }}</div>
             </div>
             <q-btn type="submit" class="soft-btn btn-glow full-width" size="lg" unelevated icon="sports_esports" :label="$t('hero.start')" data-hero-start />
           </q-form>
@@ -112,7 +112,7 @@
           <q-slide-transition>
             <div v-if="tab === 'register'" class="bonus row items-center no-wrap">
               <q-icon name="redeem" size="22px" color="warning" class="q-mr-sm" />
-              <div>{{ $t('auth.bonus') }}</div>
+              <div>{{ $t($econ.crypto ? 'auth.bonus' : 'auth.bonusCoins') }}</div>
             </div>
           </q-slide-transition>
 

@@ -50,6 +50,7 @@ import { useProfileStore } from '@/stores/profile'
 import { useAuthStore } from '@/stores/auth'
 import { STYLE_IDS } from '@/fighter/styles'
 import { t } from '@/i18n'
+import { mainCoin } from '@/utils/money'
 
 defineOptions({ name: 'LocalPage' })
 const $q = useQuasar()
@@ -88,7 +89,7 @@ function start() {
     battle.start({
       botId: 'friend',
       color,
-      coin: 'USDT',
+      coin: mainCoin(),
       stake: 0,
       minutes: minutes.value,
       mode: mode.value,

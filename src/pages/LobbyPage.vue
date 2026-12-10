@@ -9,7 +9,7 @@
           <div class="chip-soft"><q-icon name="military_tech" color="warning" /> {{ $t('common.level', { n: profile.level }) }}</div>
           <div class="chip-soft"><q-icon name="emoji_events" color="secondary" /> {{ $t('lobby.wins', { n: profile.state.stats.wins }) }}</div>
           <div class="chip-soft"><q-icon name="percent" color="primary" /> {{ $t('lobby.rate', { n: profile.winRate }) }}</div>
-          <div class="chip-soft"><q-icon name="account_balance_wallet" color="accent" /> {{ fmtUsdEur(wallet.totalUsd) }}</div>
+          <div v-if="$econ.on" class="chip-soft"><q-icon name="account_balance_wallet" color="accent" /> {{ fmtUsdEur(wallet.totalUsd) }}</div>
           <div class="chip-soft"><q-icon name="star" color="warning" /> {{ $t('stars.total', { n: profile.totalStars }) }}</div>
         </div>
       </div>
@@ -19,7 +19,7 @@
           <div class="cf-dialog__icon"><q-icon name="today" size="24px" /></div>
           <div class="q-mx-md">
             <div class="text-weight-bold">{{ $t('daily.title') }}</div>
-            <div class="text-caption text-muted">{{ dailyDone ? $t('daily.claimed') : $t('daily.mateIn', { n: dailyPz.mate }) + ' · ' + $t('daily.reward', { n: DAILY_REWARD.amount, coin: DAILY_REWARD.coin }) }}</div>
+            <div class="text-caption text-muted">{{ dailyDone ? $t('daily.claimed') : $t('daily.mateIn', { n: dailyPz.mate }) + ($econ.on ? ' · ' + $t('daily.reward', { n: DAILY_REWARD.amount, coin: $coin(DAILY_REWARD.coin) }) : '') }}</div>
           </div>
           <q-btn round unelevated :icon="dailyDone ? 'check' : 'arrow_forward'" class="go" />
         </router-link>
@@ -82,7 +82,7 @@
               $t('lobby.resumeInfo', {
                 move: Math.ceil((battle.active.sans.length + 1) / 2),
                 stake: battle.active.friendly ? '—' : fmtNum(battle.active.stake, 6),
-                coin: battle.active.training ? $t('train.title') : battle.active.friendly ? $t('bet.friendlyShort') : battle.active.coin,
+                coin: battle.active.training ? $t('train.title') : battle.active.friendly ? $t('bet.friendlyShort') : $coin(battle.active.coin),
                 hp1: battle.active.fighters.player.hp,
                 hp2: battle.active.fighters.bot.hp,
               })
@@ -140,8 +140,10 @@
             <StarRow :n="profile.starsOf(b.id)" class="q-mt-xs" />
         <div class="row items-center justify-between q-mt-md no-wrap">
           <div>
-            <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
-            <div class="font-display mult">×{{ b.multiplier }}</div>
+            <template v-if="$econ.on">
+              <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
+              <div class="font-display mult">×{{ b.multiplier }}</div>
+            </template>
           </div>
           <q-btn v-if="profile.isUnlocked(b.id)" round unelevated class="go" icon="arrow_forward" />
           <div v-else class="lock-note"><q-icon name="lock" /> {{ lockHint(b) }}</div>

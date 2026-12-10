@@ -71,7 +71,7 @@
           </div>
           <div v-else class="reward q-mt-md row items-center no-wrap" :class="{ done: learned }">
             <q-icon :name="learned ? 'check_circle' : 'redeem'" size="20px" class="q-mr-sm" />
-            <span class="col">{{ learned ? $t('school.learned') + ' · ' + combo.name : $t('school.reward', { n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) }}</span>
+            <span class="col">{{ learned ? $t('school.learned') + ' · ' + combo.name : !$econ.on ? $t('school.learnCombo', { name: combo.name }) : $t('school.reward', { n: DRILL_REWARD.amount, coin: $coin(DRILL_REWARD.coin) }) }}</span>
             <q-btn v-if="learned && state === 'play' && idx === 0 && !busy" flat dense no-caps icon="slow_motion_video" :label="$t('school.replay')" data-drill-replay-start @click="replay" />
           </div>
         </div>
@@ -124,6 +124,8 @@
  * Урок от Школата на комбинациите: поредица от ходове -> поредица от удари -> КОМБО.
  * Грешният ход не връща урока в началото – треньорът обяснява и ходът се връща.
  */
+import { coinSym } from '@/utils/money'
+import { economyOn } from '@/utils/moneyMode'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -321,7 +323,7 @@ async function complete() {
     wallet.grant(DRILL_REWARD.coin, DRILL_REWARD.amount, 'tx.drill')
     const got = [profile.grantAchievement('combo') && t('ach.combo.name'), DRILLS.every((d) => profile.isDrillDone(d.id)) && profile.grantAchievement('sensei') && t('ach.sensei.name')].filter(Boolean)
     sfx.coin()
-    $q.notify({ type: 'positive', icon: c.icon, message: t('school.rewardGot', { name: c.name, n: DRILL_REWARD.amount, coin: DRILL_REWARD.coin }) + (got.length ? ' · ' + got.join(' · ') : '') })
+    $q.notify({ type: 'positive', icon: c.icon, message: (economyOn() ? t('school.rewardGot', { name: c.name, n: DRILL_REWARD.amount, coin: coinSym(DRILL_REWARD.coin) }) : t('school.comboGot', { name: c.name })) + (got.length ? ' · ' + got.join(' · ') : '') })
     for (const id of hiddenBefore)
       if (profile.isUnlocked(id))
         $q.notify({ icon: 'help', color: 'deep-purple-9', timeout: 7000, message: t('school.secretUnlocked', { name: t('botNames.' + id) }), actions: [{ label: t('school.toArena'), color: 'white', handler: () => router.push('/') }] })

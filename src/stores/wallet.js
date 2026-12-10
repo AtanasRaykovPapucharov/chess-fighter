@@ -7,19 +7,27 @@ import { perUserState } from './perUser'
 import { uid } from '@/utils/format'
 import { t } from '@/i18n'
 import { market, startPriceFeed } from '@/services/prices'
+import { watch } from 'vue'
+import { moneyMode, isCrypto } from '@/utils/moneyMode'
 
 export const COINS = {
   BTC: { name: 'Bitcoin', symbol: '₿', color: '#f7a440', decimals: 6, start: 0.01, faucet: 0.0004, vol: 0.004, price: 97250 },
   ETH: { name: 'Ethereum', symbol: 'Ξ', color: '#8fa2ff', decimals: 4, start: 0.25, faucet: 0.01, vol: 0.005, price: 3640 },
   SOL: { name: 'Solana', symbol: '◎', color: '#4fe3c1', decimals: 3, start: 4, faucet: 0.15, vol: 0.007, price: 212 },
   USDT: { name: 'Tether', symbol: '₮', color: '#5fd39a', decimals: 2, start: 250, faucet: 30, vol: 0.0002, price: 1 },
+  // измислените монети на играта (когато крипто е скрито) – 1 ◈ = 1 USDT
+  FC: { name: 'Fight Coins', symbol: '◈', color: '#ffc94d', decimals: 0, start: 1000, faucet: 100, vol: 0, price: 1 },
 }
-export const COIN_KEYS = Object.keys(COINS)
+/** криптовалутите (режим "crypto") */
+export const COIN_KEYS = ['BTC', 'ETH', 'SOL', 'USDT']
+/** валутите, които се виждат и се ползват в текущия режим: крипто или само ◈ */
+export const activeCoins = () => (isCrypto() ? COIN_KEYS : ['FC'])
 const FAUCET_COOLDOWN = 12 * 60 * 60 * 1000
 
 const defaults = () => ({
-  balances: Object.fromEntries(COIN_KEYS.map((k) => [k, COINS[k].start])),
-  transactions: [{ id: uid(), type: 'bonus', coin: 'USDT', amount: 0, noteKey: 'tx.welcome', ts: Date.now() }],
+  // всички баланси се пазят (и скритите крипто), видими са само COIN_KEYS
+  balances: Object.fromEntries(Object.keys(COINS).map((k) => [k, COINS[k].start])),
+  transactions: [{ id: uid(), type: 'bonus', coin: 'FC', amount: 0, noteKey: 'tx.welcome', ts: Date.now() }],
   lastFaucet: 0,
   escrow: null,
   totals: null, // { won: {coin: печалба}, lost: {coin: загубен залог} } – общо от всички битки
@@ -29,21 +37,22 @@ const defaults = () => ({
 
 export const useWalletStore = defineStore('wallet', () => {
   const state = perUserState('wallet', defaults)
-  startPriceFeed()
+  // цените на живо (Binance, CoinGecko, курс EUR) – само в режим "crypto"
+  watch(moneyMode, (m) => m === 'crypto' && startPriceFeed(), { immediate: true })
   const prices = computed(() => market.prices)
   const history = computed(() => market.history)
   const change24 = computed(() => market.change24)
   const priceSource = computed(() => market.source)
   const pricesUpdatedAt = computed(() => market.updatedAt)
 
-  const usd = (coin, amount) => (amount || 0) * (prices.value[coin] || 0)
+  const usd = (coin, amount) => (amount || 0) * (coin === 'FC' ? 1 : prices.value[coin] || 0)
   // EUR: курсът идва от Binance (EURUSDT), CoinGecko или ЕЦБ (services/prices.js)
   const eurUsd = computed(() => market.eurUsd || 1.16)
   const toEur = (usdValue) => (usdValue || 0) / eurUsd.value
   const eur = (coin, amount) => toEur(usd(coin, amount))
   const balances = computed(() => state.value.balances)
   const transactions = computed(() => state.value.transactions)
-  const totalUsd = computed(() => COIN_KEYS.reduce((s, k) => s + usd(k, state.value.balances[k]), 0))
+  const totalUsd = computed(() => activeCoins().reduce((s, k) => s + usd(k, state.value.balances[k] || 0), 0))
   const faucetReadyIn = computed(() => Math.max(0, state.value.lastFaucet + FAUCET_COOLDOWN - Date.now()))
 
   const round = (coin, v) => {
@@ -82,7 +91,7 @@ export const useWalletStore = defineStore('wallet', () => {
   function ensureTotals() {
     const st = state.value
     if (st.totals && st.totals.won) return st.totals
-    const zero = () => Object.fromEntries(COIN_KEYS.map((k) => [k, 0]))
+    const zero = () => Object.fromEntries(Object.keys(COINS).map((k) => [k, 0]))
     const totals = { won: zero(), lost: zero() }
     // миграция от транзакциите: залогът и резултатът се свързват по battleId
     const bets = {}
@@ -101,19 +110,24 @@ export const useWalletStore = defineStore('wallet', () => {
   function totalIn(kind, unit) {
     const t = ensureTotals()[kind]
     if (COINS[unit]) return t[unit] || 0
-    const usdSum = COIN_KEYS.reduce((s, k) => s + usd(k, t[k]), 0)
+    const usdSum = activeCoins().reduce((s, k) => s + usd(k, t[k] || 0), 0)
     return unit === 'EUR' ? toEur(usdSum) : usdSum
   }
 
   /** Награда (напр. за ежедневното предизвикателство) */
   function grant(coin, amount, noteKey) {
+    // без крипто наградите (зададени в USDT) идват като монети ◈ по курс 1:1
+    if (!isCrypto() && coin !== 'FC') {
+      amount = Math.round(usd(coin, amount) || amount)
+      coin = 'FC'
+    }
     state.value.balances[coin] = round(coin, (state.value.balances[coin] || 0) + amount)
     addTx({ type: 'bonus', coin, amount, noteKey })
   }
 
   function claimFaucet() {
     if (faucetReadyIn.value > 0) throw new Error(t('err.faucet'))
-    for (const k of COIN_KEYS) state.value.balances[k] = round(k, state.value.balances[k] + COINS[k].faucet)
+    for (const k of activeCoins()) state.value.balances[k] = round(k, (state.value.balances[k] || 0) + COINS[k].faucet)
     state.value.lastFaucet = Date.now()
     addTx({ type: 'faucet', coin: 'ALL', amount: 0, noteKey: 'tx.faucet' })
   }

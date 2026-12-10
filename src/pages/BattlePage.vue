@@ -23,14 +23,14 @@
           <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
             <div class="font-display text-weight-bold">{{ a.local ? $t('local.title') : a.gauntlet ? $t('gauntlet.title') + ' · ' + (a.gauntlet.idx + 1) + '/' + a.gauntlet.total : a.training ? $t('train.title') : $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE }) : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
+            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $econ.on ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE, coin: $coin(a.coin) }) : $t('gauntlet.subOff') : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <CoinIcon :coin="a.coin" :size="36" />
           <div class="q-ml-md col">
             <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
-            <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
+            <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ $coin(a.coin) }}</div>
           </div>
           <div class="text-right">
             <div class="text-caption text-muted">{{ $t('battle.win', { m: a.multiplier }) }}</div>
@@ -72,6 +72,27 @@
               </q-menu>
             </q-btn>
             <!-- всичко останало – в едно меню -->
+            <!-- цял екран: битка или само дъската -->
+            <q-btn v-if="fsMode" flat round dense class="tool" icon="fullscreen_exit" data-fs-exit @click="exitFullscreen">
+              <q-tooltip>{{ $t('fs.exit') }} (Esc)</q-tooltip>
+            </q-btn>
+            <q-btn v-else flat round dense class="tool" icon="fullscreen" data-fs>
+              <q-tooltip>{{ $t('fs.title') }}</q-tooltip>
+              <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+                <q-list style="min-width: 220px">
+                  <q-item v-close-popup clickable data-fs-battle @click="enterFullscreen('battle')">
+                    <q-item-section avatar><q-icon name="fit_screen" /></q-item-section>
+                    <q-item-section>{{ $t('fs.battle') }}</q-item-section>
+                    <q-item-section side><span class="kbd">Z</span></q-item-section>
+                  </q-item>
+                  <q-item v-close-popup clickable data-fs-board @click="enterFullscreen('board')">
+                    <q-item-section avatar><q-icon name="grid_on" /></q-item-section>
+                    <q-item-section>{{ $t('fs.board') }}</q-item-section>
+                    <q-item-section side><span class="kbd">B</span></q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
             <q-btn flat round dense class="tool" icon="more_horiz" data-more>
               <q-tooltip>{{ $t('battle.more') }}</q-tooltip>
               <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
@@ -125,7 +146,17 @@
 
         <div class="row no-wrap board-row">
           <EvalBar v-if="fightCfg.evalBar" class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
+          <!-- "само дъската" на цял екран: дъската се мести в <body> (над всичко), компонентът остава същият -->
+          <Teleport to="body" :disabled="fsMode !== 'board'">
           <div class="col board-holder" :class="{ 'my-turn': myTurn && started, premoving: premoveMode }">
+            <!-- цял екран "само дъската": лента със статус, часовници и изход -->
+            <div v-if="fsMode === 'board'" class="fs-bar row items-center no-wrap" data-fs-bar>
+              <span class="turn-dot" :class="statusClass" />
+              <span class="text-weight-bold q-ml-sm ellipsis col">{{ statusText }}</span>
+              <span v-if="a.clock" class="fs-clock" :class="{ on: sideToMove !== a.playerColor }">{{ botName }} {{ fmtClockMs(clock[botColor]) }}</span>
+              <span v-if="a.clock" class="fs-clock" :class="{ on: sideToMove === a.playerColor }">{{ playerName }} {{ fmtClockMs(clock[a.playerColor]) }}</span>
+              <q-btn flat round dense icon="fullscreen_exit" class="q-ml-sm" @click="exitFullscreen"><q-tooltip>{{ $t('fs.exit') }} (Esc)</q-tooltip></q-btn>
+            </div>
             <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="premove-chip" @remove="premove = null">
               {{ premove.from }}→{{ premove.to }}
             </q-chip>
@@ -150,6 +181,7 @@
               @premove="setPremove"
             />
           </div>
+          </Teleport>
         </div>
 
         <ChessClock
@@ -172,14 +204,14 @@
           <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
             <div class="font-display text-weight-bold">{{ a.local ? $t('local.title') : a.gauntlet ? $t('gauntlet.title') + ' · ' + (a.gauntlet.idx + 1) + '/' + a.gauntlet.total : a.training ? $t('train.title') : $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE }) : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
+            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE, coin: $coin(a.coin) }) : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <CoinIcon :coin="a.coin" :size="36" />
           <div class="q-ml-md col">
             <div class="text-caption text-muted">{{ $t('battle.stake') }}</div>
-            <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
+            <div class="font-display text-weight-bold">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ $coin(a.coin) }}</div>
           </div>
           <div class="text-right">
             <div class="text-caption text-muted">{{ $t('battle.win', { m: a.multiplier }) }}</div>
@@ -237,7 +269,7 @@
           <template v-else-if="a.gauntlet && a.result.gauntlet">
             <div class="text-caption">{{ $t('gauntlet.title') }} · {{ $t('gauntlet.progress', { n: a.result.gauntlet.wins, total: a.result.gauntlet.bots.length }) }}</div>
             <div class="font-display text-h6" data-gauntlet-status>
-              {{ a.result.gauntlet.status === 'won' ? $t('gauntlet.won', { n: a.result.gauntlet.prize }) : a.result.gauntlet.status === 'lost' ? $t('gauntlet.lost') : $t('gauntlet.next', { name: $t('botNames.' + a.result.gauntlet.bots[a.result.gauntlet.idx]) }) }}
+              {{ a.result.gauntlet.status === 'won' ? $econ.on ? $t('gauntlet.won', { n: a.result.gauntlet.prize, coin: $coin(a.coin) }) : $t('gauntlet.won0') : a.result.gauntlet.status === 'lost' ? $t('gauntlet.lost') : $t('gauntlet.next', { name: $t('botNames.' + a.result.gauntlet.bots[a.result.gauntlet.idx]) }) }}
             </div>
           </template>
           <template v-else-if="a.training">
@@ -250,16 +282,16 @@
           </template>
           <template v-else-if="a.result.result === 'win'">
             <div class="text-caption">{{ $t('battle.youWin') }}</div>
-            <div class="font-display text-h5">+{{ fmtNum(a.result.payout, coinMeta.decimals) }} {{ a.coin }}</div>
-            <div class="text-caption">≈ {{ fmtUsdEur(a.result.payoutUsd) }}</div>
+            <div class="font-display text-h5">+{{ fmtNum(a.result.payout, coinMeta.decimals) }} {{ $coin(a.coin) }}</div>
+            <div v-if="$econ.crypto" class="text-caption">≈ {{ fmtUsdEur(a.result.payoutUsd) }}</div>
           </template>
           <template v-else-if="a.result.result === 'draw'">
             <div class="text-caption">{{ $t('battle.refund') }}</div>
-            <div class="font-display text-h5">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
+            <div class="font-display text-h5">{{ fmtNum(a.stake, coinMeta.decimals) }} {{ $coin(a.coin) }}</div>
           </template>
           <template v-else>
             <div class="text-caption">{{ $t('battle.youLose') }}</div>
-            <div class="font-display text-h5">−{{ fmtNum(a.stake, coinMeta.decimals) }} {{ a.coin }}</div>
+            <div class="font-display text-h5">−{{ fmtNum(a.stake, coinMeta.decimals) }} {{ $coin(a.coin) }}</div>
           </template>
         </div>
         <div class="row q-col-gutter-sm stats">
@@ -276,7 +308,7 @@
             <div class="text-caption text-muted">{{ $t('battle.moves') }}</div>
           </div>
         </div>
-      <div v-if="!canRematch" class="text-caption text-muted q-mt-sm text-center">{{ $t('battle.noFunds', { coin: a.coin }) }}</div>
+      <div v-if="!canRematch" class="text-caption text-muted q-mt-sm text-center">{{ $t('battle.noFunds', { coin: $coin(a.coin) }) }}</div>
       <template #actions>
         <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="a.result.unlocked ? $t('battle.toMap') : $t('battle.toArena')" :icon="a.result.unlocked ? 'map' : 'home'" @click="leave" />
         <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="$t('battle.replay')" icon="slow_motion_video" @click="watchReplay" />
@@ -326,6 +358,12 @@ import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
 import { COMBOS, matchesCombo, playerFeatures, customCombos } from '@/engine/combos'
 import { kingOnHill } from '@/engine/variants'
+import { fsMode, enterFullscreen, exitFullscreen, toggleFullscreen } from '@/utils/fullscreen'
+/** 1:05 за лентата на цял екран */
+const fmtClockMs = (ms) => {
+  const s = Math.max(0, Math.ceil((ms || 0) / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
 import { AURAS } from '@/engine/progress'
 import { playComboChain } from '@/fighter/comboFx'
 import { getMode } from '@/engine/modes'
@@ -1048,6 +1086,8 @@ const achMeta = (id) => ACHIEVEMENTS.find((x) => x.id === id) || { icon: 'star',
 
 // ---------------------------------------------------------------- клавиши
 const KEYS = [
+  ['Z', 'fsBattle'],
+  ['B', 'fsBoard'],
   ['H', 'hint'],
   ['F', 'flip'],
   ['M', 'mute'],
@@ -1062,11 +1102,16 @@ function onKey(e) {
   else if (k === 'm') setSound('muted', !soundState.muted)
   else if (k === 'q') profile.state.fight.quality = !fightCfg.value.quality
   else if (k === 'u') undoMove()
+  else if (k === 'z') toggleFullscreen('battle')
+  else if (k === 'b') toggleFullscreen('board')
   else return
   e.preventDefault()
 }
 onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  if (fsMode.value) exitFullscreen() // при излизане от битката – обратно към нормален изглед
+})
 
 function resign() {
   // настройка: предаване без потвърждение
@@ -1294,6 +1339,28 @@ onBeforeUnmount(() => {
 }
 .board-holder.premoving {
   box-shadow: 0 0 0 2px rgba(122, 184, 255, 0.45);
+}
+.fs-bar {
+  width: min(calc(100vh - 80px), 96vw);
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 14px;
+  background: var(--cf-card-strong);
+  border: 1px solid var(--cf-border);
+  gap: 8px;
+  .fs-clock {
+    flex-shrink: 0;
+    font-weight: 800;
+    font-size: 0.8rem;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--cf-muted);
+    &.on {
+      color: #10112a;
+      background: #4fe3c1;
+    }
+  }
 }
 .premove-chip {
   position: absolute;

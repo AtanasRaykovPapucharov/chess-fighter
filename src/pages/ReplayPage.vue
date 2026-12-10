@@ -49,6 +49,7 @@
               <q-btn-toggle v-model="speed" dense no-caps unelevated rounded toggle-color="primary" class="speed" :options="[1, 2, 3].map((v) => ({ value: v, label: v + '×' }))" />
               <q-btn flat round dense icon="download" data-replay-pgn @click="downloadPgn"><q-tooltip>{{ $t('history.pgn') }}</q-tooltip></q-btn>
               <q-btn flat round dense icon="history" to="/history"><q-tooltip>{{ $t('nav.history') }}</q-tooltip></q-btn>
+              <q-btn flat round dense :icon="fsMode ? 'fullscreen_exit' : 'fullscreen'" data-replay-fs @click="toggleFullscreen('battle')"><q-tooltip>{{ fsMode ? $t('fs.exit') : $t('fs.battle') }}</q-tooltip></q-btn>
             </div>
             <q-slider
               class="q-mt-xs"
@@ -157,6 +158,7 @@ import { getCombo } from '@/engine/combos'
 import { playComboChain } from '@/fighter/comboFx'
 import { DEFAULT_FIGHT } from '@/stores/profile'
 import { buildPgn, downloadText } from '@/utils/pgn'
+import { fsMode, toggleFullscreen, exitFullscreen } from '@/utils/fullscreen'
 
 defineOptions({ name: 'ReplayPage' })
 
@@ -402,6 +404,7 @@ onMounted(async () => {
   if (alive && !playing.value && idx.value === 0) togglePlay()
 })
 onBeforeUnmount(() => {
+  if (fsMode.value) exitFullscreen()
   alive = false
   playing.value = false
 })

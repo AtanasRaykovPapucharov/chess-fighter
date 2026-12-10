@@ -35,7 +35,7 @@
         <div class="font-display val">{{ sum.rate }}%</div>
         <div class="text-caption text-muted">{{ $t('history.rate') }}</div>
       </div>
-      <div class="sum glass wide">
+      <div v-if="$econ.on" class="sum glass wide">
         <div class="font-display val" :class="sum.net >= 0 ? 'text-positive' : 'text-negative'">{{ sum.net >= 0 ? '+' : '' }}{{ fmtUsdEur(sum.net) }}</div>
         <div class="text-caption text-muted">{{ $t('history.net') }}</div>
       </div>
@@ -83,10 +83,10 @@
               <span class="chip" :class="kindOf(g)">{{ kindLabel(kindOf(g)) }}</span>
             </div>
           </div>
-          <div class="money text-right q-mx-md gt-xs">
+          <div v-if="$econ.on" class="money text-right q-mx-md gt-xs">
             <template v-if="kindOf(g) === 'bet'">
               <div class="text-weight-bold" :class="g.payoutUsd - g.stakeUsd >= 0 ? 'text-positive' : 'text-negative'">{{ g.payoutUsd - g.stakeUsd >= 0 ? '+' : '' }}{{ fmtUsd(g.payoutUsd - g.stakeUsd) }}</div>
-              <div class="text-caption text-muted">{{ $t('history.stake') }} {{ fmtCoin(g.stake, g.coin) }} {{ g.coin }}</div>
+              <div class="text-caption text-muted">{{ $t('history.stake') }} {{ fmtCoin(g.stake, g.coin) }} {{ $coin(g.coin) }}</div>
             </template>
             <div v-else class="text-caption text-muted">—</div>
           </div>

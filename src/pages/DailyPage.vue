@@ -32,7 +32,7 @@
           </div>
           <div class="reward q-mt-md row items-center no-wrap" :class="{ done: doneToday }">
             <q-icon :name="doneToday ? 'check_circle' : 'redeem'" size="22px" class="q-mr-sm" />
-            <span>{{ doneToday ? $t('daily.claimed') : $t('daily.reward', { n: DAILY_REWARD.amount, coin: DAILY_REWARD.coin }) }}</span>
+            <span v-if="$econ.on || doneToday">{{ doneToday ? $t('daily.claimed') : $t('daily.reward', { n: DAILY_REWARD.amount, coin: $coin(DAILY_REWARD.coin) }) }}</span>
           </div>
           <div v-if="state === 'solved'" class="row q-gutter-sm q-mt-md">
             <q-btn unelevated no-caps class="cf-btn btn-glow col" icon="sports_kabaddi" :label="$t('daily.toArena')" to="/" data-daily-arena-panel />
@@ -79,6 +79,8 @@
 
 <script setup>
 /** Ежедневно предизвикателство: "мат в N", всеки ход е удар */
+import { coinSym } from '@/utils/money'
+import { economyOn } from '@/utils/moneyMode'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useQuasar } from 'quasar'
 import { Chess } from 'chess.js'
@@ -211,7 +213,7 @@ async function solved() {
     wallet.grant(DAILY_REWARD.coin, DAILY_REWARD.amount, 'tx.daily')
     const got = profile.grantAchievement('daily')
     sfx.coin()
-    $q.notify({ type: 'positive', icon: 'redeem', message: t('daily.rewardGot', { n: DAILY_REWARD.amount, coin: DAILY_REWARD.coin }) + (got ? ' · ' + t('ach.daily.name') : '') })
+    $q.notify({ type: 'positive', icon: 'redeem', message: (economyOn() ? t('daily.rewardGot', { n: DAILY_REWARD.amount, coin: coinSym(DAILY_REWARD.coin) }) : t('daily.solvedOff')) + (got ? ' · ' + t('ach.daily.name') : '') })
   }
   await A()?.finale('player')
 }

@@ -84,6 +84,8 @@
 
 <script setup>
 /** Пъзели от собствените грешки: намери по-добрия ход в позицията, където си сгрешил */
+import { coinSym } from '@/utils/money'
+import { economyOn } from '@/utils/moneyMode'
 import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { Chess } from 'chess.js'
@@ -152,9 +154,9 @@ function success(text) {
   sfx.win?.()
   say('good', text)
   arrows.value = [{ from: cur.value.bestUci.slice(0, 2), to: cur.value.bestUci.slice(2, 4), color: '#4fe3c1' }]
-  if (first && !hintOn.value) {
+  if (first && !hintOn.value && economyOn()) {
     wallet.grant(MISTAKE_REWARD.coin, MISTAKE_REWARD.amount, 'tx.mistake')
-    $q.notify({ type: 'positive', icon: 'psychology', message: t('mist.reward', { n: MISTAKE_REWARD.amount, coin: MISTAKE_REWARD.coin }) })
+    $q.notify({ type: 'positive', icon: 'psychology', message: t('mist.reward', { n: MISTAKE_REWARD.amount, coin: coinSym(MISTAKE_REWARD.coin) }) })
   }
 }
 
