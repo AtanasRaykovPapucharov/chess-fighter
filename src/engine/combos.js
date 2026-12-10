@@ -313,7 +313,11 @@ COMBOS.push(
   },
 )
 
-export const getCombo = (id) => COMBOS.find((c) => c.id === id)
+// комбота от Ковачницата (на текущия потребител) – подават се от профила
+let CUSTOM = []
+export const setCustomCombos = (list) => (CUSTOM = Array.isArray(list) ? list : [])
+export const customCombos = () => CUSTOM
+export const getCombo = (id) => COMBOS.find((c) => c.id === id) || CUSTOM.find((c) => c.id === id)
 /** Комбото, което учи даден урок (няколко урока могат да учат едно комбо) */
 export const comboOfDrill = (d) => getCombo(d.combo || d.id)
 

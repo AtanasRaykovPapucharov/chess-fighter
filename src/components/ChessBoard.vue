@@ -34,7 +34,10 @@ const props = defineProps({
   premoveSquares: { type: Object, default: null }, // { from, to }
   /** Pop-up "Шах и мат!" върху дъската: { title, sub, win } */
   mate: { type: Object, default: null },
+  /** Стрелки върху дъската: [{ from, to, color }] (напр. по-добрият ход в разбора) */
+  arrows: { type: Array, default: () => [] },
 })
+const uidA = Math.random().toString(36).slice(2, 7)
 ensurePieceStyles()
 // предпочитания на играча за дъската (точки, последен ход, автоматична царица)
 const profile = useProfileStore()
@@ -42,6 +45,24 @@ const prefs = computed(() => profile.state.board || {})
 const themeStyle = computed(() => boardVars(props.theme))
 const animMs = computed(() => String(ANIM_SPEEDS[props.speed]?.ms ?? 110))
 const emit = defineEmits(['move', 'premove'])
+// стрелки: център на полето според ориентацията; върхът спира малко преди центъра на целта
+const arrowShapes = computed(() =>
+  (props.arrows || [])
+    .filter((a) => a?.from && a?.to && a.from !== a.to)
+    .map((a, i) => {
+      const c = (sq) => {
+        const f = sq.charCodeAt(0) - 97
+        const r = +sq[1] - 1
+        return props.orientation === 'black' ? [7 - f + 0.5, r + 0.5] : [f + 0.5, 7 - r + 0.5]
+      }
+      const [x1, y1] = c(a.from)
+      let [x2, y2] = c(a.to)
+      const len = Math.hypot(x2 - x1, y2 - y1)
+      x2 -= ((x2 - x1) / len) * 0.32
+      y2 -= ((y2 - y1) / len) * 0.32
+      return { key: i + a.from + a.to, mid: 'cfarr' + uidA + i, x1, y1, x2, y2, color: a.color || '#4fe3c1' }
+    }),
+)
 
 const board = ref(null)
 // pending = пешката е на последния ред, но фигурата още не е избрана
@@ -186,6 +207,15 @@ const PROMO = [
       :animation-duration="animMs"
       :coordinates="coords ? 'inside' : 'hidden'"
     />
+    <!-- стрелки (разбор): координатите са в полета 0..8 -->
+    <svg v-if="arrowShapes.length" class="cf-arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <marker v-for="a in arrowShapes" :id="a.mid" :key="a.mid" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" :fill="a.color" />
+        </marker>
+      </defs>
+      <line v-for="a in arrowShapes" :key="a.key" :x1="a.x1" :y1="a.y1" :x2="a.x2" :y2="a.y2" :stroke="a.color" stroke-width="0.17" stroke-linecap="round" :marker-end="`url(#${a.mid})`" opacity="0.85" />
+    </svg>
     <!-- ШАХ И МАТ -->
     <transition name="mate-pop">
       <div v-if="mate && !mateHidden" class="mate-veil" data-mate @click="mateHidden = true">
@@ -223,6 +253,14 @@ const PROMO = [
 </template>
 
 <style scoped lang="scss">
+.cf-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
 .cf-board-wrap.no-dots :deep(g-chess-board) {
   --move-target-marker-color-dark-square: transparent;
   --move-target-marker-color-light-square: transparent;

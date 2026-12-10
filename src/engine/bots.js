@@ -152,7 +152,37 @@ export const BOTS = [
   },
 ]
 
-export const getBot = (id) => BOTS.find((b) => b.id === id) || BOTS[0]
+/** Втори играч при игра на едно устройство (не е в списъка с противници) */
+export const FRIEND = {
+  id: 'friend',
+  local: true,
+  look: { hair: 'short', brows: 'neutral', build: 'normal', height: 'normal', headband: 'auto' },
+  name: 'Friend',
+  style: 'mixed',
+  elo: 0,
+  depth: 1,
+  timeMs: 0,
+  randomness: 0,
+  blunderRate: 0,
+  multiplier: 1,
+  difficulty: 0,
+  colors: { primary: '#ff8a5b', secondary: '#fff1ea', skin: '#e0b08a', band: '#7ab8ff', hair: '#3a2418' },
+}
+/** музикална тема и диктор за всеки противник (транспониране, темпо, глас) */
+export const BOT_SOUND = {
+  pawnee: { tr: 2, bpm: 100, pitch: 1.1, rate: 1.1, voice: 'm' },
+  bishop: { tr: 0, bpm: 94, pitch: 0.8, rate: 0.95, voice: 'm' },
+  siamtiger: { tr: 3, bpm: 104, pitch: 1.0, rate: 1.05, voice: 'm' },
+  knightmare: { tr: -2, bpm: 108, pitch: 0.95, rate: 1.1, voice: 'm' },
+  sensei: { tr: -3, bpm: 88, pitch: 0.75, rate: 0.85, voice: 'm' },
+  ironqueen: { tr: 5, bpm: 98, pitch: 1.25, rate: 1, voice: 'f' },
+  whiteninja: { tr: 7, bpm: 110, pitch: 1.15, rate: 1.05, voice: 'f' },
+  blackninja: { tr: -5, bpm: 112, pitch: 0.7, rate: 0.95, voice: 'm', dark: true },
+  grandmaster: { tr: -7, bpm: 84, pitch: 0.6, rate: 0.85, voice: 'm', dark: true },
+  phantom: { tr: -1, bpm: 116, pitch: 0.65, rate: 0.9, voice: 'm', dark: true },
+  friend: { tr: 0, bpm: 100, pitch: 1, rate: 1 },
+}
+export const getBot = (id) => BOTS.find((b) => b.id === id) || (id === 'friend' ? FRIEND : BOTS[0])
 
 /** Поредността на отключване (= реда в BOTS) */
 export const botIndex = (id) => BOTS.findIndex((b) => b.id === id)

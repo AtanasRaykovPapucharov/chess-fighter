@@ -7,6 +7,7 @@ import FighterPreview from './FighterPreview.vue'
 import CoinIcon from './CoinIcon.vue'
 import BoardSettings from './BoardSettings.vue'
 import ModePicker from './ModePicker.vue'
+import VariantPicker from './VariantPicker.vue'
 import BuildingArt from './BuildingArt.vue'
 import { STYLES } from '@/fighter/styles'
 import { ARENAS } from '@/fighter/environments'
@@ -32,6 +33,7 @@ const pct = ref(10)
 const color = ref('w')
 const minutes = ref(3)
 const mode = ref('classic')
+const variant = ref('standard')
 const showPreview = ref(false)
 const home = computed(() => locationOf(props.bot?.id || 'pawnee'))
 // терен: срещу вече победен противник може да се избере всеки отключен клуб
@@ -78,6 +80,7 @@ watch(
       color.value = pr.color || 'w'
       minutes.value = profile.state.defaultMinutes ?? 3
       mode.value = profile.state.fight?.mode || 'classic'
+      variant.value = profile.state.prefs?.variant || 'standard'
       place.value = home.value.id
       kind.value = props.bot && profile.canBet(props.bot.id) ? 'bet' : 'friendly'
       // 3D прегледът се пуска след анимацията на диалога (без премигване)
@@ -92,7 +95,10 @@ function fight() {
     sfx.unlock()
     profile.state.defaultMinutes = minutes.value
     // запомняме избора на цвят за следващата битка
-    if (profile.state.prefs) profile.state.prefs.color = color.value
+    if (profile.state.prefs) {
+      profile.state.prefs.color = color.value
+      profile.state.prefs.variant = variant.value
+    }
     if (profile.state.fight) profile.state.fight.mode = mode.value
     battle.start({
       botId: props.bot.id,
@@ -104,6 +110,7 @@ function fight() {
       place: canPickPlace.value ? place.value : null,
       minutes: minutes.value,
       mode: mode.value,
+      variant: variant.value,
     })
     if (!friendly.value) sfx.coin()
     emit('update:modelValue', false)
@@ -232,6 +239,11 @@ function fight() {
             <section>
               <div class="label">{{ $t('bet.mode') }}</div>
               <ModePicker v-model="mode" dense />
+            </section>
+
+            <section>
+              <div class="label">{{ $t('variants.label') }}</div>
+              <VariantPicker v-model="variant" />
             </section>
 
             <section>

@@ -14,6 +14,7 @@ const routes = [
       { path: 'daily', name: 'daily', component: () => import('@/pages/DailyPage.vue') },
       { path: 'map', name: 'map', component: () => import('@/pages/MapPage.vue') },
       { path: 'school', name: 'school', component: () => import('@/pages/SchoolPage.vue') },
+      { path: 'school/mistakes', name: 'mistakes', component: () => import('@/pages/MistakesPage.vue') },
       { path: 'school/:id', name: 'drill', component: () => import('@/pages/DrillPage.vue') },
       { path: 'battle', name: 'battle', component: () => import('@/pages/BattlePage.vue') },
       { path: 'wallet', name: 'wallet', component: () => import('@/pages/WalletPage.vue') },
@@ -29,6 +30,9 @@ const routes = [
           await useReplaysStore().load(to.params.id)
         },
       },
+      { path: 'gauntlet', name: 'gauntlet', component: () => import('@/pages/GauntletPage.vue') },
+      { path: 'local', name: 'local', component: () => import('@/pages/LocalPage.vue') },
+      { path: 'forge', name: 'forge', component: () => import('@/pages/ForgePage.vue') },
       { path: 'history', name: 'history', component: () => import('@/pages/HistoryPage.vue') },
     ],
   },

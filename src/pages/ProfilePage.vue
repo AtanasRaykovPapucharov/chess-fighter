@@ -58,6 +58,47 @@
             </div>
           </div>
 
+          <!-- победна поза и аура (отключват се със звезди) -->
+          <div class="row items-center q-mt-md q-mb-xs">
+            <div class="label q-mb-none">{{ $t('cosm.title') }}</div>
+          </div>
+          <div class="look-row">
+            <div class="look-label">{{ $t('cosm.pose') }}</div>
+            <div class="look-opts">
+              <button
+                v-for="o in POSES"
+                :key="o"
+                type="button"
+                class="look-btn"
+                :class="{ on: (p.cosmetic?.pose || 'victory') === o, locked: !profile.isLookUnlocked('pose', o) }"
+                :data-pose="o"
+                @click="setCosm('pose', o)"
+              >
+                {{ $t('cosm.poses.' + o) }}
+                <span v-if="!profile.isLookUnlocked('pose', o)" class="need"><q-icon name="lock" size="11px" /> {{ $t('stars.needs', { n: profile.lookNeeds('pose', o) }) }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="look-row">
+            <div class="look-label">{{ $t('cosm.aura') }}</div>
+            <div class="look-opts">
+              <button
+                v-for="(c, o) in AURAS"
+                :key="o"
+                type="button"
+                class="look-btn aura-btn"
+                :class="{ on: (p.cosmetic?.aura || 'gold') === o, locked: !profile.isLookUnlocked('aura', o) }"
+                :style="{ '--au': c === 'rainbow' ? 'conic-gradient(#ff6b8b, #ffd36e, #4fe3c1, #7ab8ff, #b98cff, #ff6b8b)' : c }"
+                :data-aura="o"
+                @click="setCosm('aura', o)"
+              >
+                <span class="au-dot" />
+                {{ $t('cosm.auras.' + o) }}
+                <span v-if="!profile.isLookUnlocked('aura', o)" class="need"><q-icon name="lock" size="11px" /> {{ $t('stars.needs', { n: profile.lookNeeds('aura', o) }) }}</span>
+              </button>
+            </div>
+          </div>
+
           <div v-for="part in parts" :key="part.key" class="q-mb-sm q-mt-sm">
             <div class="label">{{ $t('profile.parts.' + part.key) }}</div>
             <div class="row q-gutter-xs">
@@ -208,6 +249,7 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { confirmDialog } from '@/utils/dialogs'
 import FighterPreview from '@/components/FighterPreview.vue'
+import { POSES, AURAS } from '@/engine/progress'
 import BotAvatar from '@/components/BotAvatar.vue'
 import { t } from '@/i18n'
 import { STYLES, STYLE_IDS } from '@/fighter/styles'
@@ -267,6 +309,17 @@ const stats = computed(() => {
     { key: 'net', wide: true, label: t('profile.s.net'), value: (s.profitUsd >= 0 ? '+' : '') + fmtUsdEur(s.profitUsd, 0), icon: 'trending_up', color: s.profitUsd >= 0 ? 'positive' : 'negative' },
   ]
 })
+
+/** победна поза/аура: заключените показват колко звезди трябват; позата се показва в прегледа */
+function setCosm(kind, v) {
+  if (!profile.isLookUnlocked(kind, v)) {
+    $q.notify({ icon: 'lock', color: 'grey-9', message: t('look.locked', { n: profile.lookNeeds(kind, v), have: profile.totalStars }) })
+    return
+  }
+  if (!profile.state.cosmetic) profile.state.cosmetic = { pose: 'victory', aura: 'gold' }
+  profile.state.cosmetic[kind] = v
+  if (kind === 'pose') preview.value?.play(v)
+}
 
 function setLook(key, value) {
   if (!profile.isLookUnlocked(key, value)) {
@@ -487,6 +540,15 @@ function remove() {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+.aura-btn .au-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  background: var(--au);
+  box-shadow: 0 0 8px var(--au);
 }
 .look-btn {
   all: unset;

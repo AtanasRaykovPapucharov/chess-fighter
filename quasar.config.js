@@ -39,6 +39,38 @@ export default defineConfig(() => {
       plugins: ['Notify', 'Dialog', 'LocalStorage'],
     },
 
+    // PWA: офлайн игра и инсталиране като приложение (npm run build -> dist/pwa)
+    pwa: {
+      workboxMode: 'GenerateSW',
+      injectPwaMetaTags: true,
+      extendGenerateSWOptions(cfg) {
+        cfg.skipWaiting = true
+        cfg.clientsClaim = true
+        cfg.cleanupOutdatedCaches = true
+        cfg.navigateFallback = 'index.html'
+        // Stockfish (~7 MB) не е в първоначалния кеш – кешира се при първото ползване
+        cfg.globIgnores = [...(cfg.globIgnores || []), 'engine/**']
+        cfg.runtimeCaching = [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/engine/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'cf-engine', expiration: { maxEntries: 12 } },
+          },
+        ]
+      },
+      extendManifestJson(json) {
+        Object.assign(json, {
+          name: 'CHESS FIGHTER',
+          short_name: 'Chess Fighter',
+          description: 'Шах, в който всеки ход е удар.',
+          start_url: '.',
+          background_color: '#0f1026',
+          theme_color: '#0f1026',
+          orientation: 'any',
+        })
+      },
+    },
+
     animations: ['fadeIn', 'fadeOut', 'zoomIn', 'zoomOut', 'slideInUp', 'bounceIn'],
   }
 })

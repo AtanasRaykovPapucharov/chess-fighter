@@ -700,6 +700,9 @@ export class Arena {
   }
 
   aura(f, color, duration = 1.2) {
+    // "rainbow": цветът се върти по спектъра
+    const rainbow = color === 'rainbow'
+    if (rainbow) color = '#ff6b8b'
     const group = new THREE.Group()
     this.scene.add(group)
     const glow = this._sprite(this.tex.glow, color, 2.4)
@@ -716,9 +719,10 @@ export class Arena {
         const k = t / duration
         glow.scale.set(1.6 + Math.sin(t * 20) * 0.1, 2.6 + Math.sin(t * 17) * 0.15, 1)
         glow.material.opacity = Math.min(1, t * 6) * (1 - k) * 0.55
+        if (rainbow) glow.material.color.setHSL((t * 0.6) % 1, 0.85, 0.6)
         if (acc > 0.03 && k < 0.85) {
           acc = 0
-          const s = this._sprite(this.tex.glow, color, 0.12)
+          const s = this._sprite(this.tex.glow, rainbow ? `hsl(${Math.floor(Math.random() * 360)}, 90%, 65%)` : color, 0.12)
           s.position.set(p.x + (Math.random() - 0.5) * 0.7, p.y - 0.8 + Math.random() * 0.3, p.z + (Math.random() - 0.5) * 0.6)
           let ts = 0
           this.effects.push({
@@ -1226,7 +1230,7 @@ export class Arena {
   }
 
   /** Край на битката: winner = 'player' | 'bot' | 'draw' */
-  async finale(winner, { resign = false } = {}) {
+  async finale(winner, { resign = false, pose = 'victory', aura = '#ffe066' } = {}) {
     this.ambientOn = false
     await Promise.all([!this.player.holding && this.player.moveTo(-NEUTRAL, 0.3), !this.bot.holding && this.bot.moveTo(NEUTRAL, 0.3)])
     if (winner === 'draw') {
@@ -1242,8 +1246,10 @@ export class Arena {
     this.camSwingTarget = 0
     this.focusOverride = W.root.position.x * 0.55
     this.zoomTarget = 0.05
-    this.aura(W, '#ffe066', 1.6)
-    await W.play('victory')
+    // поза и аура: на играча – избраните в Профил, на противника – стандартните
+    const mine = W === this.player
+    this.aura(W, mine ? aura : '#ffe066', 1.8)
+    await W.play(mine && CLIPS[pose] ? pose : 'victory')
   }
 
   dispose() {

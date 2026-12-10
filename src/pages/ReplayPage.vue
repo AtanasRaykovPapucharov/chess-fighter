@@ -77,6 +77,34 @@
               </div>
               <EvalGraph :log="rep.log" :player-color="rep.playerColor" :active="idx - 1" @select="!busy && jumpTo($event + 1)" />
             </div>
+            <!-- ключови моменти: грешките ти и по-добрият ход (стрелка върху дъската) -->
+            <div v-if="moments.length" class="moments q-mt-sm" data-moments>
+              <div class="text-caption text-weight-bold q-mb-xs">{{ $t('replay.moments', { n: moments.length }) }}</div>
+              <div class="row q-gutter-xs">
+                <q-btn
+                  v-for="m in moments"
+                  :key="m.i"
+                  dense
+                  unelevated
+                  no-caps
+                  size="sm"
+                  class="moment"
+                  :class="[m.quality, { on: idx === m.i }]"
+                  :disable="busy"
+                  :data-moment="m.i"
+                  @click="jumpTo(m.i)"
+                >
+                  {{ m.no }}. {{ m.san }}{{ QUALITY[m.quality]?.short }} → {{ m.best }}
+                </q-btn>
+              </div>
+            </div>
+            <div v-if="moment" class="better q-mt-sm row items-center no-wrap" data-better>
+              <q-icon name="lightbulb" size="20px" class="q-mr-sm text-warning" />
+              <div class="col">
+                {{ $t('replay.betterA') }} <b class="text-negative">{{ moment.san }}</b> · {{ $t('replay.betterB') }}
+                <b class="text-positive">{{ moment.best }}</b>
+              </div>
+            </div>
           </div>
           <ChessBoard
             :fen="fens[idx]"
@@ -91,6 +119,7 @@
             :speed="boardCfg.speed"
             :coords="boardCfg.coords"
             :mate="replayMate"
+            :arrows="moment ? [{ from: moment.playedFrom, to: moment.playedTo, color: '#ff6b81' }, { from: moment.bestFrom, to: moment.bestTo, color: '#4fe3c1' }] : []"
           />
         </div>
         <div v-if="mobile" class="info-area">
@@ -141,7 +170,7 @@ function downloadPgn() {
   downloadText(`chess-fighter-${new Date(r.date).toISOString().slice(0, 10)}-${r.botId}.pgn`, buildPgn(r, { playerName: r.playerName, botName: botName.value }))
 }
 const botLook = computed(() => (rep.value ? getBot(rep.value.botId).look || {} : {}))
-const botName = computed(() => (rep.value ? t('botNames.' + rep.value.botId) : ''))
+const botName = computed(() => (rep.value ? rep.value.botName || t('botNames.' + rep.value.botId) : ''))
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
 
 const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || {}) }))
@@ -255,7 +284,7 @@ async function stepOnce() {
           .forEach((tag, k) => AR.float(side, t(...tagKey(tag)), { color: '#fff', size: 0.7, part: 'top', dy: -50, delay: 220 * (k + 1) }))
       },
     })
-    const cmb = e.combo && getCombo(e.combo.id)
+    const cmb = e.combo && (getCombo(e.combo.id) || (e.combo.chain ? e.combo : null))
     if (cmb) await playComboChain(A, AR, cmb, side, e.combo.dmg, { shout: t('school.battleShout') })
   }
   Object.assign(hud.player, target.player)
@@ -289,6 +318,30 @@ const accuracy = computed(() => {
   const mine = (rep.value?.log || []).filter((e) => e.side === 'player')
   return mine.length ? Math.round(mine.reduce((s, e) => s + (ACC[e.quality] ?? 70), 0) / mine.length) : 0
 })
+/**
+ * Ключови моменти: ходовете на играча с неточност/грешка/груба грешка, за които
+ * анализът (Stockfish или вграденият двигател) е намерил по-добър ход (bestSan).
+ * i = брой изиграни ходове ПРЕДИ грешката (позицията, в която е трябвало да се избере).
+ */
+const moments = computed(() => {
+  const r = rep.value
+  if (!r) return []
+  const out = []
+  r.log.forEach((e, i) => {
+    if (e.side !== 'player' || !['inaccuracy', 'mistake', 'blunder'].includes(e.quality) || !e.bestSan || e.bestSan === e.san) return
+    try {
+      const g = new Chess(fens.value[i])
+      const b = g.move(e.bestSan)
+      const p = moves.value[i]
+      out.push({ i, no: Math.floor(i / 2) + 1, san: e.san, best: e.bestSan, quality: e.quality, bestFrom: b.from, bestTo: b.to, playedFrom: p.from, playedTo: p.to })
+    } catch {
+      /* bestSan от вградения двигател може да е в друга нотация – пропускаме */
+    }
+  })
+  return out
+})
+const moment = computed(() => (playing.value || busy.value ? null : moments.value.find((m) => m.i === idx.value) || null))
+
 /** позицията ПРЕДИ най-лошия ход на играча (по загубен шанс за победа) */
 const worst = computed(() => {
   let best = -1
@@ -355,6 +408,30 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.moments .moment {
+  font-weight: 700;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  &.blunder {
+    color: #ff8a9a;
+  }
+  &.mistake {
+    color: #ffb36b;
+  }
+  &.inaccuracy {
+    color: #ffe08a;
+  }
+  &.on {
+    box-shadow: 0 0 0 2px #4fe3c1;
+  }
+}
+.better {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(79, 227, 193, 0.08);
+  border: 1px solid rgba(79, 227, 193, 0.3);
+  font-size: 0.85rem;
+}
 .replay-page {
   max-width: 1520px;
   margin: 0 auto;

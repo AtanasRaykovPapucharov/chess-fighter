@@ -83,7 +83,7 @@ const ICON = {
             <span v-if="e.damage" class="dmg">−{{ e.damage }}</span>
             <span v-if="e.reaction === 'block'" class="tag">{{ $t('battle.tagBlock') }}</span>
             <span v-if="e.reaction === 'dodge'" class="tag">{{ $t('battle.tagDodge') }}</span>
-            <span v-if="e.combo" class="tag combo" :style="{ '--cc': getCombo(e.combo.id)?.color }" data-feed-combo>{{ getCombo(e.combo.id)?.name }} −{{ e.combo.dmg }}</span>
+            <span v-if="e.combo" class="tag combo" :style="{ '--cc': (getCombo(e.combo.id) || e.combo).color }" data-feed-combo>{{ (getCombo(e.combo.id) || e.combo).name }} −{{ e.combo.dmg }}</span>
           </div>
           <div class="meta text-muted">
             {{ e.side === 'player' ? playerName : botName }} · {{ $t('piece.' + e.piece) }}

@@ -7,8 +7,9 @@
   "private": true,
   "scripts": {
     "dev": "quasar dev",
-    "build": "quasar build",
-    "postinstall": "quasar prepare --silent"
+    "build": "quasar build -m pwa",
+    "postinstall": "quasar prepare --silent && npm install --prefix src-pwa --no-audit --no-fund",
+    "build:spa": "quasar build"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.2",

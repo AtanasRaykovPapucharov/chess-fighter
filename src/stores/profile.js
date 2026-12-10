@@ -1,10 +1,10 @@
 /** Профил: външен вид на бойца, статистика, история на битките */
 import { defineStore, acceptHMRUpdate } from 'pinia'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { perUserState } from './perUser'
 import { BOTS, botIndex } from '@/engine/bots'
 import { STAR_KINDS, starsNeeded, checkAchievements } from '@/engine/progress'
-import { COMBOS, DRILLS, drillsOfCombo } from '@/engine/combos'
+import { COMBOS, DRILLS, drillsOfCombo, setCustomCombos } from '@/engine/combos'
 
 export const FIGHTER_PALETTE = {
   primary: ['#4fe3c1', '#8b7cff', '#ff8a7a', '#ffc857', '#7ab8ff', '#ff6b8b', '#f4f1ff', '#2f2d5c'],
@@ -46,6 +46,7 @@ const defaults = () => ({
   arena: 'random',
   style: 'mixed',
   fight: { ...DEFAULT_FIGHT },
+  cosmetic: { pose: 'victory', aura: 'gold' }, // победна поза и аура
   look: { hair: 'spiky', beard: 'none', brows: 'fierce', build: 'normal', height: 'normal', headband: 'auto' },
   stats: { games: 0, wins: 0, losses: 0, draws: 0, wageredUsd: 0, wonUsd: 0, profitUsd: 0, bestStreak: 0, brilliants: 0, blunders: 0, damage: 0, knockouts: 0 },
   history: [],
@@ -57,11 +58,19 @@ const defaults = () => ({
   winStreak: 0,
   seenBots: [], // отключени противници, които играчът вече е видял ("Нов!" значка)
   dailyDone: null, // 'YYYY-MM-DD' – решено ежедневно предизвикателство
+  weekly: { key: null, claimed: {}, bonus: false }, // седмичните предизвикателства (наградите)
+  seasonBadges: [], // ключовете на изцяло завършените седмици
+  gauntlets: [], // изминати серии: { id, won, at, wins }
+  gauntletRun: null, // текущата серия: { id, bots, idx, wins, status }
+  customCombos: [], // комбота от Ковачницата: { id, name, icon, color, chain, bonus, pattern, on }
+  mistakes: {}, // { 'gameId:ply': { at } } – решени пъзели от собствените грешки
   combos: {}, // { comboId: { stars, at } } – минати уроци в Школата (наученото комбо)
 })
 
 export const useProfileStore = defineStore('profile', () => {
   const state = perUserState('profile', defaults)
+  // комботата от Ковачницата се регистрират, за да ги намират битката, дневникът и повторението
+  watch(() => state.value.customCombos, (l) => setCustomCombos(l), { immediate: true, deep: true })
   // миграция на стари профили (без настройки на дъската)
   if (!state.value.board) state.value.board = defaults().board
   state.value.fight = { ...DEFAULT_FIGHT, quality: state.value.fight?.badges ?? true, ...(state.value.fight || {}) }

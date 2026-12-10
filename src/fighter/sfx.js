@@ -272,9 +272,14 @@ const music = {
   timer: null,
   step: 0,
   next: 0,
-  intensity: 0,
+  intensity: 0, // 0 спокойно · 1 напрегнато · 2 кулминация
   bpm: 96,
+  baseBpm: 96, // темпото на противника (тема)
+  tr: 0, // транспониране на темата (полутонове)
+  dark: false, // по-мрачна тема (малка секунда в пада)
 }
+/** диктор за текущия противник: височина, скорост и предпочитан глас */
+const announcer = { pitch: 0.95, rate: 1, prefer: null }
 // A-минор: Am – F – C – G
 const CHORDS = [
   [57, 60, 64],
@@ -292,6 +297,7 @@ function scheduleStep(i, t) {
   const s = i % 16
   const lvl = music.intensity
   const M = { verb: 0, dest: musicBus }
+  const tr = music.tr
   // мек бас-барабан
   if (s === 0 || s === 8 || (lvl > 0 && (s === 4 || s === 12)) || s === 10) {
     tone({ f: 110, f2: 42, dur: 0.18, peak: 0.45, at, ...M })
@@ -305,17 +311,22 @@ function scheduleStep(i, t) {
   // пад – дълги меки акорди в началото на всеки такт
   if (s === 0)
     for (const n of CHORDS[bar]) {
-      tone({ f: midi(n), dur: 2.0, type: 'triangle', a: 0.35, peak: 0.035, at, ...M })
-      tone({ f: midi(n) * 1.004, dur: 2.0, type: 'sine', a: 0.4, peak: 0.022, at, ...M })
+      tone({ f: midi(n + tr), dur: 2.0, type: 'triangle', a: 0.35, peak: 0.035, at, ...M })
+      tone({ f: midi(n + tr) * 1.004, dur: 2.0, type: 'sine', a: 0.4, peak: 0.022, at, ...M })
     }
+  // мрачна тема / кулминация: тиха малка секунда над корена – напрежение
+  if (s === 0 && (music.dark || lvl > 1)) tone({ f: midi(CHORDS[bar][0] + tr + 1), dur: 1.8, type: 'sine', a: 0.5, peak: lvl > 1 ? 0.03 : 0.018, at, ...M })
   // бас (триъгълна вълна, мек)
   if (s === 0 || s === 6 || s === 10) {
-    tone({ f: midi(ROOTS[bar]), dur: 0.42, type: 'triangle', peak: 0.2, at, ...M })
-    tone({ f: midi(ROOTS[bar] - 12), dur: 0.46, type: 'sine', peak: 0.16, at, ...M })
+    tone({ f: midi(ROOTS[bar] + tr), dur: 0.42, type: 'triangle', peak: 0.2, at, ...M })
+    tone({ f: midi(ROOTS[bar] + tr - 12), dur: 0.46, type: 'sine', peak: 0.16, at, ...M })
   }
+  // кулминация: пулсиращ бас на всяка осмина и тъпан на 16-ти
+  if (lvl > 1 && s % 2 === 1) tone({ f: midi(ROOTS[bar] + tr - 12), dur: 0.14, type: 'sine', peak: 0.09, at, ...M })
+  if (lvl > 1 && (s === 14 || s === 15)) tone({ f: 150, f2: 70, dur: 0.1, peak: 0.22, at, ...M })
   // арпеджио – синусови "камбанки"
   if (s % 2 === 0) {
-    const n = CHORDS[bar][ARP[(s / 2) % 8]] + (lvl > 0 && s >= 8 ? 12 : 0)
+    const n = CHORDS[bar][ARP[(s / 2) % 8]] + tr + (lvl > 0 && s >= 8 ? 12 : 0)
     tone({ f: midi(n), dur: 0.38, type: 'sine', peak: 0.05, at, ...M })
   }
 }
@@ -329,13 +340,17 @@ function musicTick() {
 }
 
 // ------------------------------------------------------------ диктор
-function say(text, { pitch = 0.95, rate = 1 } = {}) {
+function say(text, { pitch = 0.95, rate = 1, prefer = null } = {}) {
   pitch = Math.max(0.1, pitch * 0.78) // по-нисък глас
   if (prefs.muted || !prefs.voice || !('speechSynthesis' in window)) return
   try {
     const u = new SpeechSynthesisUtterance(text)
     const voices = speechSynthesis.getVoices()
-    u.voice = voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /male|daniel|fred|alex|google uk english male/i.test(v.name)) || voices.find((v) => /^en/i.test(v.lang)) || null
+    const en = voices.filter((v) => /^en/i.test(v.lang))
+    // предпочитан глас според противника: женски (f) или мъжки (m)
+    const fem = /female|samantha|victoria|karen|moira|tessa|zira|susan|google us english|uk english female/i
+    const male = /male|daniel|fred|alex|google uk english male|david|mark/i
+    u.voice = (prefer === 'f' ? en.find((v) => fem.test(v.name)) : prefer === 'm' ? en.find((v) => male.test(v.name) && !fem.test(v.name)) : null) || en.find((v) => /en[-_](US|GB)/i.test(v.lang) && male.test(v.name)) || en[0] || null
     u.lang = 'en-US'
     u.pitch = pitch
     u.rate = rate
@@ -413,12 +428,23 @@ export const sfx = {
   },
   setIntensity(level) {
     music.intensity = level
-    music.bpm = level > 0 ? 112 : 96
+    music.bpm = music.baseBpm + (level > 1 ? 26 : level > 0 ? 14 : 0)
+  },
+  /** тема и диктор за противника: { tr, bpm, dark, pitch, rate, voice: 'm' | 'f' } */
+  setTheme(th = {}) {
+    music.tr = th.tr || 0
+    music.baseBpm = th.bpm || 96
+    music.dark = !!th.dark
+    music.bpm = music.baseBpm
+    announcer.pitch = th.pitch ?? 0.95
+    announcer.rate = th.rate ?? 1
+    announcer.prefer = th.voice || null
   },
 
   // ---- диктор
-  announce(text, opts) {
-    say(text, opts)
+  announce(text, opts = {}) {
+    // гласът на дикора за текущия противник; opts.pitch/rate са относителни (1 = по подразбиране)
+    say(text, { pitch: announcer.pitch * ((opts.pitch ?? 0.95) / 0.95), rate: announcer.rate * (opts.rate ?? 1), prefer: announcer.prefer })
   },
 
   // ---- бой (на слоеве: транзиент + плясък + тяло + суб + "опашка")

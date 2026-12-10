@@ -202,6 +202,11 @@ export const CLIPS = {
   },
   resign: { hold: true, keys: [{ p: P.stumble2, t: 0.3 }, { p: P.kneel, t: 0.5, e: 'inout', ev: 'land' }, { p: P.kneel, t: 0.2 }] },
   victory: { hold: true, keys: [{ p: P.victory1, t: 0.3, e: 'out' }, { p: P.victory2, t: 0.25 }, { p: P.victory1, t: 0.25 }, { p: P.victory2, t: 0.3 }] },
+  // победни пози (отключват се със звезди – Профил → Победа)
+  winBow: { hold: true, keys: [{ p: P.guard, t: 0.2 }, { p: P.bow, t: 0.5, e: 'inout' }, { p: P.bow, t: 0.35 }, { p: P.victory1, t: 0.35, e: 'out' }] },
+  winTaunt: { hold: true, keys: [{ p: P.taunt1, t: 0.2 }, { p: P.taunt2, t: 0.16 }, { p: P.taunt1, t: 0.16 }, { p: P.taunt2, t: 0.16 }, { p: P.victory2, t: 0.35, e: 'out' }] },
+  winKick: { hold: true, keys: [{ p: P.roundChamber, t: 0.18 }, { p: P.roundhouse, t: 0.18, e: 'out' }, { p: P.roundhouse, t: 0.25 }, { p: P.guard, t: 0.2 }, { p: P.victory1, t: 0.3, e: 'out' }, { p: P.victory2, t: 0.3 }] },
+  winFlex: { hold: true, keys: [{ p: P.powerFlex, t: 0.35, e: 'out' }, { p: P.powerFlex, t: 0.55 }, { p: P.victory2, t: 0.3, e: 'out' }] },
   bow: { hold: true, keys: [{ p: P.guard, t: 0.2 }, { p: P.bow, t: 0.5, e: 'inout' }, { p: P.bow, t: 0.4 }] },
   getUp: { keys: [{ p: P.kneelUp, t: 0.4 }, { p: P.guard, t: 0.4 }] },
 }

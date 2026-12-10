@@ -37,6 +37,37 @@
       </div>
     </section>
 
+    <!-- седмични предизвикателства + серии + двама играчи -->
+    <section class="extras q-mb-lg">
+      <WeeklyCard />
+      <div class="extra-col">
+        <router-link to="/gauntlet" class="daily glass row items-center no-wrap" data-gauntlet-card>
+          <div class="cf-dialog__icon" style="--dlg-accent: #ff8a5b"><q-icon name="military_tech" size="24px" /></div>
+          <div class="q-mx-md col">
+            <div class="text-weight-bold">{{ $t('gauntlet.title') }}</div>
+            <div class="text-caption text-muted">{{ $t('gauntlet.card') }}</div>
+          </div>
+          <q-btn round unelevated icon="arrow_forward" class="go" />
+        </router-link>
+        <router-link to="/local" class="daily glass row items-center no-wrap" data-local-card>
+          <div class="cf-dialog__icon" style="--dlg-accent: #7ab8ff"><q-icon name="people" size="24px" /></div>
+          <div class="q-mx-md col">
+            <div class="text-weight-bold">{{ $t('local.title') }}</div>
+            <div class="text-caption text-muted">{{ $t('local.card') }}</div>
+          </div>
+          <q-btn round unelevated icon="arrow_forward" class="go" />
+        </router-link>
+        <router-link to="/forge" class="daily glass row items-center no-wrap" data-forge-card>
+          <div class="cf-dialog__icon" style="--dlg-accent: #b98cff"><q-icon name="construction" size="24px" /></div>
+          <div class="q-mx-md col">
+            <div class="text-weight-bold">{{ $t('forge.title') }}</div>
+            <div class="text-caption text-muted">{{ $t('forge.card') }}</div>
+          </div>
+          <q-btn round unelevated icon="arrow_forward" class="go" />
+        </router-link>
+      </div>
+    </section>
+
     <!-- активна битка -->
     <transition name="page">
       <section v-if="battle.isPlaying" class="resume glass q-pa-lg q-mb-lg row items-center q-col-gutter-md">
@@ -149,6 +180,7 @@ import { locationOf, locKey } from '@/engine/locations'
 import StarRow from '@/components/StarRow.vue'
 import { dailyPuzzle, todayKey, DAILY_REWARD } from '@/engine/puzzles'
 import { COMBOS } from '@/engine/combos'
+import WeeklyCard from '@/components/WeeklyCard.vue'
 import { t } from '@/i18n'
 import { sfx } from '@/fighter/sfx'
 import { STYLES } from '@/fighter/styles'
@@ -209,6 +241,21 @@ const styles = [
 </script>
 
 <style scoped lang="scss">
+.extras {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.extra-col {
+  display: grid;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .extras {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .page {
   max-width: 1440px;
   margin: 0 auto;

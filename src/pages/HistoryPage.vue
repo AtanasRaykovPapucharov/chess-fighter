@@ -69,7 +69,7 @@
           <BotAvatar :colors="botOf(g).colors" :fstyle="botOf(g).style" :look="botOf(g).look" :size="44" />
           <div class="q-ml-md col min-w-0">
             <div class="row items-center no-wrap">
-              <span class="text-weight-bold ellipsis">{{ $t('botNames.' + g.botId) }}</span>
+              <span class="text-weight-bold ellipsis">{{ g.kind === 'local' ? $t('mist.vs', { name: g.botName }) : $t('botNames.' + g.botId) }}</span>
               <span class="res q-ml-sm" :class="g.result">{{ $t('profile.res.' + g.result) }}</span>
             </div>
             <div class="meta text-caption text-muted">
@@ -78,6 +78,7 @@
               <span>{{ $t('profile.movesN', { n: g.moves }) }}</span>
               <span v-if="g.duration">{{ fmtDur(g.duration) }}</span>
               <span class="chip">{{ g.color === 'w' ? $t('common.white') : $t('common.black') }}</span>
+              <span v-if="g.variant && g.variant !== 'standard'" class="chip">{{ $t('variants.' + g.variant + '.name') }}</span>
               <span v-if="g.mode" class="chip"><q-icon :name="getMode(g.mode).icon" size="12px" :style="{ color: getMode(g.mode).color }" /> {{ $t('modes.' + g.mode + '.name') }}</span>
               <span class="chip" :class="kindOf(g)">{{ kindLabel(kindOf(g)) }}</span>
             </div>
@@ -164,7 +165,7 @@ const botOpts = computed(() => [
   ...BOTS.filter((b) => all.value.some((g) => g.botId === b.id)).map((b) => ({ value: b.id, label: t('botNames.' + b.id) })),
 ])
 const resultOpts = computed(() => ['all', 'win', 'draw', 'loss'].map((v) => ({ value: v, label: v === 'all' ? t('history.all') : t('history.res.' + v) })))
-const kindOpts = computed(() => [{ value: null, label: t('history.all') }, ...['bet', 'friendly', 'training'].map((k) => ({ value: k, label: kindLabel(k) }))])
+const kindOpts = computed(() => [{ value: null, label: t('history.all') }, ...['bet', 'friendly', 'training', 'gauntlet', 'local'].map((k) => ({ value: k, label: kindLabel(k) }))])
 const modeOpts = computed(() => [{ value: null, label: t('history.all') }, ...MODE_KEYS.map((m) => ({ value: m, label: t('modes.' + m + '.name') }))])
 const sortOpts = computed(() => ['new', 'old', 'best', 'worst', 'long'].map((v) => ({ value: v, label: t('history.sorts.' + v) })))
 
@@ -223,7 +224,7 @@ function fmtDur(ms) {
 }
 const fmtCoin = (v, coin) => (v == null ? '' : coin === 'USDT' || coin === 'USDC' ? (+v).toFixed(2) : String(+(+v).toPrecision(4)))
 
-const names = (g) => ({ playerName: profile.state.nickname || auth.displayName || 'Player', botName: t('botNames.' + g.botId) })
+const names = (g) => ({ playerName: profile.state.nickname || auth.displayName || 'Player', botName: g.kind === 'local' ? g.botName : t('botNames.' + g.botId) })
 async function exportOne(g) {
   const r = await replays.load(g.id)
   if (!r) return

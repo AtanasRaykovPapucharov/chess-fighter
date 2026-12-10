@@ -12,8 +12,13 @@ export const STAR_UNLOCKS = {
   beard: { goatee: 3, beard: 7 },
   height: { tall: 5 },
   build: { bulky: 8 },
+  // победна поза и аура (финалът на битката, ROUND 1)
+  pose: { winBow: 3, winTaunt: 6, winKick: 10, winFlex: 14 },
+  aura: { mint: 4, violet: 8, fire: 12, ice: 16, rainbow: 20 },
 }
 export const starsNeeded = (kind, value) => STAR_UNLOCKS[kind]?.[value] || 0
+export const POSES = ['victory', 'winBow', 'winTaunt', 'winKick', 'winFlex']
+export const AURAS = { gold: '#ffe066', mint: '#4fe3c1', violet: '#b98cff', fire: '#ff7a59', ice: '#7fe7ff', rainbow: 'rainbow' }
 
 /** Постижения (иконите са Material icons) */
 export const ACHIEVEMENTS = [

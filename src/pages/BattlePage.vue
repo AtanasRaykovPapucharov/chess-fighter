@@ -22,8 +22,8 @@
         <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
-            <div class="font-display text-weight-bold">{{ a.training ? $t('train.title') : $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
+            <div class="font-display text-weight-bold">{{ a.local ? $t('local.title') : a.gauntlet ? $t('gauntlet.title') + ' · ' + (a.gauntlet.idx + 1) + '/' + a.gauntlet.total : a.training ? $t('train.title') : $t('bet.friendly') }}</div>
+            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE }) : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
@@ -132,7 +132,7 @@
             <ChessBoard
               :fen="fen"
               :orientation="orientation"
-              :turn="orientation"
+              :turn="local ? (sideToMove === 'b' ? 'black' : 'white') : orientation"
               :interactive="myTurn || premoveMode"
               :premove="premoveMode"
               :premove-squares="premove"
@@ -171,8 +171,8 @@
         <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
-            <div class="font-display text-weight-bold">{{ a.training ? $t('train.title') : $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
+            <div class="font-display text-weight-bold">{{ a.local ? $t('local.title') : a.gauntlet ? $t('gauntlet.title') + ' · ' + (a.gauntlet.idx + 1) + '/' + a.gauntlet.total : a.training ? $t('train.title') : $t('bet.friendly') }}</div>
+            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE }) : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
@@ -210,7 +210,7 @@
       :width="590"
       :tone="a.result.result === 'win' ? 'success' : a.result.result === 'draw' ? 'warning' : 'danger'"
       :icon="a.result.result === 'win' ? 'emoji_events' : a.result.result === 'draw' ? 'handshake' : 'heart_broken'"
-      :title="a.result.result === 'win' ? $t('battle.victory') : a.result.result === 'draw' ? $t('battle.draw') : $t('battle.loss')"
+      :title="local ? (a.result.result === 'draw' ? $t('battle.draw') : $t('local.wins', { name: a.result.result === 'win' ? playerName : botName })) : a.result.result === 'win' ? $t('battle.victory') : a.result.result === 'draw' ? $t('battle.draw') : $t('battle.loss')"
       :subtitle="$t('reason.' + a.result.reason)"
     >
         <div v-if="a.result.unlocked" class="unlock-box q-mb-md row items-center no-wrap" :style="{ '--lc': unlockedLoc.color }">
@@ -220,7 +220,7 @@
             <div class="text-caption text-muted">{{ $t('battle.unlockedPlace', { place: $t('places.' + unlockedLoc.id + '.name') }) }}</div>
           </div>
         </div>
-        <div v-if="!a.training && a.result.result === 'win'" class="stars-box row items-center justify-center q-mb-md" data-stars>
+        <div v-if="!a.training && !local && a.result.result === 'win'" class="stars-box row items-center justify-center q-mb-md" data-stars>
           <StarRow :n="profile.starsOf(a.botId)" size="26px" />
           <span v-if="a.result.starsGained" class="q-ml-sm gained">{{ $t('stars.gained', { n: a.result.starsGained }) }}</span>
         </div>
@@ -230,7 +230,17 @@
           </div>
         </div>
         <div class="payout-box q-mb-md" :class="a.result.result">
-          <template v-if="a.training">
+          <template v-if="local">
+            <div class="text-caption">{{ $t('local.title') }}</div>
+            <div class="font-display text-h6">{{ playerName }} vs {{ botName }}</div>
+          </template>
+          <template v-else-if="a.gauntlet && a.result.gauntlet">
+            <div class="text-caption">{{ $t('gauntlet.title') }} · {{ $t('gauntlet.progress', { n: a.result.gauntlet.wins, total: a.result.gauntlet.bots.length }) }}</div>
+            <div class="font-display text-h6" data-gauntlet-status>
+              {{ a.result.gauntlet.status === 'won' ? $t('gauntlet.won', { n: a.result.gauntlet.prize }) : a.result.gauntlet.status === 'lost' ? $t('gauntlet.lost') : $t('gauntlet.next', { name: $t('botNames.' + a.result.gauntlet.bots[a.result.gauntlet.idx]) }) }}
+            </div>
+          </template>
+          <template v-else-if="a.training">
             <div class="text-caption">{{ $t('train.title') }}</div>
             <div class="font-display text-h6">{{ $t('train.noCount') }}</div>
           </template>
@@ -270,7 +280,9 @@
       <template #actions>
         <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="a.result.unlocked ? $t('battle.toMap') : $t('battle.toArena')" :icon="a.result.unlocked ? 'map' : 'home'" @click="leave" />
         <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="$t('battle.replay')" icon="slow_motion_video" @click="watchReplay" />
-        <q-btn class="cf-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
+        <q-btn v-if="a.gauntlet && a.result.gauntlet?.status === 'active'" class="cf-btn btn-glow" unelevated no-caps :label="$t('gauntlet.nextBtn')" icon="skip_next" data-gauntlet-next @click="nextGauntlet" />
+        <q-btn v-else-if="a.gauntlet" class="cf-btn btn-glow" unelevated no-caps :label="$t('gauntlet.again')" icon="military_tech" @click="leaveTo('/gauntlet')" />
+        <q-btn v-else class="cf-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
       </template>
     </CfDialog>
   </q-page>
@@ -302,16 +314,19 @@ import { setSound, soundState } from '@/fighter/soundState'
 import MoveFeed from '@/components/MoveFeed.vue'
 import CoinIcon from '@/components/CoinIcon.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
-import { getBot } from '@/engine/bots'
+import { getBot, BOT_SOUND } from '@/engine/bots'
 import { locationOf } from '@/engine/locations'
 import { useBattleStore } from '@/stores/battle'
 import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
 import { useAuthStore } from '@/stores/auth'
 import { useReplaysStore } from '@/stores/replays'
+import { GAUNTLET_PRIZE } from '@/stores/battle'
 import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
-import { COMBOS, matchesCombo, playerFeatures } from '@/engine/combos'
+import { COMBOS, matchesCombo, playerFeatures, customCombos } from '@/engine/combos'
+import { kingOnHill } from '@/engine/variants'
+import { AURAS } from '@/engine/progress'
 import { playComboChain } from '@/fighter/comboFx'
 import { getMode } from '@/engine/modes'
 import { DEFAULT_FIGHT } from '@/stores/profile'
@@ -336,7 +351,9 @@ const a = computed(() => battle.active)
 const bot = computed(() => battle.bot)
 const coinMeta = computed(() => battle.coinMeta)
 const playerName = computed(() => profile.state.nickname || auth.displayName)
-const botName = computed(() => (bot.value ? t('botNames.' + bot.value.id) : ''))
+const botName = computed(() => (a.value?.local ? a.value.local.name || t('botNames.friend') : bot.value ? t('botNames.' + bot.value.id) : ''))
+/** игра на едно устройство: двамата играчи местят на една дъска */
+const local = computed(() => !!a.value?.local)
 const boardCfg = computed(() => profile.state.board || { theme: 'lavender', pieces: 'flat', speed: 'fast', coords: true })
 const botColor = computed(() => (a.value?.playerColor === 'w' ? 'b' : 'w'))
 const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || {}) }))
@@ -395,13 +412,17 @@ const clock = reactive({ w: 0, b: 0 })
 
 
 const flipped = ref(false) // клавиш F – обръщане на дъската
-const orientation = computed(() => ((a.value?.playerColor === 'b') !== flipped.value ? 'black' : 'white'))
+const orientation = computed(() => {
+  // двама играчи: дъската може да се обръща към този, който е на ход
+  const base = local.value && a.value.local.flip ? sideToMove.value : a.value?.playerColor
+  return (base === 'b') !== flipped.value ? 'black' : 'white'
+})
 const arenaSmall = ref(false)
 const fightDlg = ref(false)
 const designDlg = ref(false) // на телефон арената може да се свие до тясна лента
 const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
-const myTurn = computed(() => playing.value && !thinking.value && sideToMove.value === a.value.playerColor)
-const premoveMode = computed(() => profile.state.prefs?.premoves !== false && playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
+const myTurn = computed(() => playing.value && !thinking.value && (local.value || sideToMove.value === a.value.playerColor))
+const premoveMode = computed(() => !local.value && profile.state.prefs?.premoves !== false && playing.value && !myTurn.value && sideToMove.value !== a.value.playerColor)
 const clockRunning = computed(() => playing.value && !!a.value?.clock)
 const moveNo = computed(() => Math.floor((a.value?.sans.length || 0) / 2) + 1)
 const statusText = computed(() => {
@@ -409,6 +430,10 @@ const statusText = computed(() => {
   if (a.value.status !== 'playing' || ended.value) return t('battle.over')
   if (!started.value) return t('battle.entering')
   if (thinking.value) return t('battle.botThinking', { name: botName.value })
+  if (local.value) {
+    const who = sideToMove.value === a.value.playerColor ? playerName.value : botName.value
+    return (checkSquare.value ? t('battle.check') + ' · ' : '') + t('local.turn', { name: who })
+  }
   return checkSquare.value && myTurn.value ? t('battle.check') : t('battle.yourTurn')
 })
 const statusClass = computed(() => (!playing.value ? 'over' : myTurn.value ? 'mine' : 'wait'))
@@ -447,7 +472,10 @@ watch(
   () => [hud.player.hp, hud.bot.hp, clock.w, clock.b],
   () => {
     const lowTime = a.value?.clock && clock[a.value.playerColor] < 20000
-    sfx.setIntensity(hpPct(hud.player) <= 25 || hpPct(hud.bot) <= 25 || lowTime ? 1 : 0)
+    const lowP = hpPct(hud.player) <= 25
+    const lowB = hpPct(hud.bot) <= 25
+    // 2 = кулминация (и двамата на ръба или малко време + малко HP), 1 = напрежение
+    sfx.setIntensity((lowP && lowB) || (lowTime && (lowP || lowB)) ? 2 : lowP || lowB || lowTime ? 1 : 0)
   },
 )
 
@@ -585,10 +613,13 @@ async function init() {
 
   if (a.value.status === 'finished') {
     ended.value = true
-    await A.finale(a.value.result.winner)
+    await A.finale(a.value.result.winner, winLook())
     showResult.value = true
     return
   }
+  // тема и диктор според противника
+  sfx.setTheme(BOT_SOUND[a.value.botId] || {})
+  sfx.setIntensity(0)
   sfx.startMusic()
   if (!a.value.introDone) {
     arenaRef.value.shout('ROUND 1', { color: '#8b7cff', sub: `${playerName.value} vs ${botName.value}`, duration: 1400 })
@@ -596,6 +627,8 @@ async function init() {
     await A.intro()
     await sleep(200)
     arenaRef.value.shout('FIGHT!', { color: '#ff8a7a', duration: 900 })
+    // аурата на играча (Профил → Победа) проблясва при началото на рунда
+    if (!local.value && profile.state.cosmetic?.aura && profile.state.cosmetic.aura !== 'gold') A.aura(A.player, AURAS[profile.state.cosmetic.aura], 1.1)
     sfx.announce('Fight!', { pitch: 0.5, rate: 1 })
     await sleep(500)
     battle.setIntroDone()
@@ -605,7 +638,7 @@ async function init() {
   startClockLoop()
   for (const p of pending) enqueueFight(p.mv.color === a.value.playerColor ? 'player' : 'bot', p.before, p.mv)
   if (game.isGameOver()) return checkEnd()
-  if (game.turn() !== a.value.playerColor) botTurn()
+  if (game.turn() !== a.value.playerColor && !local.value) botTurn()
 }
 
 function onPlayerMove({ from, to, promotion }) {
@@ -620,8 +653,9 @@ function onPlayerMove({ from, to, promotion }) {
     sync()
     return
   }
-  afterMove('player', fenBefore, mv)
-  if (!checkEnd()) botTurn()
+  // при двама играчи "bot" е вторият човек – боецът отдясно
+  afterMove(local.value && mv.color !== a.value.playerColor ? 'bot' : 'player', fenBefore, mv)
+  if (!checkEnd() && !local.value) botTurn()
 }
 
 function afterMove(side, fenBefore, mv) {
@@ -725,10 +759,11 @@ async function runFight(side, mv, analysisP, ply) {
   }
   // КОМБО: научено в Школата, задейства се веднъж на битка, когато ходовете съвпаднат с мотива
   let comboHit = null
-  if (side === 'player' && plan.reaction !== 'ko' && profile.learnedCombos.length) {
+  const customOn = customCombos().filter((k) => k.on)
+  if (side === 'player' && !local.value && plan.reaction !== 'ko' && (profile.learnedCombos.length || customOn.length)) {
     const fired = a.value.combos || []
     const feats = playerFeatures(a.value.sans.slice(0, ply + 1), a.value.playerColor, a.value.startFen)
-    const c = COMBOS.find((k) => profile.isComboLearned(k.id) && !fired.some((f) => f.id === k.id) && matchesCombo(k, feats))
+    const c = [...COMBOS.filter((k) => profile.isComboLearned(k.id)), ...customOn].find((k) => !fired.some((f) => f.id === k.id) && matchesCombo(k, feats))
     if (c) {
       // комбото не нокаутира само по себе си – HP остава поне 1
       const real = Math.max(0, Math.min(c.bonus, def.hp - 1))
@@ -771,7 +806,7 @@ async function runFight(side, mv, analysisP, ply) {
       mate: analysis.mateIn ?? null,
       wpLoss: analysis.wpLoss ?? null,
       charged: !!plan.charged,
-      combo: comboHit ? { id: comboHit.combo.id, dmg: comboHit.dmg } : null,
+      combo: comboHit ? { id: comboHit.combo.id, dmg: comboHit.dmg, name: comboHit.combo.name, color: comboHit.combo.color, chain: comboHit.combo.chain } : null,
       engine: analysis.engine || 'builtin', // кой двигател е оценил хода (stockfish | builtin)
       // за повторението: пълният план на размяната + състоянието на бойците след нея
       plan: {
@@ -875,6 +910,14 @@ async function runFight(side, mv, analysisP, ply) {
 }
 
 function checkEnd() {
+  // "Цар на хълма": цар на d4/e4/d5/e5 печели веднага
+  if (a.value?.variant === 'koth') {
+    const c = kingOnHill(game)
+    if (c) {
+      finishGame(c === a.value.playerColor ? 'player' : 'bot', 'hill')
+      return true
+    }
+  }
   if (!game.isGameOver()) return false
   let winner = 'draw'
   let reason = 'stalemate'
@@ -911,7 +954,7 @@ async function finishGame(winner, reason, { resign = false } = {}) {
     AR?.shout('DRAW', { color: '#7ab8ff', sub: t('reason.' + reason), duration: 1800 })
     sfx.announce('Draw')
   }
-  await arena()?.finale(winner, { resign })
+  await arena()?.finale(winner, { resign, ...winLook() })
   if (!alive) return
   sfx.stopMusic()
   if (res?.result === 'win') {
@@ -942,7 +985,9 @@ function saveReplay() {
     playerLook: { ...(profile.state.look || {}) },
     arenaId: A.arenaId,
     mode: A.mode || 'classic',
-    kind: A.training ? 'training' : A.friendly ? 'friendly' : 'bet',
+    kind: A.local ? 'local' : A.training ? 'training' : A.gauntlet ? 'gauntlet' : A.friendly ? 'friendly' : 'bet',
+    botName: A.local ? A.local.name : null,
+    variant: A.variant || 'standard',
     coin: A.coin,
     stake: A.friendly ? 0 : A.stake,
     playerColor: A.playerColor,
@@ -1058,15 +1103,51 @@ function leave() {
   router.push(toMap ? '/map' : '/')
 }
 
+/** избраната победна поза и аура (при двама играчи – стандартните) */
+function winLook() {
+  const c = profile.state.cosmetic || {}
+  if (local.value) return {}
+  const pose = c.pose && profile.isLookUnlocked('pose', c.pose) ? c.pose : 'victory'
+  const aura = c.aura && profile.isLookUnlocked('aura', c.aura) ? AURAS[c.aura] : AURAS.gold
+  return { pose, aura }
+}
+
+/** серия: следващият противник */
+async function nextGauntlet() {
+  saveReplay()
+  showResult.value = false
+  battle.dismiss()
+  try {
+    battle.startGauntletBattle(profile.state.prefs?.color || 'random')
+    await init()
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e.message })
+    router.push('/gauntlet')
+  }
+}
+function leaveTo(path) {
+  showResult.value = false
+  battle.dismiss()
+  router.push(path)
+}
+
 async function rematch() {
-  const { botId, coin, stake, playerColor, minutes, mode, place } = a.value
+  const { botId, coin, stake, playerColor, minutes, mode, place, variant } = a.value
+  if (a.value.local) {
+    // двама играчи: реванш със сменени цветове
+    const l = { ...a.value.local }
+    showResult.value = false
+    battle.dismiss()
+    battle.start({ botId: 'friend', coin, stake: 0, minutes, mode, variant, local: l, color: playerColor === 'w' ? 'b' : 'w' })
+    return init()
+  }
   // ако балансът вече е +3 -> реваншът е приятелски
   const training = !!a.value.training
   const friendly = training || !!a.value.friendly || !profile.canBet(botId)
   showResult.value = false
   battle.dismiss()
   try {
-    battle.start({ botId, coin, stake: friendly ? 0 : stake, friendly, training, place, minutes, mode, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
+    battle.start({ botId, coin, stake: friendly ? 0 : stake, friendly, training, place, minutes, mode, variant, color: playerColor === 'w' ? 'b' : 'w' }) // сменяме цветовете
     if (!friendly) sfx.coin()
     await init()
   } catch (e) {
@@ -1084,6 +1165,7 @@ onBeforeUnmount(() => {
   stopClockLoop()
   if (a.value?.clock && a.value.status === 'playing') battle.saveClock({ w: clock.w, b: clock.b })
   sfx.stopMusic()
+  sfx.setTheme({}) // дикторът извън битката – стандартният
 })
 </script>
 

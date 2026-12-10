@@ -85,6 +85,18 @@
         <q-btn flat no-caps color="secondary" icon="restart_alt" class="q-mt-lg" :label="$t('settings.resetUi')" @click="resetUi" />
       </section>
 
+      <!-- архив на прогреса (пренос между устройства) -->
+      <section class="glass q-pa-lg" data-backup>
+        <div class="section-title q-mb-sm">{{ $t('backup.title') }}</div>
+        <div class="text-caption text-muted q-mb-md">{{ $t('backup.sub') }}</div>
+        <div class="row q-gutter-sm">
+          <q-btn unelevated no-caps class="cf-btn btn-glow" icon="download" :label="$t('backup.export')" :loading="busy" data-backup-export @click="doExport" />
+          <q-btn unelevated no-caps class="cf-btn cf-btn--ghost" icon="upload" :label="$t('backup.import')" :disable="busy" data-backup-import @click="fileEl.click()" />
+          <input ref="fileEl" type="file" accept="application/json,.json" class="hidden" data-backup-file @change="onFile" />
+        </div>
+        <div class="text-caption text-muted q-mt-sm">{{ $t('backup.note') }}</div>
+      </section>
+
       <section class="glass q-pa-lg">
         <SoundSettings />
       </section>
@@ -93,7 +105,12 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useQuasar } from 'quasar'
+import { useAuthStore } from '@/stores/auth'
+import { exportBackup, importBackup, validBackup } from '@/utils/backup'
+import { downloadText } from '@/utils/pgn'
+import { confirmDialog } from '@/utils/dialogs'
 import BoardSettings from '@/components/BoardSettings.vue'
 import SoundSettings from '@/components/SoundSettings.vue'
 import FightSettings from '@/components/FightSettings.vue'
@@ -105,6 +122,7 @@ import { t } from '@/i18n'
 
 defineOptions({ name: 'SettingsPage' })
 
+const $q = useQuasar()
 const profile = useProfileStore()
 const board = computed(() => profile.state.board)
 const prefs = computed(() => profile.state.prefs)
@@ -123,6 +141,44 @@ const colorOpts = computed(() => [
   { value: 'random', label: t('common.random') },
 ])
 const coinOpts = computed(() => [{ value: 'auto', label: t('settings.coinAuto') }, ...COIN_KEYS.map((k) => ({ value: k, label: k }))])
+const auth = useAuthStore()
+const fileEl = ref(null)
+const busy = ref(false)
+async function doExport() {
+  busy.value = true
+  try {
+    const b = await exportBackup(auth.username, profile.state.nickname || auth.displayName)
+    const name = (profile.state.nickname || 'hero').replace(/[^\p{L}\p{N}_-]+/gu, '_')
+    downloadText(`chess-fighter-${name}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(b), 'application/json')
+    $q.notify({ type: 'positive', icon: 'download', message: t('backup.exported', { n: Object.keys(b.replays).length }) })
+  } finally {
+    busy.value = false
+  }
+}
+async function onFile(e) {
+  const f = e.target.files?.[0]
+  e.target.value = ''
+  if (!f) return
+  let b
+  try {
+    b = JSON.parse(await f.text())
+  } catch {
+    b = null
+  }
+  if (!validBackup(b)) return $q.notify({ type: 'negative', message: t('backup.invalid') })
+  confirmDialog($q, {
+    title: t('backup.confirmTitle'),
+    message: t('backup.confirmMsg', { hero: b.hero || '?', date: new Date(b.at).toLocaleString() }),
+    icon: 'upload',
+    tone: 'danger',
+    okLabel: t('backup.import'),
+  }).onOk(async () => {
+    busy.value = true
+    await importBackup(auth.username, b)
+    location.reload()
+  })
+}
+
 function resetUi() {
   profile.state.ui = { bg: 'night', motion: 'auto', notify: 'top' }
 }

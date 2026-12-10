@@ -19,6 +19,16 @@
       </div>
     </section>
 
+    <!-- пъзели от собствените грешки -->
+    <router-link to="/school/mistakes" class="mist-card glass row items-center no-wrap no-decoration" data-mist-card>
+      <div class="cf-dialog__icon" style="--dlg-accent: #ff8a5b"><q-icon name="psychology" size="24px" /></div>
+      <div class="q-ml-md col">
+        <div class="text-weight-bold">{{ $t('mist.title') }}</div>
+        <div class="text-caption text-muted">{{ $t('mist.cardSub') }}</div>
+      </div>
+      <q-btn round unelevated icon="arrow_forward" class="cf-btn btn-glow" />
+    </router-link>
+
     <template v-for="g in DRILL_GROUPS" :key="g">
     <div class="group-title row items-center q-mt-lg q-mb-md">
       <q-icon :name="GROUP_ICON[g]" size="20px" class="q-mr-sm" />
@@ -122,6 +132,12 @@ const learnedN = computed(() => profile.drillsDone)
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
   line-height: 1.45;
+}
+.mist-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: inherit;
+  text-decoration: none;
 }
 .group-title {
   font-size: 1.15rem;
