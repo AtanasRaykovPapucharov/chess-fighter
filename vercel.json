@@ -7,6 +7,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/chessfighter/(.*)",
+      "destination": "/$1"
+    },
+    {
       "source": "/((?!assets/|icons/|engine/|favicon\\.|sw\\.js|workbox-|manifest\\.json).*)",
       "destination": "/index.html"
     }

@@ -11,6 +11,8 @@ export default defineConfig(() => {
     build: {
       target: {},
       vueRouterMode: 'hash',
+      // в хъба: gamebookhub.com/chessfighter/ (vercel.json пренасочва /chessfighter/… и на собствения адрес)
+      publicPath: '/chessfighter/',
       // gchessboard е Web Component -> казваме на Vue да не го третира като Vue компонент
       viteVuePluginOptions: {
         template: {
