@@ -1,7 +1,7 @@
 {
   "name": "chess-fighter",
   "version": "0.1.0",
-  "description": "CHESS FIGHTER – шах + 3D бойна игра със залози във виртуално крипто",
+  "description": "Шах и 3D бойна игра в едно, със залози във виртуално крипто.",
   "productName": "CHESS FIGHTER",
   "type": "module",
   "private": true,
