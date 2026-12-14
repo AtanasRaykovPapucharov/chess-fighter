@@ -44,11 +44,14 @@ export default defineConfig(() => {
     pwa: {
       workboxMode: "GenerateSW",
       injectPwaMetaTags: true,
-      extendGenerateSWOptions(cfg) {
+      extendPWAGenerateSWOptions(cfg) {
         cfg.skipWaiting = true;
         cfg.clientsClaim = true;
         cfg.cleanupOutdatedCaches = true;
         cfg.navigateFallback = "index.html";
+        // пропускът от хъба (?gbh_token / ?gbh_api) трябва да стигне до сървъра (пазача), не до кеша –
+        // иначе бисквитката за достъп не се подновява и новите версии не могат да се свалят
+        cfg.navigateFallbackDenylist = [...(cfg.navigateFallbackDenylist || []), /[?&]gbh_(token|api)=/];
         // Stockfish (~7 MB) не е в първоначалния кеш – кешира се при първото ползване
         cfg.globIgnores = [...(cfg.globIgnores || []), "engine/**"];
         cfg.runtimeCaching = [
@@ -59,7 +62,7 @@ export default defineConfig(() => {
           },
         ];
       },
-      extendManifestJson(json) {
+      extendPWAManifestJson(json) {
         Object.assign(json, {
           name: "CHESS FIGHTER",
           short_name: "Chess Fighter",
