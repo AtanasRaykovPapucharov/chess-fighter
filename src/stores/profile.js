@@ -31,6 +31,7 @@ export const DEFAULT_FIGHT = {
   quality: true, // оценка на всеки ход (!! Brilliant, ★ Great, ✓ Best …)
   evalBar: true,
   danger: true,
+  haptics: true, // вибрация при удари (телефон)
 }
 
 const defaults = () => ({

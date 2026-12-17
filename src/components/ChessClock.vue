@@ -13,6 +13,7 @@ const props = defineProps({
   initial: { type: Number, default: 0 },
   fstyle: { type: String, default: 'mixed' },
   look: { type: Object, default: () => ({}) },
+  compact: Boolean, // телефон: тънка лента (повече място за дъската)
 })
 
 const text = computed(() => {
@@ -26,11 +27,11 @@ const pct = computed(() => (props.initial ? Math.max(0, Math.min(100, (props.ms 
 </script>
 
 <template>
-  <div class="clock row items-center no-wrap" :class="{ active, low: low && active }">
-    <BotAvatar :colors="colors" :fstyle="fstyle" :look="look" :size="30" />
+  <div class="clock row items-center no-wrap" :class="{ active, low: low && active, compact }">
+    <BotAvatar :colors="colors" :fstyle="fstyle" :look="look" :size="compact ? 24 : 30" />
     <div class="q-ml-sm col ellipsis">
       <div class="name ellipsis">{{ name }}</div>
-      <div class="sub">
+      <div v-if="!compact || thinking" class="sub">
         {{ side === 'w' ? $t('common.white') : $t('common.black') }}
         <span v-if="thinking" class="dots">· {{ $t('common.thinking') }}<span>.</span><span>.</span><span>.</span></span>
       </div>
@@ -114,5 +115,23 @@ const pct = computed(() => (props.initial ? Math.max(0, Math.min(100, (props.ms 
 }
 .spin {
   animation: pulse-soft 1s infinite;
+}
+.clock.compact {
+  height: 36px;
+  padding: 0 4px 0 6px;
+  border-radius: 12px;
+  .name {
+    font-size: 0.78rem;
+  }
+  .sub {
+    font-size: 0.62rem;
+    line-height: 1.1;
+  }
+  .time {
+    min-width: 78px;
+    padding: 3px 10px;
+    border-radius: 9px;
+    font-size: 1.02rem;
+  }
 }
 </style>

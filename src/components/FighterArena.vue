@@ -46,7 +46,9 @@ function shout(text, { sub = '', color = '#fff', duration = 1300, small = false 
 }
 
 onMounted(() => {
-  const lite = window.matchMedia('(max-width: 700px)').matches
+  // "лек" режим: телефон (тесен екран или сензорен с малък екран, вкл. легнал) – без bloom, по-ниска резолюция
+  const small = Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 900
+  const lite = window.matchMedia('(max-width: 700px)').matches || (window.matchMedia('(pointer: coarse)').matches && small)
   const a = markRaw(new Arena(host.value, { lite, arena: props.arenaId }))
   a.setStyles({ player: props.playerStyle, bot: props.botStyle })
   a.setLooks({ player: props.playerLook, bot: props.botLook })
@@ -130,6 +132,9 @@ defineExpose({
   position: relative;
   width: 100%;
   height: 100%;
+  /* HUD-ът и надписите се мерят спрямо размера на арената (ниска арена на телефон) */
+  container-type: size;
+  container-name: arena;
   border-radius: 22px;
   overflow: hidden;
   background: #15123a;
@@ -187,6 +192,7 @@ defineExpose({
 .ann-text {
   font-weight: 800;
   font-size: clamp(2rem, 6vw, 4.2rem);
+  font-size: clamp(1.3rem, min(9cqw, 24cqh), 4.2rem);
   letter-spacing: 0.04em;
   color: #fff;
   text-shadow:
@@ -197,6 +203,7 @@ defineExpose({
 }
 .ann-text.small {
   font-size: clamp(1.1rem, 3vw, 2rem);
+  font-size: clamp(0.95rem, min(4.5cqw, 13cqh), 2rem);
   letter-spacing: 0.08em;
   opacity: 0.95;
 }

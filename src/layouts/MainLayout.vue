@@ -261,6 +261,8 @@ function logout() {
 .balance {
   color: var(--cf-text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .live-dot {
   width: 8px;

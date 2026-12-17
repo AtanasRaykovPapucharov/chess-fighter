@@ -161,7 +161,7 @@ function fight() {
               <div v-if="$econ.on" class="record row items-center no-wrap" :class="{ stop: !betAllowed }" data-record>
                 <q-icon :name="!betAllowed ? 'block' : 'scoreboard'" size="20px" class="q-mr-sm" />
                 <div class="col">
-                  <div class="text-weight-bold">{{ $t('bet.record', { w: record.w, l: record.l, d: record.d }) }} <span class="net">({{ record.net > 0 ? '+' : '' }}{{ record.net }})</span></div>
+                  <div class="text-weight-bold">{{ $t('bet.balanceLbl') }}: {{ $t('bet.record', { w: record.w, l: record.l, d: record.d }) }} <span class="net">({{ record.net > 0 ? '+' : '' }}{{ record.net }})</span></div>
                   <div class="text-caption">{{ !betAllowed ? $t('bet.limitReached', { n: BET_LIMIT }) : $t('bet.limitInfo', { n: BET_LIMIT }) }}</div>
                 </div>
               </div>

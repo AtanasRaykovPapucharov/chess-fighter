@@ -23,6 +23,11 @@ export function t(key, params) {
   if (s == null) s = get(dicts.bg, key)
   if (s == null) return key
   if (typeof s === 'function') return s(params || {})
+  // единствено|множествено число според {n}: '{n} победа|{n} победи'
+  if (s.includes('|')) {
+    const forms = s.split('|')
+    s = Number(params?.n) === 1 ? forms[0] : forms[forms.length - 1]
+  }
   if (params) s = s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? ''))
   return s
 }

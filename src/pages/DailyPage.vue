@@ -1,6 +1,6 @@
 <template>
   <q-page class="daily-page q-pa-sm q-pa-md-md">
-    <BattleLayout>
+    <BattleLayout landscape land-back="/">
       <template #arena>
         <div class="arena-area">
           <FighterArena
@@ -22,6 +22,9 @@
             />
           </FighterArena>
         </div>
+        <div id="daily-under-arena" />
+        <!-- телефон (изправен): инфото е под дъската, за да е дъската близо до арената -->
+        <Teleport defer :to="layoutMode === 'phone' ? '#daily-under-board' : '#daily-under-arena'">
         <div class="glass q-pa-md q-mt-md info" data-daily-info>
           <div class="row items-center no-wrap">
             <div class="cf-dialog__icon"><q-icon name="today" size="24px" /></div>
@@ -39,6 +42,7 @@
             <q-btn unelevated no-caps class="cf-btn cf-btn--ghost col" icon="school" :label="$t('school.short')" to="/school" />
           </div>
         </div>
+        </Teleport>
       </template>
 
       <template #board>
@@ -47,8 +51,8 @@
             <span class="turn-dot" :class="state" />
             <span class="text-weight-bold q-ml-sm ellipsis" data-daily-status>{{ statusText }}</span>
             <q-space />
-            <q-btn flat dense no-caps icon="lightbulb" :label="$q.screen.gt.xs ? $t('daily.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" @click="showHint" />
-            <q-btn flat dense no-caps icon="restart_alt" :label="$q.screen.gt.xs ? $t('daily.restart') : ''" :disable="busy" data-daily-restart @click="restart" />
+            <q-btn flat dense no-caps icon="lightbulb" :label="$q.screen.gt.sm ? $t('daily.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" @click="showHint" />
+            <q-btn flat dense no-caps icon="restart_alt" :label="$q.screen.gt.sm ? $t('daily.restart') : ''" :disable="busy" data-daily-restart @click="restart" />
           </div>
           <ChessBoard
             :fen="fen"
@@ -71,6 +75,7 @@
               <q-btn unelevated no-caps class="cf-btn cf-btn--ghost" icon="school" :label="$t('school.short')" to="/school" />
             </template>
           </ChessBoard>
+          <div id="daily-under-board" data-fit-ignore />
         </div>
       </template>
     </BattleLayout>
@@ -85,6 +90,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'v
 import { useQuasar } from 'quasar'
 import { Chess } from 'chess.js'
 import BattleLayout from '@/components/BattleLayout.vue'
+import { useBattleMode } from '@/utils/battleMode'
 import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
@@ -101,6 +107,7 @@ import { t } from '@/i18n'
 
 defineOptions({ name: 'DailyPage' })
 const $q = useQuasar()
+const layoutMode = useBattleMode($q, true)
 const profile = useProfileStore()
 const wallet = useWalletStore()
 const auth = useAuthStore()
@@ -250,6 +257,15 @@ onBeforeUnmount(() => (alive = false))
 </script>
 
 <style scoped lang="scss">
+:global(.battle-split.land #daily-under-arena) {
+  flex: 0 1 auto;
+  max-height: 46%;
+  overflow: auto;
+  border-radius: 16px;
+}
+:global(.battle-split.land #daily-under-arena .info) {
+  margin-top: 0 !important;
+}
 .arena-area {
   aspect-ratio: 16 / 9;
   min-height: 240px;

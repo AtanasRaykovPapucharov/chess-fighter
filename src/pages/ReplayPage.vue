@@ -6,7 +6,7 @@
       <q-btn class="soft-btn q-mt-md" outline no-caps to="/history" :label="$t('nav.history')" />
     </div>
 
-    <BattleLayout v-else>
+    <BattleLayout v-else :fit="false">
       <template #arena="{ mobile }">
         <div class="arena-area">
           <FighterArena
@@ -496,6 +496,16 @@ onBeforeUnmount(() => {
   .arena-area {
     aspect-ratio: 16 / 10;
     min-height: 220px;
+  }
+}
+/* телефон: бутоните на повторението се пренасят на втори ред, вместо да излизат от екрана */
+@media (max-width: 599px) {
+  .controls > .row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .controls .speed {
+    order: 10;
   }
 }
 </style>

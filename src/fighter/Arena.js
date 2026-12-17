@@ -130,8 +130,15 @@ export class Arena {
     // настройки на боя (профил -> Настройки на боя)
     this.opts = { fx: lite ? 'medium' : 'high', shake: true, slowmo: true, camera: 'dynamic', speed: 1 }
 
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }))
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2))
+    const dpr = window.devicePixelRatio || 1
+    // телефон с плътен екран: без MSAA (при 1.5× картината и така е гладка, а GPU-то пести много)
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: !(lite && dpr >= 2), alpha: false, powerPreference: 'high-performance' }))
+    this.maxPR = Math.min(dpr, lite ? 1.5 : 2)
+    this.minPR = Math.min(this.maxPR, lite ? 0.85 : 1)
+    r.setPixelRatio(this.maxPR)
+    // адаптивна резолюция: ако кадрите са бавни, намаляваме плътността на пикселите
+    this.perf = { ema: 16, slow: 0 }
+    this.onScreen = true
     r.shadowMap.enabled = true
     r.shadowMap.type = THREE.PCFShadowMap
     r.toneMapping = THREE.ACESFilmicToneMapping
@@ -182,6 +189,11 @@ export class Arena {
     this.running = true
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(container)
+    // арената е извън екрана (превъртяно надолу) – симулацията върви, но не рисуваме
+    if ('IntersectionObserver' in window) {
+      this.io = new IntersectionObserver((es) => (this.onScreen = es.some((e) => e.isIntersecting)), { threshold: 0 })
+      this.io.observe(container)
+    }
     this.resize()
     this.raf = requestAnimationFrame(this._loop)
   }
@@ -264,6 +276,12 @@ export class Arena {
     }
     const env = buildEnvironment(arenaId, this.tex)
     this.env = env
+    if (this.lite) {
+      // по-малка карта на сенките на телефон
+      env.group.traverse((o) => {
+        if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(1024, 1024)
+      })
+    }
     this.arenaId = arenaId
     this.scene.add(env.group)
     this.scene.background = env.background
@@ -437,8 +455,28 @@ export class Arena {
       this.hitLight.intensity = this.hitLightE * this.hitLightE * this.hitLightPeak
     }
     this.env?.update?.(real, performance.now() / 1000)
+    if (!this.onScreen) return
     if (this.composer) this.composer.render(real)
     else this.renderer.render(this.scene, this.camera)
+    this._adapt(real)
+  }
+
+  /** Бавни кадри (>30 ms средно ~2 s) -> по-ниска резолюция; само надолу, без "пулсиране" */
+  _adapt(real) {
+    const P = this.perf
+    if (real <= 0 || real > 0.25) return
+    P.ema += (real * 1000 - P.ema) * 0.05
+    const pr = this.renderer.getPixelRatio()
+    if (P.ema > 30 && pr > this.minPR + 0.01) {
+      if (++P.slow > 120) {
+        P.slow = 0
+        P.ema = 20
+        const next = Math.max(this.minPR, Math.round((pr - 0.25) * 100) / 100)
+        this.renderer.setPixelRatio(next)
+        this.composer?.setPixelRatio?.(next)
+        this.resize()
+      }
+    } else P.slow = Math.max(0, P.slow - 1)
   }
 
   _updateTrails(real) {
@@ -1258,6 +1296,7 @@ export class Arena {
     this._setupBloom(false)
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
+    this.io?.disconnect()
     this.player.dispose()
     this.bot.dispose()
     this.scene.traverse((o) => {

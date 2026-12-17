@@ -11,15 +11,18 @@ const props = defineProps({
   look: { type: Object, default: () => ({}) },
 })
 const host = ref(null)
-let renderer, scene, camera, fighter, raf, ro, timer, last
+let renderer, scene, camera, fighter, raf, ro, io, timer, last
+let onScreen = true
 let angle = 0.5
 let dragging = false
 let lastX = 0
 const SHOWCASE = ['jab', 'cross', 'hook', 'uppercut', 'frontKick', 'roundhouse', 'pawnStorm', 'bishopCyclone', 'rookCharge', 'queenStorm', 'taunt']
 
 function init() {
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  const coarse = window.matchMedia('(pointer: coarse)').matches
+  const dpr = window.devicePixelRatio || 1
+  renderer = new THREE.WebGLRenderer({ antialias: !(coarse && dpr >= 2), alpha: true })
+  renderer.setPixelRatio(Math.min(dpr, coarse ? 1.5 : 2))
   renderer.shadowMap.enabled = true
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   // canvas-ът трябва да следва размера на контейнера (иначе ResizeObserver зацикля и картината мига)
@@ -63,6 +66,11 @@ function init() {
   ro = new ResizeObserver(resize)
   ro.observe(host.value)
   resize()
+  // извън екрана – не рисуваме (телефон: батерия)
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver((es) => (onScreen = es.some((e) => e.isIntersecting)))
+    io.observe(host.value)
+  }
   last = performance.now()
   const loop = (now) => {
     raf = requestAnimationFrame(loop)
@@ -70,6 +78,7 @@ function init() {
     last = now
     if (!dragging) angle += dt * 0.25
     fighter.root.rotation.y = angle
+    if (!onScreen) return
     fighter.update(dt)
     renderer.render(scene, camera)
   }
@@ -124,6 +133,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   clearInterval(timer)
   ro?.disconnect()
+  io?.disconnect()
   fighter?.dispose()
   scene?.traverse((o) => {
     o.geometry?.dispose?.()

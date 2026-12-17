@@ -279,6 +279,13 @@ onMounted(() => replays.migrate())
 @media (max-width: 700px) {
   .summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    .sum {
+      padding: 10px 10px;
+    }
+    .val {
+      font-size: 1.1rem;
+    }
     .wide {
       grid-column: span 3;
     }

@@ -58,6 +58,8 @@ function ac() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return null
+    // браузърът не пуска звук преди първото докосване/клик – не създаваме контекста по-рано (иначе предупреждения и "заключен" звук)
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null
     ctx = new AC()
     comp = ctx.createDynamicsCompressor()
     // лимитер на изхода
@@ -413,7 +415,24 @@ export const sfx = {
   startMusic() {
     if (!prefs.music || music.on) return
     const c = ac()
-    if (!c) return
+    if (!c) {
+      // още няма докосване (напр. битката е отворена след презареждане) – музиката тръгва при първото
+      if (!music.pending) {
+        music.pending = true
+        const go = () => {
+          window.removeEventListener('pointerdown', go, true)
+          window.removeEventListener('keydown', go, true)
+          if (music.pending) {
+            music.pending = false
+            this.startMusic()
+          }
+        }
+        window.addEventListener('pointerdown', go, true)
+        window.addEventListener('keydown', go, true)
+      }
+      return
+    }
+    music.pending = false
     music.on = true
     music.step = 0
     music.next = c.currentTime + 0.1
@@ -421,6 +440,7 @@ export const sfx = {
     music.timer = setInterval(musicTick, 25)
   },
   stopMusic() {
+    music.pending = false
     if (!music.on) return
     music.on = false
     clearInterval(music.timer)

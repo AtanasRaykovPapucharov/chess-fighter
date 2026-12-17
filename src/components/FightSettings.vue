@@ -1,12 +1,14 @@
 <script setup>
 /** Настройки на боя: скорост, камера, ефекти, тръскане, забавен каданс, надписи... */
 import { computed } from 'vue'
+import { useQuasar } from 'quasar'
 import ModePicker from './ModePicker.vue'
 import { useProfileStore, DEFAULT_FIGHT } from '@/stores/profile'
 import { t } from '@/i18n'
 
 defineProps({ compact: Boolean })
 const profile = useProfileStore()
+const $q = useQuasar()
 if (!profile.state.fight) profile.state.fight = { ...DEFAULT_FIGHT }
 const f = computed(() => profile.state.fight)
 
@@ -14,7 +16,7 @@ const speedOpts = [1, 1.5, 2].map((v) => ({ value: v, label: v + '×' }))
 const cameraOpts = computed(() => ['dynamic', 'cinematic', 'classic'].map((v) => ({ value: v, label: t('fight.cameraOpts.' + v) })))
 const fxOpts = computed(() => ['low', 'medium', 'high'].map((v) => ({ value: v, label: t('fight.fxOpts.' + v) })))
 const engineOpts = computed(() => ['stockfish', 'builtin'].map((v) => ({ value: v, label: t('fight.engineOpts.' + v) })))
-const toggles = ['shake', 'slowmo', 'numbers', 'evalBar', 'danger']
+const toggles = ['shake', 'slowmo', 'numbers', 'evalBar', 'danger', ...($q.platform.has.touch ? ['haptics'] : [])]
 </script>
 
 <template>

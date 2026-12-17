@@ -264,4 +264,58 @@ const hpColor = (hp) => (hp > 50 ? 'linear-gradient(90deg,#4fe3c1,#a6f5c6)' : hp
     font-size: 1rem;
   }
 }
+/* ниска арена (изправен телефон): по-тънък HUD, за да се виждат бойците */
+@container arena (max-height: 230px) {
+  .hud {
+    inset: 6px 8px auto 8px;
+    gap: 6px;
+  }
+  .who {
+    gap: 6px;
+    margin-bottom: 3px;
+    > :first-child {
+      width: 26px !important;
+      height: 26px !important;
+    }
+  }
+  .name {
+    font-size: 0.72rem;
+  }
+  .sub,
+  .vs-sub,
+  .mode-chip {
+    display: none;
+  }
+  .center {
+    padding-top: 0;
+  }
+  .vs {
+    font-size: 1.1rem !important;
+  }
+  .hp-track {
+    height: 13px;
+    border-width: 1.5px;
+  }
+  .hp-num {
+    font-size: 0.56rem;
+  }
+  .meter-row {
+    margin-top: 3px;
+  }
+  .meter-track {
+    height: 8px;
+  }
+  .meter-label {
+    line-height: 6px;
+    font-size: 0.42rem;
+  }
+}
+@container arena (max-height: 150px) {
+  .who > :first-child {
+    display: none;
+  }
+  .guards {
+    display: none;
+  }
+}
 </style>

@@ -339,6 +339,54 @@ html.cf-fs {
     padding-bottom: 0 !important;
   }
 }
+/* заглавия на страници: без огромния междуредов интервал на Quasar при пренасяне (телефон) */
+.q-page h1.font-display,
+.q-page h2.font-display {
+  line-height: 1.12;
+}
+/* докосване: без забавяне/двойно докосване за мащаб върху бутоните */
+button,
+a,
+.q-btn,
+.q-item,
+.q-tab {
+  touch-action: manipulation;
+}
+/* изрезка на екрана (iPhone) – съдържанието не влиза под нея */
+.cf-header .toolbar {
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+/* битка на телефон: по време на партия без долната навигация; легнал телефон – и без горната лента */
+html.cf-battle-play .q-footer,
+html.cf-battle-land .q-footer,
+html.cf-battle-land .q-header {
+  display: none !important;
+}
+html.cf-battle-play .q-page-container {
+  padding-bottom: 0 !important;
+}
+/* по-ниска горна лента по време на партия (телефон) */
+html.cf-battle-play .cf-header .toolbar {
+  min-height: 50px;
+}
+html.cf-battle-land .q-page-container {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+html.cf-battle-land .battle-page {
+  padding-left: max(6px, env(safe-area-inset-left)) !important;
+  padding-right: max(6px, env(safe-area-inset-right)) !important;
+}
+/* без "дърпане за опресняване" по време на партия на телефон */
+html.cf-battle-play,
+html.cf-battle-land {
+  overscroll-behavior-y: none;
+}
+/* легнал телефон: в контролите под арената часовниците са тънки */
+.land-ctl .status-bar .status-text {
+  font-size: 0.85rem;
+}
 /* само дъската: голяма, в центъра, над всичко останало от страницата (диалозите остават отгоре) */
 html.cf-fs-board .board-holder {
   position: fixed !important;
@@ -357,6 +405,7 @@ html.cf-fs-board .board-holder {
     var(--cf-bg);
   > .cf-board-wrap {
     width: min(calc(100vh - 80px), 96vw);
+    width: min(calc(100dvh - 80px), 96vw);
     flex: none;
   }
   .premove-chip {

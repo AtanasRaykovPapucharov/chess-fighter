@@ -1,10 +1,10 @@
 <template>
-  <q-page class="battle-page q-pa-sm q-pa-md-md">
-    <BattleLayout v-if="a">
-      <template #arena="{ mobile }">
+  <q-page ref="pageRef" class="battle-page q-pa-sm q-pa-md-md" :class="'m-' + battleMode">
+    <BattleLayout v-if="a" ref="layoutRef" landscape>
+      <template #arena="{ mobile, mode }">
       <!-- 3D АРЕНА -->
-      <div class="arena-area" :class="{ collapsed: mobile && arenaSmall }">
-        <q-btn v-if="mobile" round dense unelevated size="sm" :icon="arenaSmall ? 'unfold_more' : 'unfold_less'" class="arena-toggle" data-arena-toggle @click="arenaSmall = !arenaSmall" />
+      <div class="arena-area" :class="{ collapsed: mode === 'phone' && arenaSmall }">
+        <q-btn v-if="mode === 'phone'" round dense unelevated size="sm" :icon="arenaSmall ? 'unfold_more' : 'unfold_less'" class="arena-toggle" data-arena-toggle @click="arenaSmall = !arenaSmall" />
         <FighterArena ref="arenaRef" :player-colors="profile.state.colors" :bot-colors="bot.colors" :arena-id="a.arenaId || 'temple'" :player-style="profile.state.style || 'mixed'" :bot-style="bot.style || 'mixed'" :player-look="profile.state.look" :bot-look="bot.look" :fight="fightCfg" :danger="dangerOn">
           <BattleHud
             :left="{ name: playerName, sub: hudSub('player'), colors: profile.state.colors, fstyle: profile.state.style, look: profile.state.look, ...hud.player }"
@@ -42,11 +42,15 @@
         </div>
       </div>
       </template>
-      <template #board="{ mobile }">
+      <template #board="{ mobile, mode, ctlTo }">
       <!-- ДЪСКА -->
       <div class="board-area">
-        <!-- лента над дъската: фиксирана височина, без "скачане" на дъската -->
-        <div class="status-bar glass q-mb-sm row items-center no-wrap" data-status>
+        <!-- лента над дъската: фиксирана височина, без "скачане" на дъската; на легнал телефон – под арената -->
+        <Teleport defer :to="ctlTo" :disabled="mode !== 'land'">
+        <div class="status-bar glass row items-center no-wrap" data-status>
+          <q-btn v-if="mode === 'land'" flat round dense icon="arrow_back" class="tool" to="/" data-home>
+            <q-tooltip>{{ $t('nav.arena') }}</q-tooltip>
+          </q-btn>
           <span class="turn-dot" :class="statusClass" />
           <span class="status-text text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
           <q-space />
@@ -129,10 +133,13 @@
             <q-btn flat dense no-caps icon="flag" color="negative" class="tool" :label="$q.screen.gt.sm ? $t('battle.resign') : ''" :disable="a.status !== 'playing' || ended" @click="resign" />
           </div>
         </div>
+        </Teleport>
 
+        <Teleport defer :to="ctlTo" :disabled="mode !== 'land'">
         <ChessClock
           v-if="a.clock"
-          class="q-mb-sm"
+          class="clock-top"
+          :compact="mobile"
           :ms="clock[botColor]"
           :initial="a.clock.initial"
           :active="clockRunning && sideToMove === botColor"
@@ -143,6 +150,7 @@
           :side="botColor"
           :thinking="thinking"
         />
+        </Teleport>
 
         <div class="row no-wrap board-row">
           <EvalBar v-if="fightCfg.evalBar" class="q-mr-sm" :cp="a.evalWhite" :mate-in="a.mateIn" :flipped="orientation === 'black'" />
@@ -184,9 +192,11 @@
           </Teleport>
         </div>
 
+        <Teleport defer :to="ctlTo" :disabled="mode !== 'land'">
         <ChessClock
           v-if="a.clock"
-          class="q-mt-sm"
+          class="clock-bottom"
+          :compact="mobile"
           :ms="clock[a.playerColor]"
           :initial="a.clock.initial"
           :active="clockRunning && sideToMove === a.playerColor"
@@ -196,15 +206,16 @@
           :look="profile.state.look"
           :side="a.playerColor"
         />
+        </Teleport>
       </div>
 
       <!-- ИНФО + ХОДОВЕ -->
-      <div v-if="mobile" class="info-area">
+      <div v-if="mode === 'phone'" class="info-area">
         <div v-if="a.friendly" class="bet glass q-pa-md q-mb-md row items-center no-wrap">
           <q-icon :name="a.training ? 'school' : 'handshake'" size="32px" color="warning" />
           <div class="q-ml-md col">
             <div class="font-display text-weight-bold">{{ a.local ? $t('local.title') : a.gauntlet ? $t('gauntlet.title') + ' · ' + (a.gauntlet.idx + 1) + '/' + a.gauntlet.total : a.training ? $t('train.title') : $t('bet.friendly') }}</div>
-            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE, coin: $coin(a.coin) }) : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
+            <div class="text-caption text-muted">{{ a.local ? $t('local.sub') : a.gauntlet ? $econ.on ? $t('gauntlet.sub', { n: GAUNTLET_PRIZE, coin: $coin(a.coin) }) : $t('gauntlet.subOff') : a.training ? $t('train.info') : $t('bet.friendlyInfo') }}</div>
           </div>
         </div>
         <div v-else class="bet glass q-pa-md q-mb-md row items-center no-wrap">
@@ -219,7 +230,7 @@
           </div>
         </div>
         <div class="feed-card glass q-pa-sm">
-          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" />
+          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" :show-quality="fightCfg.quality" />
         </div>
       </div>
       </template>
@@ -278,7 +289,7 @@
           </template>
           <template v-else-if="a.friendly">
             <div class="text-caption">{{ $t('bet.friendly') }}</div>
-            <div class="font-display text-h6">{{ $t('bet.record', profile.recordVs(a.botId)) }}</div>
+            <div class="font-display record-line">{{ $t('bet.record', profile.recordVs(a.botId)) }}</div>
           </template>
           <template v-else-if="a.result.result === 'win'">
             <div class="text-caption">{{ $t('battle.youWin') }}</div>
@@ -372,6 +383,7 @@ import { confirmDialog } from '@/utils/dialogs'
 import { t } from '@/i18n'
 import { styleMoveName, pickStyle } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
+import { useBattleMode } from '@/utils/battleMode'
 import { fmtNum, fmtUsdEur } from '@/utils/format'
 import { sfx } from '@/fighter/sfx'
 
@@ -457,6 +469,55 @@ const orientation = computed(() => {
   return (base === 'b') !== flipped.value ? 'black' : 'white'
 })
 const arenaSmall = ref(false)
+
+// ---------------------------------------------------------------- телефон: всичко в един екран
+const pageRef = ref(null)
+const layoutRef = ref(null)
+const battleMode = useBattleMode($q, true)
+function scheduleFit() {
+  layoutRef.value?.refit()
+}
+
+// по време на битка на телефон: без долната навигация (повече място за дъската); легнал – и без горната лента
+const footerHidden = computed(() => battleMode.value === 'phone' && !!a.value && a.value.status === 'playing' && !ended.value)
+function syncChrome() {
+  const h = document.documentElement.classList
+  h.toggle('cf-battle-play', footerHidden.value)
+}
+watch(() => [battleMode.value, footerHidden.value, !!a.value], syncChrome)
+watch(() => [arenaSmall.value, !!a.value?.clock, fightCfg.value.evalBar, fsMode.value, footerHidden.value], scheduleFit)
+
+// екранът да не угасва по средата на партията (телефон)
+let wakeLock = null
+async function syncWake() {
+  const want = !!a.value && a.value.status === 'playing' && !ended.value && document.visibilityState === 'visible'
+  try {
+    if (want && !wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen')
+      wakeLock.addEventListener?.('release', () => (wakeLock = null))
+    } else if (!want && wakeLock) {
+      await wakeLock.release()
+      wakeLock = null
+    }
+  } catch {
+    wakeLock = null
+  }
+}
+watch(() => [a.value?.status, ended.value], syncWake)
+function onVis() {
+  syncWake()
+}
+onMounted(() => {
+  syncChrome()
+  syncWake()
+  document.addEventListener('visibilitychange', onVis)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVis)
+  document.documentElement.classList.remove('cf-battle-play')
+  wakeLock?.release?.().catch(() => {})
+  wakeLock = null
+})
 const fightDlg = ref(false)
 const designDlg = ref(false) // на телефон арената може да се свие до тясна лента
 const playing = computed(() => !!a.value && a.value.status === 'playing' && started.value && !ended.value)
@@ -770,6 +831,16 @@ function fallbackAnalysis(mv) {
   }
 }
 
+/** Вибрация на телефон: когато теб те ударят, при супер удар и при нокаут (настройка "Вибрация") */
+function haptic(plan, side) {
+  if (!fightCfg.value.haptics || !navigator.vibrate || !$q.platform.has.touch) return
+  let ms = 0
+  if (plan.reaction === 'ko') ms = 90
+  else if (side === 'bot' && plan.damage > 0 && plan.reaction !== 'block') ms = Math.min(60, 14 + plan.damage * 2)
+  else if (side === 'player' && plan.isSuper) ms = 30
+  if (ms) setTimeout(() => navigator.vibrate?.(ms), 260)
+}
+
 /** Сърцето: анализ на хода -> бойна размяна -> анимация */
 async function runFight(side, mv, analysisP, ply) {
   let analysis = (await analysisP) || fallbackAnalysis(mv)
@@ -827,6 +898,7 @@ async function runFight(side, mv, analysisP, ply) {
   if (styled) plan.actionName = (plan.isSuper ? 'SUPER ' : '') + styled
   const q = QUALITY[plan.quality]
   if (a.value.sans.length - 1 === ply) badge.value = { square: mv.to, text: q.short, color: q.color }
+  haptic(plan, side)
 
   battle.addExchange({
     evalWhite: analysis.evalWhite,
@@ -1252,8 +1324,10 @@ onBeforeUnmount(() => {
 }
 .arena-toggle {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 6px;
+  bottom: 6px;
+  min-width: 34px;
+  min-height: 34px;
   z-index: 20;
   background: rgba(16, 14, 40, 0.75);
   color: #fff;
@@ -1404,6 +1478,11 @@ onBeforeUnmount(() => {
   text-align: center;
   padding: 10px 0 0;
 }
+.record-line {
+  font-size: clamp(1rem, 4.2vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
 .payout-box {
   text-align: center;
   padding: 14px;
@@ -1418,17 +1497,77 @@ onBeforeUnmount(() => {
     color: #ffb3bf;
   }
 }
-/* мобилно */
-@media (max-width: 1023px) {
+/* часовниците: отстъп от дъската */
+.clock-top {
+  margin-bottom: 8px;
+}
+.clock-bottom {
+  margin-top: 8px;
+}
+.status-bar {
+  margin-bottom: 8px;
+}
+/* ---------------------------------------------------------------- изправен телефон */
+.battle-page.m-phone {
+  padding: 6px 6px 8px;
+  overscroll-behavior-y: contain;
   .arena-area {
-    aspect-ratio: 16 / 10;
-    min-height: 220px;
-  }
-  /* свита арена на телефон: тясна лента, дъската става по-голяма */
-  .arena-area.collapsed {
     aspect-ratio: auto;
-    height: 120px;
-    min-height: 120px;
+    height: var(--cf-arena-h, 220px);
+    min-height: 0;
+    transition: height 0.25s ease;
+  }
+  .status-bar {
+    height: 42px;
+    margin-bottom: 6px;
+    padding: 0 2px 0 10px;
+    border-radius: 14px;
+  }
+  .clock-top {
+    margin-bottom: 6px;
+  }
+  .clock-bottom {
+    margin-top: 6px;
+  }
+  .info-area {
+    margin-top: 6px;
+  }
+}
+/* ---------------------------------------------------------------- легнал телефон */
+.battle-page.m-land {
+  padding: 6px;
+  overscroll-behavior: none;
+  .arena-area {
+    aspect-ratio: auto;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  .status-bar {
+    height: 40px;
+    margin: 0;
+    padding: 0 2px 0 4px;
+    border-radius: 14px;
+  }
+  .clock-top,
+  .clock-bottom {
+    margin: 0;
+  }
+}
+.m-phone .tool,
+.m-land .tool {
+  min-width: 38px;
+  min-height: 38px;
+}
+/* броячът на подсказките – вътре в лентата (иначе се реже отгоре) */
+.m-phone .status-bar,
+.m-land .status-bar {
+  :deep(.q-badge--floating) {
+    top: 1px;
+    right: -1px;
+    font-size: 0.6rem;
+    padding: 1px 4px;
+    min-height: 0;
   }
 }
 </style>

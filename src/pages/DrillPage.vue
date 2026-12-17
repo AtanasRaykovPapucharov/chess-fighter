@@ -1,6 +1,6 @@
 <template>
   <q-page class="drill-page q-pa-sm q-pa-md-md">
-    <BattleLayout>
+    <BattleLayout landscape land-back="/school">
       <template #arena>
         <div class="arena-area">
           <FighterArena
@@ -25,7 +25,7 @@
 
         <div id="drill-under-arena" />
         <!-- урокът: под арената (компютър) или под дъската (телефон – дъската остава близо до арената) -->
-        <Teleport defer :to="$q.screen.lt.md ? '#drill-under-board' : '#drill-under-arena'">
+        <Teleport defer :to="$q.screen.lt.md && !landMode ? '#drill-under-board' : '#drill-under-arena'">
         <div class="glass q-pa-md q-mt-md lesson" data-drill-info>
           <div class="row items-center no-wrap">
             <div class="cf-dialog__icon" :style="{ '--dlg-accent': combo.color }"><q-icon :name="combo.icon" size="24px" /></div>
@@ -85,9 +85,9 @@
             <q-icon v-if="state === 'replay'" name="slow_motion_video" size="18px" class="q-ml-sm text-accent" />
             <span class="text-weight-bold q-ml-sm ellipsis" data-drill-status>{{ statusText }}</span>
             <q-space />
-            <q-btn v-if="state !== 'replay'" flat dense no-caps icon="lightbulb" :label="$q.screen.gt.xs ? $t('school.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" data-drill-hint @click="showHint" />
-            <q-btn v-if="state === 'replay'" flat dense no-caps icon="stop" :label="$q.screen.gt.xs ? $t('school.stop') : ''" data-drill-stop @click="stopReplay" />
-            <q-btn v-else flat dense no-caps icon="restart_alt" :label="$q.screen.gt.xs ? $t('school.restart') : ''" :disable="busy" @click="restart" />
+            <q-btn v-if="state !== 'replay'" flat dense no-caps icon="lightbulb" :label="$q.screen.gt.sm ? $t('school.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" data-drill-hint @click="showHint" />
+            <q-btn v-if="state === 'replay'" flat dense no-caps icon="stop" :label="$q.screen.gt.sm ? $t('school.stop') : ''" data-drill-stop @click="stopReplay" />
+            <q-btn v-else flat dense no-caps icon="restart_alt" :label="$q.screen.gt.sm ? $t('school.restart') : ''" :disable="busy" @click="restart" />
           </div>
           <ChessBoard
             :fen="fen"
@@ -112,7 +112,7 @@
               <q-btn unelevated no-caps class="cf-btn" :class="nextDrill ? 'cf-btn--ghost' : 'btn-glow'" icon="sports_kabaddi" :label="$t('school.toArena')" to="/" data-drill-arena />
             </template>
           </ChessBoard>
-          <div id="drill-under-board" />
+          <div id="drill-under-board" data-fit-ignore />
         </div>
       </template>
     </BattleLayout>
@@ -131,6 +131,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { Chess } from 'chess.js'
 import BattleLayout from '@/components/BattleLayout.vue'
+import { useBattleMode } from '@/utils/battleMode'
 import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
@@ -150,6 +151,9 @@ import { t } from '@/i18n'
 
 defineOptions({ name: 'DrillPage' })
 const $q = useQuasar()
+// легнал телефон: урокът е под арената (дъската е отляво на цялата височина)
+const layoutMode = useBattleMode($q, true)
+const landMode = computed(() => layoutMode.value === 'land')
 const route = useRoute()
 const router = useRouter()
 const profile = useProfileStore()
@@ -462,6 +466,17 @@ onBeforeUnmount(() => (alive = false))
 .arena-area {
   aspect-ratio: 16 / 9;
   min-height: 240px;
+}
+/* легнал телефон: урокът под арената се превърта, арената взима останалото */
+:global(.battle-split.land #drill-under-arena) {
+  flex: 0 1 auto;
+  max-height: 46%;
+  overflow: auto;
+  border-radius: 16px;
+}
+:global(.battle-split.land #drill-under-arena .lesson) {
+  margin-top: 0 !important;
+  padding: 10px 12px !important;
 }
 .min-w-0 {
   min-width: 0;
