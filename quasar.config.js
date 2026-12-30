@@ -16,7 +16,7 @@ export default defineConfig(() => {
       viteVuePluginOptions: {
         template: {
           compilerOptions: {
-            isCustomElement: (tag) => tag.startsWith("g-"),
+            isCustomElement: (tag) => tag.startsWith("g-") || tag.startsWith("gbh-"), // + <gbh-hub-link> от gamebookhub.com/embed/hub-link.js
           },
         },
       },

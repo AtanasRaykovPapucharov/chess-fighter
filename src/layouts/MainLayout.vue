@@ -2,6 +2,8 @@
   <q-layout view="hHh lpR fFf">
     <q-header class="cf-header">
       <q-toolbar class="toolbar">
+        <!-- обратно към Game Book Hub (блокът „Игри“; на телефон – само логото) -->
+        <gbh-hub-link to="games" class="q-mr-sm" style="flex: none"></gbh-hub-link>
         <router-link to="/" class="no-decoration">
           <AppLogo :compact="$q.screen.xs" />
         </router-link>
