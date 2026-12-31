@@ -48,18 +48,40 @@ export default defineConfig(() => {
         cfg.skipWaiting = true;
         cfg.clientsClaim = true;
         cfg.cleanupOutdatedCaches = true;
-        cfg.navigateFallback = "index.html";
-        // пропускът от хъба (?gbh_token / ?gbh_api) трябва да стигне до сървъра (пазача), не до кеша –
-        // иначе бисквитката за достъп не се подновява и новите версии не могат да се свалят
-        cfg.navigateFallbackDenylist = [...(cfg.navigateFallbackDenylist || []), /[?&]gbh_(token|api)=/];
-        // Stockfish (~7 MB) не е в първоначалния кеш – кешира се при първото ползване
-        cfg.globIgnores = [...(cfg.globIgnores || []), "engine/**"];
+        // Stockfish (~7 MB) – кешира се при първото ползване
         cfg.runtimeCaching = [
           {
             urlPattern: ({ url }) => url.pathname.includes("/engine/"),
             handler: "CacheFirst",
-            options: { cacheName: "cf-engine", expiration: { maxEntries: 12 } },
+            options: { cacheName: "cf-engine", expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
           },
+        ];
+        // Game Book Hub: страниците винаги минават през мрежата, за да стигнат до пазача (middleware.js) –
+        // той приема ?gbh_token от хъба и подновява бисквитката за вход; без мрежа – последната запазена страница.
+        // Без предварително кеширане: инсталирането на нов service worker не бива да зависи от бисквитката
+        // (иначе при изтекла бисквитка старият остава и файловете получават 401 „Unauthorized“).
+        // Файловете се пазят, докато се ползват – после работят и без мрежа.
+        cfg.navigateFallback = null;
+        cfg.globPatterns = [];
+        cfg.runtimeCaching = [
+          {
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkFirst",
+            options: { cacheName: "gbh-pages", networkTimeoutSeconds: 6, cacheableResponse: { statuses: [200] } }
+          },
+          {
+            // файловете с хеш в името не се променят
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes("/assets/"),
+            handler: "CacheFirst",
+            options: { cacheName: "gbh-assets", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 400 } }
+          },
+          {
+            urlPattern: ({ url, sameOrigin, request }) =>
+              sameOrigin && request.method === "GET" && !/\/(sw\.js|workbox-[^/]*\.js)$/.test(url.pathname),
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "gbh-files", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 300 } }
+          },
+          ...(cfg.runtimeCaching || [])
         ];
       },
       extendPWAManifestJson(json) {
