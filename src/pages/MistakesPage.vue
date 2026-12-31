@@ -24,6 +24,7 @@
           <span class="turn-dot" :class="state" />
           <span class="text-weight-bold q-ml-sm ellipsis" data-mist-status>{{ statusText }}</span>
           <q-space />
+          <TouchLockBtn kind="board" />
           <q-btn flat dense no-caps icon="lightbulb" :label="$q.screen.gt.xs ? $t('school.hint') : ''" :disable="state !== 'play'" data-mist-hint @click="hintOn = true" />
           <q-btn flat dense no-caps icon="visibility" :label="$q.screen.gt.xs ? $t('mist.show') : ''" :disable="state === 'busy'" data-mist-show @click="reveal" />
         </div>
@@ -90,6 +91,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { Chess } from 'chess.js'
 import ChessBoard from '@/components/ChessBoard.vue'
+import TouchLockBtn from '@/components/TouchLockBtn.vue'
 import BotAvatar from '@/components/BotAvatar.vue'
 import { useProfileStore } from '@/stores/profile'
 import { useReplaysStore } from '@/stores/replays'

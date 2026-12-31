@@ -31,7 +31,7 @@
         </div>
         <div v-if="!mobile" class="info-area">
           <div class="feed-card glass q-pa-sm">
-            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" :show-quality="fightCfg.quality" />
+            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" :show-quality="fightCfg.quality" :opening="opening" />
           </div>
         </div>
       </template>
@@ -76,7 +76,7 @@
                 <span class="text-caption text-muted q-mr-sm">{{ $t('replay.accuracy', { n: accuracy }) }}</span>
                 <q-btn v-if="worst >= 0" dense flat no-caps size="sm" icon="report" color="negative" :label="$t('replay.worst')" :disable="busy" data-worst @click="jumpTo(worst)" />
               </div>
-              <EvalGraph :log="rep.log" :player-color="rep.playerColor" :active="idx - 1" @select="!busy && jumpTo($event + 1)" />
+              <EvalGraph :log="rep.log" :player-color="rep.playerColor" :active="idx - 1" @select="jumpTo($event + 1)" />
             </div>
             <!-- ключови моменти: грешките ти и по-добрият ход (стрелка върху дъската) -->
             <div v-if="moments.length" class="moments q-mt-sm" data-moments>
@@ -91,7 +91,6 @@
                   size="sm"
                   class="moment"
                   :class="[m.quality, { on: idx === m.i }]"
-                  :disable="busy"
                   :data-moment="m.i"
                   @click="jumpTo(m.i)"
                 >
@@ -125,7 +124,7 @@
         </div>
         <div v-if="mobile" class="info-area">
           <div class="feed-card glass q-pa-sm">
-            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" :show-quality="fightCfg.quality" />
+            <MoveFeed :log="rep.log" :player-name="rep.playerName" :bot-name="botName" :active="idx - 1" @select="jumpTo($event + 1)" :show-quality="fightCfg.quality" :opening="opening" />
           </div>
         </div>
       </template>
@@ -138,6 +137,7 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { Chess } from 'chess.js'
+import { openingFor } from '@/engine/openings'
 import BattleLayout from '@/components/BattleLayout.vue'
 import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
@@ -192,6 +192,8 @@ const hud = reactive({ player: freshFighterState(modeId.value), bot: freshFighte
 let alive = true
 
 const total = computed(() => rep.value?.sans.length || 0)
+// дебютът до текущия ход
+const opening = computed(() => (rep.value ? openingFor(rep.value.startFen, rep.value.sans.slice(0, idx.value)) : null))
 const arena = () => arenaRef.value?.arena
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const sideLabel = (c) => (c === 'w' ? t('common.white') : t('common.black'))

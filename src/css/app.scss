@@ -98,6 +98,16 @@ html.cf-reduce-motion *::after {
   @extend .glass;
   background: var(--cf-card-strong);
 }
+/* телефон: размиването на фона (backdrop-filter) под десетки карти е скъпо за GPU-то и прави
+   превъртането накъсано – там картите са малко по-плътни и без размиване */
+@media (pointer: coarse) and (max-width: 1024px) {
+  .glass,
+  .glass-strong {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in srgb, var(--cf-card) 82%, #15163a);
+  }
+}
 
 .gradient-text {
   background: linear-gradient(100deg, #b7acff 0%, #4fe3c1 50%, #ffb3a7 100%);

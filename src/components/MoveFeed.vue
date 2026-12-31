@@ -3,6 +3,7 @@
 import { ref, watch, nextTick } from 'vue'
 import { QUALITY } from '@/engine/combat'
 import { getCombo } from '@/engine/combos'
+import { loc } from '@/i18n'
 
 const props = defineProps({
   showQuality: { type: Boolean, default: true },
@@ -10,6 +11,7 @@ const props = defineProps({
   playerName: { type: String, default: 'You' },
   botName: { type: String, default: 'Bot' },
   active: { type: Number, default: null }, // за повторение: текущ ход
+  opening: { type: Object, default: null }, // { bg, en } – името на дебюта
 })
 const emit = defineEmits(['select'])
 const list = ref(null)
@@ -55,6 +57,10 @@ const ICON = {
 </script>
 
 <template>
+  <div v-if="opening" class="opening row items-center no-wrap" data-opening>
+    <q-icon name="menu_book" size="16px" class="q-mr-xs" />
+    <span class="ellipsis">{{ loc(opening) }}</span>
+  </div>
   <div ref="list" class="feed">
     <div v-if="!log.length" class="empty text-muted">
       <q-icon name="sports_kabaddi" size="28px" class="q-mb-sm" />
@@ -98,6 +104,17 @@ const ICON = {
 </template>
 
 <style scoped lang="scss">
+.opening {
+  gap: 2px;
+  margin: 0 4px 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffd36e;
+  background: rgba(255, 211, 110, 0.09);
+  border: 1px solid rgba(255, 211, 110, 0.18);
+}
 .feed {
   position: relative;
   height: 100%;

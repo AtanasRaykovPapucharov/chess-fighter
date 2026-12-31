@@ -11,6 +11,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useProfileStore } from '@/stores/profile'
 import 'gchessboard'
 import { boardVars, ensurePieceStyles, ANIM_SPEEDS } from '@/utils/themes'
+import { useTouchLock } from '@/utils/touchLock'
 
 defineOptions({ name: 'ChessBoard' })
 
@@ -45,6 +46,21 @@ const prefs = computed(() => profile.state.board || {})
 const themeStyle = computed(() => boardVars(props.theme))
 const animMs = computed(() => String(ANIM_SPEEDS[props.speed]?.ms ?? 110))
 const emit = defineEmits(['move', 'premove'])
+// телефон: заключена дъска – превърта се през нея, ходът се прави с докосване (без влачене)
+const touchLock = useTouchLock('board')
+const touchLocked = computed(() => touchLock.locked.value && props.interactive)
+let lockStyle = null
+function applyTouchLock() {
+  const root = board.value?.shadowRoot
+  if (!root) return
+  if (!lockStyle) {
+    lockStyle = document.createElement('style')
+    root.appendChild(lockStyle)
+  }
+  // вътре в дъската полетата със собствени фигури са touch-action:none – при заключване ги "отпускаме"
+  lockStyle.textContent = touchLocked.value ? '[data-square].moveable,.coords,.arrows{touch-action:pan-x pan-y!important}' : ''
+}
+watch(touchLocked, () => applyTouchLock())
 // стрелки: център на полето според ориентацията; върхът спира малко преди центъра на целта
 const arrowShapes = computed(() =>
   (props.arrows || [])
@@ -180,6 +196,7 @@ onMounted(() => {
   el.addEventListener('movestart', onMoveStart)
   el.addEventListener('moveend', onMoveEnd)
   renderMarks()
+  applyTouchLock()
 })
 onBeforeUnmount(() => {
   board.value?.removeEventListener('movestart', onMoveStart)
@@ -195,7 +212,7 @@ const PROMO = [
 </script>
 
 <template>
-  <div class="cf-board-wrap" :class="{ locked: !interactive, 'no-dots': prefs.legalDots === false }" @dblclick="reopenPromotion">
+  <div class="cf-board-wrap" :class="{ locked: !interactive, 'no-dots': prefs.legalDots === false, 'touch-locked': touchLocked }" @dblclick="reopenPromotion">
     <g-chess-board
       ref="board"
       class="cf-board"
@@ -260,6 +277,12 @@ const PROMO = [
   height: 100%;
   pointer-events: none;
   z-index: 5;
+}
+.cf-board-wrap.touch-locked,
+.cf-board-wrap.locked {
+  /* заключена (телефон) или само за гледане – страницата се превърта през дъската */
+  touch-action: pan-x pan-y;
+  overscroll-behavior: auto;
 }
 .cf-board-wrap.no-dots :deep(g-chess-board) {
   --move-target-marker-color-dark-square: transparent;

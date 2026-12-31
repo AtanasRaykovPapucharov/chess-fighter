@@ -6,7 +6,7 @@ export default defineConfig(() => {
   return {
     boot: ["gbh", "fonts", "i18n", "econ"],
     css: ["app.scss"],
-    extras: ["material-icons", "material-icons-round"],
+    extras: ["material-icons-round"], // само заоблените икони (виж iconMapFn в App.vue)
 
     build: {
       target: {},
@@ -48,14 +48,14 @@ export default defineConfig(() => {
         cfg.skipWaiting = true;
         cfg.clientsClaim = true;
         cfg.cleanupOutdatedCaches = true;
-        // Stockfish (~7 MB) – кешира се при първото ползване
-        cfg.runtimeCaching = [
-          {
-            urlPattern: ({ url }) => url.pathname.includes("/engine/"),
-            handler: "CacheFirst",
-            options: { cacheName: "cf-engine", expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
-          },
-        ];
+        // Stockfish (~7 MB) – кешира се при първото ползване. Правилото е ПЪРВО в списъка:
+        // Workbox взима първото съвпадение, а общото "gbh-files" (StaleWhileRevalidate) иначе
+        // би го хващало и би сваляло двигателя наново във фонов режим при всяко ползване.
+        const engineRule = {
+          urlPattern: ({ url }) => url.pathname.includes("/engine/"),
+          handler: "CacheFirst",
+          options: { cacheName: "cf-engine", expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
+        };
         // Game Book Hub: страниците винаги минават през мрежата, за да стигнат до пазача (middleware.js) –
         // той приема ?gbh_token от хъба и подновява бисквитката за вход; без мрежа – последната запазена страница.
         // Без предварително кеширане: инсталирането на нов service worker не бива да зависи от бисквитката
@@ -64,6 +64,7 @@ export default defineConfig(() => {
         cfg.navigateFallback = null;
         cfg.globPatterns = [];
         cfg.runtimeCaching = [
+          engineRule,
           {
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkFirst",
@@ -81,7 +82,6 @@ export default defineConfig(() => {
             handler: "StaleWhileRevalidate",
             options: { cacheName: "gbh-files", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 300 } }
           },
-          ...(cfg.runtimeCaching || [])
         ];
       },
       extendPWAManifestJson(json) {

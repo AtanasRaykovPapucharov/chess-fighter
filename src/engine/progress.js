@@ -39,6 +39,8 @@ export const ACHIEVEMENTS = [
   { id: 'combo', icon: 'school', color: '#4fe3c1' },
   { id: 'comboHit', icon: 'whatshot', color: '#ff8a5b' },
   { id: 'sensei', icon: 'military_tech', color: '#ffd36e' },
+  { id: 'streak7', icon: 'local_fire_department', color: '#ffb84d' },
+  { id: 'rush10', icon: 'bolt', color: '#ff6b81' },
 ]
 
 /** Кои постижения изпълнява дадена игра (без вече взетите) */

@@ -85,6 +85,7 @@
             <q-icon v-if="state === 'replay'" name="slow_motion_video" size="18px" class="q-ml-sm text-accent" />
             <span class="text-weight-bold q-ml-sm ellipsis" data-drill-status>{{ statusText }}</span>
             <q-space />
+            <TouchLockBtn kind="board" />
             <q-btn v-if="state !== 'replay'" flat dense no-caps icon="lightbulb" :label="$q.screen.gt.sm ? $t('school.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" data-drill-hint @click="showHint" />
             <q-btn v-if="state === 'replay'" flat dense no-caps icon="stop" :label="$q.screen.gt.sm ? $t('school.stop') : ''" data-drill-stop @click="stopReplay" />
             <q-btn v-else flat dense no-caps icon="restart_alt" :label="$q.screen.gt.sm ? $t('school.restart') : ''" :disable="busy" @click="restart" />
@@ -135,6 +136,7 @@ import { useBattleMode } from '@/utils/battleMode'
 import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
+import TouchLockBtn from '@/components/TouchLockBtn.vue'
 import StarRow from '@/components/StarRow.vue'
 import { useProfileStore, DEFAULT_FIGHT } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'

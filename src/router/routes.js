@@ -12,6 +12,7 @@ const routes = [
     children: [
       { path: '', name: 'lobby', component: () => import('@/pages/LobbyPage.vue') },
       { path: 'daily', name: 'daily', component: () => import('@/pages/DailyPage.vue') },
+      { path: 'rush', name: 'rush', component: () => import('@/pages/RushPage.vue') },
       { path: 'map', name: 'map', component: () => import('@/pages/MapPage.vue') },
       { path: 'school', name: 'school', component: () => import('@/pages/SchoolPage.vue') },
       { path: 'school/mistakes', name: 'mistakes', component: () => import('@/pages/MistakesPage.vue') },

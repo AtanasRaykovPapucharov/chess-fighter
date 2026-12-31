@@ -31,6 +31,7 @@
             <div class="q-ml-md col">
               <div class="section-title">{{ $t('daily.title') }}</div>
               <div class="text-muted">{{ $t('daily.rules', { n: pz.mate }) }}</div>
+              <div v-if="streakNow" class="streak-chip q-mt-xs" data-streak><q-icon name="local_fire_department" /> {{ $t('daily.streakDays', { n: streakNow }) }}</div>
             </div>
           </div>
           <div class="reward q-mt-md row items-center no-wrap" :class="{ done: doneToday }">
@@ -51,6 +52,7 @@
             <span class="turn-dot" :class="state" />
             <span class="text-weight-bold q-ml-sm ellipsis" data-daily-status>{{ statusText }}</span>
             <q-space />
+            <TouchLockBtn kind="board" />
             <q-btn flat dense no-caps icon="lightbulb" :label="$q.screen.gt.sm ? $t('daily.hint') : ''" :disable="state !== 'play' || busy" class="q-mr-xs" @click="showHint" />
             <q-btn flat dense no-caps icon="restart_alt" :label="$q.screen.gt.sm ? $t('daily.restart') : ''" :disable="busy" data-daily-restart @click="restart" />
           </div>
@@ -94,13 +96,14 @@ import { useBattleMode } from '@/utils/battleMode'
 import FighterArena from '@/components/FighterArena.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
+import TouchLockBtn from '@/components/TouchLockBtn.vue'
 import { useProfileStore, DEFAULT_FIGHT } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
 import { useAuthStore } from '@/stores/auth'
 import { getBot } from '@/engine/bots'
 import { resolveExchange, freshFighterState } from '@/engine/combat'
 import { quickAnalysis } from '@/engine/quickAnalysis'
-import { dailyPuzzle, todayKey, DAILY_REWARD } from '@/engine/puzzles'
+import { dailyPuzzle, todayKey, DAILY_REWARD, nextStreak, STREAK_BONUS, liveStreak } from '@/engine/puzzles'
 import { BOARD_THEMES } from '@/utils/themes'
 import { sfx } from '@/fighter/sfx'
 import { t } from '@/i18n'
@@ -117,6 +120,8 @@ const me = pz.fen.split(' ')[1]
 const fightCfg = computed(() => ({ ...DEFAULT_FIGHT, ...(profile.state.fight || {}) }))
 const boardCfg = computed(() => profile.state.board || {})
 const doneToday = computed(() => profile.state.dailyDone === todayKey())
+// текущата поредица (жива, ако последно е решено днес или вчера)
+const streakNow = computed(() => liveStreak(profile.state.dailyStreak))
 
 let game = new Chess(pz.fen)
 const fen = ref(pz.fen)
@@ -218,6 +223,14 @@ async function solved() {
   if (!doneToday.value) {
     profile.state.dailyDone = todayKey()
     wallet.grant(DAILY_REWARD.coin, DAILY_REWARD.amount, 'tx.daily')
+    // поредни дни: на всеки 7-и – бонус
+    const st = nextStreak(profile.state.dailyStreak)
+    profile.state.dailyStreak = st
+    if (st.n >= 7) profile.grantAchievement('streak7')
+    if (st.n % STREAK_BONUS.every === 0) {
+      wallet.grant(STREAK_BONUS.coin, STREAK_BONUS.amount, 'tx.streak')
+      $q.notify({ icon: 'local_fire_department', color: 'warning', textColor: 'dark', message: economyOn() ? t('daily.streakBonus', { n: st.n, amount: STREAK_BONUS.amount, coin: coinSym(STREAK_BONUS.coin) }) : t('daily.streakDays', { n: st.n }) })
+    }
     const got = profile.grantAchievement('daily')
     sfx.coin()
     $q.notify({ type: 'positive', icon: 'redeem', message: (economyOn() ? t('daily.rewardGot', { n: DAILY_REWARD.amount, coin: coinSym(DAILY_REWARD.coin) }) : t('daily.solvedOff')) + (got ? ' · ' + t('ach.daily.name') : '') })
@@ -257,6 +270,18 @@ onBeforeUnmount(() => (alive = false))
 </script>
 
 <style scoped lang="scss">
+.streak-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.8rem;
+  color: #ffb84d;
+  background: rgba(255, 140, 60, 0.12);
+  border: 1px solid rgba(255, 140, 60, 0.3);
+}
 :global(.battle-split.land #daily-under-arena) {
   flex: 0 1 auto;
   max-height: 46%;

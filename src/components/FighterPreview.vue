@@ -3,6 +3,11 @@
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import * as THREE from 'three'
 import { Fighter } from '@/fighter/Fighter'
+import TouchLockBtn from './TouchLockBtn.vue'
+import { useTouchLock } from '@/utils/touchLock'
+
+// телефон: въртенето с пръст е заключено по подразбиране (за да се превърта страницата)
+const touchLock = useTouchLock('view3d')
 
 const props = defineProps({
   colors: { type: Object, required: true },
@@ -91,6 +96,7 @@ function init() {
 }
 
 function down(e) {
+  if (touchLock.locked.value) return
   dragging = true
   lastX = e.clientX ?? e.touches?.[0]?.clientX ?? 0
 }
@@ -148,11 +154,14 @@ onBeforeUnmount(() => {
   <div
     ref="host"
     class="preview"
+    :class="{ 'touch-locked': touchLock.locked.value }"
     @pointerdown="down"
     @pointermove="move"
     @pointerup="up"
     @pointerleave="up"
-  />
+  >
+    <TouchLockBtn kind="view3d" floating />
+  </div>
 </template>
 
 <style scoped>
@@ -164,6 +173,10 @@ onBeforeUnmount(() => {
   min-height: 260px;
   cursor: grab;
   touch-action: pan-y;
+}
+.preview.touch-locked {
+  cursor: default;
+  touch-action: auto;
 }
 .preview:active {
   cursor: grabbing;

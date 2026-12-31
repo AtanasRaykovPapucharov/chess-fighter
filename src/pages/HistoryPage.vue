@@ -78,6 +78,7 @@
               <span>{{ $t('profile.movesN', { n: g.moves }) }}</span>
               <span v-if="g.duration">{{ fmtDur(g.duration) }}</span>
               <span class="chip">{{ g.color === 'w' ? $t('common.white') : $t('common.black') }}</span>
+              <span v-if="g.opening" class="chip opening-chip"><q-icon name="menu_book" size="12px" /> {{ loc(g.opening) }}</span>
               <span v-if="g.variant && g.variant !== 'standard'" class="chip">{{ $t('variants.' + g.variant + '.name') }}</span>
               <span v-if="g.mode" class="chip"><q-icon :name="getMode(g.mode).icon" size="12px" :style="{ color: getMode(g.mode).color }" /> {{ $t('modes.' + g.mode + '.name') }}</span>
               <span class="chip" :class="kindOf(g)">{{ kindLabel(kindOf(g)) }}</span>
@@ -138,7 +139,7 @@ import { MODE_KEYS, getMode } from '@/engine/modes'
 import { fmtUsd, fmtUsdEur } from '@/utils/format'
 import { buildPgn, downloadText } from '@/utils/pgn'
 import { confirmDialog } from '@/utils/dialogs'
-import { t, numLocale } from '@/i18n'
+import { t, numLocale, loc } from '@/i18n'
 
 defineOptions({ name: 'HistoryPage' })
 const $q = useQuasar()

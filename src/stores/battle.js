@@ -10,6 +10,7 @@ import { getBot, BOTS } from '@/engine/bots'
 import { freshFighterState } from '@/engine/combat'
 import { getFens } from '@/utils/fens'
 import { VARIANTS, random960 } from '@/engine/variants'
+import { openingFor } from '@/engine/openings'
 
 /** награда за спечелена серия: на противник */
 export const GAUNTLET_PRIZE = 10
@@ -191,6 +192,7 @@ export const useBattleStore = defineStore('battle', () => {
       mode: a.mode || 'classic',
       kind: a.training ? 'training' : a.gauntlet ? 'gauntlet' : a.friendly ? 'friendly' : 'bet',
       variant: a.variant || 'standard',
+      opening: openingFor(a.startFen, a.sans),
       arenaId: a.arenaId,
       minutes: a.minutes,
       duration: a.startedAt ? Date.now() - a.startedAt : null,

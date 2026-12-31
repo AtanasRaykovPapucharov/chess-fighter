@@ -38,7 +38,7 @@
           </div>
         </div>
         <div class="feed-card glass q-pa-sm">
-          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" :show-quality="fightCfg.quality" />
+          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" :show-quality="fightCfg.quality" :opening="opening" />
         </div>
       </div>
       </template>
@@ -54,6 +54,7 @@
           <span class="turn-dot" :class="statusClass" />
           <span class="status-text text-weight-bold q-ml-sm ellipsis">{{ statusText }}</span>
           <q-space />
+          <TouchLockBtn kind="board" />
           <div class="tools row items-center no-wrap">
             <q-btn v-if="a.training" flat dense no-caps icon="undo" class="tool" :label="$q.screen.gt.md ? $t('train.undo') : ''" :disable="!canUndo" data-undo @click="undoMove">
               <q-tooltip>{{ $t('train.undo') }} (U)</q-tooltip>
@@ -230,7 +231,7 @@
           </div>
         </div>
         <div class="feed-card glass q-pa-sm">
-          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" :show-quality="fightCfg.quality" />
+          <MoveFeed :log="a.log" :player-name="playerName" :bot-name="botName" :show-quality="fightCfg.quality" :opening="opening" />
         </div>
       </div>
       </template>
@@ -323,6 +324,9 @@
       <template #actions>
         <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="a.result.unlocked ? $t('battle.toMap') : $t('battle.toArena')" :icon="a.result.unlocked ? 'map' : 'home'" @click="leave" />
         <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps :label="$t('battle.replay')" icon="slow_motion_video" @click="watchReplay" />
+        <q-btn class="cf-btn cf-btn--ghost" unelevated no-caps round icon="share" :aria-label="$t('share.btn')" data-share @click="shareResult">
+          <q-tooltip>{{ $t('share.btn') }}</q-tooltip>
+        </q-btn>
         <q-btn v-if="a.gauntlet && a.result.gauntlet?.status === 'active'" class="cf-btn btn-glow" unelevated no-caps :label="$t('gauntlet.nextBtn')" icon="skip_next" data-gauntlet-next @click="nextGauntlet" />
         <q-btn v-else-if="a.gauntlet" class="cf-btn btn-glow" unelevated no-caps :label="$t('gauntlet.again')" icon="military_tech" @click="leaveTo('/gauntlet')" />
         <q-btn v-else class="cf-btn btn-glow" unelevated no-caps :label="$t('battle.rematch')" icon="replay" :disable="!canRematch" @click="rematch" />
@@ -346,6 +350,7 @@ import FighterArena from '@/components/FighterArena.vue'
 import BattleLayout from '@/components/BattleLayout.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
+import TouchLockBtn from '@/components/TouchLockBtn.vue'
 import ChessClock from '@/components/ChessClock.vue'
 import BoardSettings from '@/components/BoardSettings.vue'
 import EvalBar from '@/components/EvalBar.vue'
@@ -369,6 +374,7 @@ import { engine } from '@/engine/engineClient'
 import { resolveExchange, QUALITY, tagKey } from '@/engine/combat'
 import { COMBOS, matchesCombo, playerFeatures, customCombos } from '@/engine/combos'
 import { kingOnHill } from '@/engine/variants'
+import { openingFor } from '@/engine/openings'
 import { fsMode, enterFullscreen, exitFullscreen, toggleFullscreen } from '@/utils/fullscreen'
 /** 1:05 за лентата на цял екран */
 const fmtClockMs = (ms) => {
@@ -380,7 +386,7 @@ import { playComboChain } from '@/fighter/comboFx'
 import { getMode } from '@/engine/modes'
 import { DEFAULT_FIGHT } from '@/stores/profile'
 import { confirmDialog } from '@/utils/dialogs'
-import { t } from '@/i18n'
+import { t, loc } from '@/i18n'
 import { styleMoveName, pickStyle } from '@/fighter/styles'
 import { BOARD_THEMES } from '@/utils/themes'
 import { useBattleMode } from '@/utils/battleMode'
@@ -398,6 +404,8 @@ const auth = useAuthStore()
 const replays = useReplaysStore()
 
 const a = computed(() => battle.active)
+// името на дебюта (стандартна начална позиция)
+const opening = computed(() => (a.value ? openingFor(a.value.startFen, a.value.sans) : null))
 const bot = computed(() => battle.bot)
 const coinMeta = computed(() => battle.coinMeta)
 const playerName = computed(() => profile.state.nickname || auth.displayName)
@@ -1118,6 +1126,31 @@ function saveReplay() {
     log: A.log,
     result: A.result,
   })
+}
+
+/** Сподели резултата (телефон: системното меню; иначе – копиране в клипборда) */
+async function shareResult() {
+  const A = a.value
+  if (!A?.result) return
+  const key = A.local ? 'share.local' : A.result.result === 'win' ? 'share.win' : A.result.result === 'draw' ? 'share.draw' : 'share.loss'
+  const text = t(key, {
+    bot: botName.value,
+    me: playerName.value,
+    n: Math.ceil(A.sans.length / 2),
+    acc: accuracy.value,
+    opening: opening.value ? ' · ' + loc(opening.value) : '',
+  })
+  const url = location.origin + location.pathname
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'Chess Fighter', text, url })
+      return
+    }
+    await navigator.clipboard.writeText(text + ' ' + url)
+    $q.notify({ message: t('share.copied'), icon: 'content_copy', color: 'positive' })
+  } catch (e) {
+    if (e?.name !== 'AbortError') $q.notify({ message: t('share.failed'), color: 'negative' })
+  }
 }
 
 function watchReplay() {

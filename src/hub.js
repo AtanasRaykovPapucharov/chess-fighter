@@ -46,8 +46,8 @@ export function connectHub ({ store, gbh }) {
     if (!st || !st.games) return
     const beaten = (profile.state.beaten || []).length
     statusIfChanged(gbh, {
-      label: `Ниво ${profile.level} · ${st.wins} победи от ${st.games} битки · ${beaten} от ${total} противника`,
-      label_en: `Level ${profile.level} · ${st.wins} wins in ${st.games} fights · ${beaten} of ${total} opponents`,
+      label: `Ниво ${profile.level} · ${st.wins} ${st.wins === 1 ? 'победа' : 'победи'} от ${st.games} ${st.games === 1 ? 'битка' : 'битки'} · ${beaten} от ${total} противника`,
+      label_en: `Level ${profile.level} · ${st.wins} ${st.wins === 1 ? 'win' : 'wins'} in ${st.games} ${st.games === 1 ? 'fight' : 'fights'} · ${beaten} of ${total} opponents`,
       percent: Math.round((beaten / total) * 100)
     })
   }

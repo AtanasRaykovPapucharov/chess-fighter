@@ -1,7 +1,7 @@
 <template>
-  <q-page class="page q-pa-md q-pa-md-lg">
+  <q-page class="page q-pa-md q-pa-md-lg" :class="{ phone }">
     <!-- поздрав -->
-    <section class="hello row items-center q-col-gutter-lg q-mb-lg">
+    <section class="hello sec-hello row items-center q-col-gutter-lg q-mb-lg">
       <div class="col-12 col-md">
         <div class="text-muted text-weight-bold">{{ $t('lobby.hello', { name: profile.state.nickname || auth.displayName }) }}</div>
         <h2 class="font-display title">{{ $t('lobby.title') }}<span class="gradient-text">.</span></h2>
@@ -18,7 +18,10 @@
         <router-link to="/daily" class="daily glass row items-center no-wrap" :class="{ done: dailyDone }" data-daily-card>
           <div class="cf-dialog__icon"><q-icon name="today" size="24px" /></div>
           <div class="q-mx-md">
-            <div class="text-weight-bold">{{ $t('daily.title') }}</div>
+            <div class="text-weight-bold row items-center no-wrap">
+              {{ $t('daily.title') }}
+              <span v-if="streak" class="streak q-ml-sm" data-lobby-streak><q-icon name="local_fire_department" size="15px" />{{ streak }}</span>
+            </div>
             <div class="text-caption text-muted">{{ dailyDone ? $t('daily.claimed') : $t('daily.mateIn', { n: dailyPz.mate }) + ($econ.on ? ' · ' + $t('daily.reward', { n: DAILY_REWARD.amount, coin: $coin(DAILY_REWARD.coin) }) : '') }}</div>
           </div>
           <q-btn round unelevated :icon="dailyDone ? 'check' : 'arrow_forward'" class="go" />
@@ -38,7 +41,7 @@
     </section>
 
     <!-- седмични предизвикателства + серии + двама играчи -->
-    <section class="extras q-mb-lg">
+    <section class="extras sec-extras q-mb-lg">
       <WeeklyCard />
       <div class="extra-col">
         <router-link to="/gauntlet" class="daily glass row items-center no-wrap" data-gauntlet-card>
@@ -46,6 +49,14 @@
           <div class="q-mx-md col">
             <div class="text-weight-bold">{{ $t('gauntlet.title') }}</div>
             <div class="text-caption text-muted">{{ $t('gauntlet.card') }}</div>
+          </div>
+          <q-btn round unelevated icon="arrow_forward" class="go" />
+        </router-link>
+        <router-link to="/rush" class="daily glass row items-center no-wrap" data-rush-card>
+          <div class="cf-dialog__icon" style="--dlg-accent: #ff6b81"><q-icon name="bolt" size="24px" /></div>
+          <div class="q-mx-md col">
+            <div class="text-weight-bold">{{ $t('rush.title') }}</div>
+            <div class="text-caption text-muted">{{ profile.state.rush?.best ? $t('rush.cardBest', { n: profile.state.rush.best }) : $t('rush.card') }}</div>
           </div>
           <q-btn round unelevated icon="arrow_forward" class="go" />
         </router-link>
@@ -70,7 +81,7 @@
 
     <!-- активна битка -->
     <transition name="page">
-      <section v-if="battle.isPlaying" class="resume glass q-pa-lg q-mb-lg row items-center q-col-gutter-md">
+      <section v-if="battle.isPlaying" class="resume sec-resume glass q-pa-lg q-mb-lg row items-center q-col-gutter-md">
         <div class="col-auto">
           <BotAvatar :colors="battle.bot.colors" :fstyle="battle.bot.style" :look="battle.bot.look" :size="64" />
         </div>
@@ -96,15 +107,16 @@
     </transition>
 
     <!-- противници (отключват се един по един) -->
-    <section class="row items-center q-mb-sm">
-      <div class="col text-muted text-caption">{{ $t('map.sub') }}</div>
-      <q-btn flat dense no-caps icon="map" color="secondary" :label="$t('map.open')" to="/map" />
+    <section class="sec-opp-head row items-center q-mb-sm no-wrap">
+      <div v-if="!phone" class="col text-muted text-caption">{{ $t('map.sub') }}</div>
+      <q-btn flat dense no-caps icon="map" color="secondary" :label="$t('map.open')" to="/map" data-open-map />
+      <q-space v-if="phone" />
       <div class="chip-soft q-ml-sm">
         <q-icon :name="allBeaten ? 'workspace_premium' : 'flag'" color="warning" />
         {{ allBeaten ? $t('map.champion') : $t('map.progress', { n: beatenCount, total: BOTS.length }) }}
       </div>
     </section>
-    <section class="bots">
+    <section class="bots sec-bots">
       <div
         v-for="b in BOTS"
         :key="b.id"
@@ -137,9 +149,9 @@
         </div>
         <div class="club-line"><q-icon name="place" size="14px" /> {{ $t('places.' + locKey(locationOf(b.id), profile.isUnlocked) + '.name') }}</div>
         <div v-if="!hid(b)" class="quote">„{{ $t('bots.' + b.id)[1] }}“</div>
-            <StarRow :n="profile.starsOf(b.id)" class="q-mt-xs" />
-        <div class="row items-center justify-between q-mt-md no-wrap">
+        <div class="row items-end justify-between q-mt-md no-wrap card-foot">
           <div>
+            <StarRow :n="profile.starsOf(b.id)" />
             <template v-if="$econ.on">
               <div class="text-caption text-muted">{{ $t('lobby.payout') }}</div>
               <div class="font-display mult">×{{ b.multiplier }}</div>
@@ -180,7 +192,7 @@ import { useQuasar } from 'quasar'
 import BotAvatar from '@/components/BotAvatar.vue'
 import { locationOf, locKey } from '@/engine/locations'
 import StarRow from '@/components/StarRow.vue'
-import { dailyPuzzle, todayKey, DAILY_REWARD } from '@/engine/puzzles'
+import { dailyPuzzle, todayKey, DAILY_REWARD, liveStreak } from '@/engine/puzzles'
 import { COMBOS } from '@/engine/combos'
 import WeeklyCard from '@/components/WeeklyCard.vue'
 import { t } from '@/i18n'
@@ -194,6 +206,7 @@ import { useProfileStore } from '@/stores/profile'
 import { useWalletStore } from '@/stores/wallet'
 import { useBattleStore } from '@/stores/battle'
 import { fmtNum, fmtUsdEur } from '@/utils/format'
+import { isPhone } from '@/utils/touchLock'
 
 defineOptions({ name: 'LobbyPage' })
 
@@ -205,6 +218,8 @@ const dialog = ref(false)
 const selected = ref(null)
 
 const $q = useQuasar()
+// телефон: най-отгоре са противниците и картата; приветствието и картите с режими – след тях
+const phone = computed(() => $q.screen.lt.sm || (isPhone && $q.screen.lt.md))
 const beatenCount = computed(() => BOTS.filter((b) => profile.isBeaten(b.id)).length)
 const allBeaten = computed(() => beatenCount.value === BOTS.length)
 
@@ -221,6 +236,7 @@ function lockHint(b) {
 
 const dailyPz = dailyPuzzle()
 const dailyDone = computed(() => profile.state.dailyDone === todayKey())
+const streak = computed(() => liveStreak(profile.state.dailyStreak))
 const hid = (b) => !!b.secret && !profile.isUnlocked(b.id)
 const SHADOW = { primary: '#2a2748', secondary: '#2a2748', skin: '#3a3660', band: '#3a3660', hair: '#2a2748' }
 
@@ -360,6 +376,47 @@ const styles = [
   font-weight: 700;
   color: var(--cf-muted);
   text-align: right;
+}
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffb84d;
+}
+.page.phone {
+  display: flex;
+  flex-direction: column;
+  .sec-resume {
+    order: 0;
+  }
+  .sec-opp-head {
+    order: 1;
+  }
+  .sec-bots {
+    order: 2;
+    margin-bottom: 24px;
+  }
+  .sec-hello {
+    order: 3;
+  }
+  .sec-extras {
+    order: 4;
+  }
+  .how {
+    order: 5;
+  }
+  /* по-компактни карти с противници */
+  .bots {
+    gap: 12px;
+  }
+  .bot-card {
+    padding: 14px 16px;
+  }
+  .card-foot {
+    margin-top: 8px;
+  }
 }
 .bots {
   display: grid;

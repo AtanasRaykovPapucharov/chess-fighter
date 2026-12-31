@@ -60,6 +60,8 @@ const defaults = () => ({
   winStreak: 0,
   seenBots: [], // отключени противници, които играчът вече е видял ("Нов!" значка)
   dailyDone: null, // 'YYYY-MM-DD' – решено ежедневно предизвикателство
+  dailyStreak: { n: 0, best: 0, last: null }, // поредни дни с решено ежедневно предизвикателство
+  rush: { best: 0, plays: 0, last: 0 }, // „Мат атака“: най-добър резултат
   weekly: { key: null, claimed: {}, bonus: false }, // седмичните предизвикателства (наградите)
   seasonBadges: [], // ключовете на изцяло завършените седмици
   gauntlets: [], // изминати серии: { id, won, at, wins }

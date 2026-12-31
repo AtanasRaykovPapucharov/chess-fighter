@@ -5,7 +5,7 @@
       <section class="fighter-card glass">
         <div class="preview-box">
           <FighterPreview ref="preview" :colors="p.colors" :fstyle="p.style || 'mixed'" :look="p.look" />
-          <div class="preview-hint text-caption">{{ $t('profile.rotate') }}</div>
+          <div class="preview-hint text-caption">{{ !isPhone ? $t('profile.rotate') : view3dLock.locked.value ? $t('profile.rotateLocked') : $t('profile.rotateTouch') }}</div>
         </div>
         <div class="q-pa-lg">
           <div class="row items-center q-mb-md">
@@ -244,6 +244,7 @@
 </template>
 
 <script setup>
+import { isPhone, useTouchLock } from '@/utils/touchLock'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -268,6 +269,8 @@ import { economyOn } from '@/utils/moneyMode'
 
 defineOptions({ name: 'ProfilePage' })
 
+// телефон: подсказката за въртенето зависи от ключалката на 3D изгледа
+const view3dLock = useTouchLock('view3d')
 const $q = useQuasar()
 const router = useRouter()
 const auth = useAuthStore()

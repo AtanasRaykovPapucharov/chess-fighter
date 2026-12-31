@@ -4,9 +4,13 @@
  */
 import { ref, computed } from 'vue'
 import bg from './bg.js'
-import en from './en.js'
 
-const dicts = { bg, en }
+// английският речник се зарежда само при нужда (по-малко JS за българските играчи)
+const dicts = { bg }
+const loaders = { en: () => import('./en.js') }
+export async function ensureLocale(l) {
+  if (!dicts[l] && loaders[l]) dicts[l] = (await loaders[l]()).default
+}
 let saved = 'bg'
 try {
   saved = localStorage.getItem('cf_lang') || (navigator.language?.startsWith('bg') ? 'bg' : 'en')
@@ -46,8 +50,15 @@ async function applyQuasar() {
   quasarLang.set(pack.default)
 }
 
-export function setLocale(l) {
-  locale.value = l === 'en' ? 'en' : 'bg'
+export async function setLocale(l) {
+  const next = l === 'en' ? 'en' : 'bg'
+  try {
+    await ensureLocale(next)
+  } catch {
+    /* офлайн и без кеш – оставаме на текущия език */
+    return
+  }
+  locale.value = next
   try {
     localStorage.setItem('cf_lang', locale.value)
   } catch {
