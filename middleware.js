@@ -38,7 +38,7 @@ import { next } from '@vercel/functions'
 
 export const config = {
   // Пускаме иконите/манифеста свободно (нужни за "Add to Home Screen")
-  matcher: '/((?!favicon\\.ico|favicon\\.svg|robots\\.txt|icons/|manifest\\.json|manifest\\.webmanifest|sw\\.js).*)'
+  matcher: '/((?!favicon\\.ico|favicon\\.svg|robots\\.txt|icons/|manifest\\.json|manifest\\.webmanifest|sw\\.js|workbox-).*)'
 }
 
 const COOKIE = 'gbh_session'

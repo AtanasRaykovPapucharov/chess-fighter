@@ -60,7 +60,8 @@ export default defineConfig(() => {
         // той приема ?gbh_token от хъба и подновява бисквитката за вход; без мрежа – последната запазена страница.
         // Без предварително кеширане: инсталирането на нов service worker не бива да зависи от бисквитката
         // (иначе при изтекла бисквитка старият остава и файловете получават 401 „Unauthorized“).
-        // Файловете се пазят, докато се ползват – после работят и без мрежа.
+        // Файловете се пазят, докато се ползват – после работят и без мрежа. Кешовете са с името на книгата:
+        // всички книги са на gamebookhub.com и кешовете са общи за домейна.
         cfg.navigateFallback = null;
         cfg.globPatterns = [];
         cfg.runtimeCaching = [
@@ -68,19 +69,19 @@ export default defineConfig(() => {
           {
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkFirst",
-            options: { cacheName: "gbh-pages", networkTimeoutSeconds: 6, cacheableResponse: { statuses: [200] } }
+            options: { cacheName: "chess-fighter-pages", networkTimeoutSeconds: 6, cacheableResponse: { statuses: [200] } }
           },
           {
             // файловете с хеш в името не се променят
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes("/assets/"),
             handler: "CacheFirst",
-            options: { cacheName: "gbh-assets", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 400 } }
+            options: { cacheName: "chess-fighter-assets", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 400 } }
           },
           {
             urlPattern: ({ url, sameOrigin, request }) =>
               sameOrigin && request.method === "GET" && !/\/(sw\.js|workbox-[^/]*\.js)$/.test(url.pathname),
             handler: "StaleWhileRevalidate",
-            options: { cacheName: "gbh-files", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 300 } }
+            options: { cacheName: "chess-fighter-files", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 300 } }
           },
         ];
       },
