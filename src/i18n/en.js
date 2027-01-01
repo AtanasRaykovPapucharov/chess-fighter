@@ -29,6 +29,12 @@ export default {
     again: 'Again',
     newBest: 'New record: {n}!',
   },
+  placement: {
+    yourTurn: 'Setup: place a piece on your back rank ({color})',
+    botTurn: '{name} is placing…',
+    localTurn: 'Setup: {name} places ({color})',
+    piece: { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' },
+  },
   common: {
     cancel: 'Cancel',
     close: 'Close',
@@ -1297,6 +1303,7 @@ export default {
     standard: { name: 'Standard', desc: 'The usual starting position.' },
     960: { name: 'Chess960', desc: 'Random piece setup. No castling.' },
     koth: { name: 'King of the Hill', desc: 'A king on d4, e4, d5 or e5 wins.' },
+    placement: { name: 'Free setup', desc: 'Take turns placing your back-rank pieces wherever you like.' },
   },
   cosm: {
     title: 'Victory',

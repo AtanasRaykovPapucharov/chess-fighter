@@ -169,7 +169,22 @@
             <q-chip v-if="premove" dense removable color="info" text-color="dark" icon="schedule" class="premove-chip" @remove="premove = null">
               {{ premove.from }}→{{ premove.to }}
             </q-chip>
+            <!-- свободна подредба: редуване при поставянето на фигурите от първия ред -->
+            <PlacementBoard
+              v-if="setupActive"
+              :setup="a.setup"
+              :orientation="orientation"
+              :human-sides="setupHumans"
+              :busy="botPlacing"
+              :last-placed="lastPlaced"
+              :theme="boardCfg.theme"
+              :pieces="boardCfg.pieces"
+              :speed="boardCfg.speed"
+              :coords="boardCfg.coords"
+              @place="onPlace"
+            />
             <ChessBoard
+              v-else
               :fen="fen"
               :orientation="orientation"
               :turn="local ? (sideToMove === 'b' ? 'black' : 'white') : orientation"
@@ -350,6 +365,8 @@ import FighterArena from '@/components/FighterArena.vue'
 import BattleLayout from '@/components/BattleLayout.vue'
 import BattleHud from '@/components/BattleHud.vue'
 import ChessBoard from '@/components/ChessBoard.vue'
+import PlacementBoard from '@/components/PlacementBoard.vue'
+import { squareOf, botPlacement } from '@/engine/placement'
 import TouchLockBtn from '@/components/TouchLockBtn.vue'
 import ChessClock from '@/components/ChessClock.vue'
 import BoardSettings from '@/components/BoardSettings.vue'
@@ -473,7 +490,8 @@ const clock = reactive({ w: 0, b: 0 })
 const flipped = ref(false) // клавиш F – обръщане на дъската
 const orientation = computed(() => {
   // двама играчи: дъската може да се обръща към този, който е на ход
-  const base = local.value && a.value.local.flip ? sideToMove.value : a.value?.playerColor
+  const toMove = a.value?.setup ? a.value.setup.turn : sideToMove.value
+  const base = local.value && a.value.local.flip ? toMove : a.value?.playerColor
   return (base === 'b') !== flipped.value ? 'black' : 'white'
 })
 const arenaSmall = ref(false)
@@ -536,6 +554,12 @@ const moveNo = computed(() => Math.floor((a.value?.sans.length || 0) / 2) + 1)
 const statusText = computed(() => {
   if (!a.value) return ''
   if (a.value.status !== 'playing' || ended.value) return t('battle.over')
+  if (setupActive.value) {
+    const side = a.value.setup.turn
+    const color = side === 'w' ? t('common.white') : t('common.black')
+    if (local.value) return t('placement.localTurn', { name: side === a.value.playerColor ? playerName.value : botName.value, color })
+    return side === a.value.playerColor ? t('placement.yourTurn', { color }) : t('placement.botTurn', { name: botName.value })
+  }
   if (!started.value) return t('battle.entering')
   if (thinking.value) return t('battle.botThinking', { name: botName.value })
   if (local.value) {
@@ -544,7 +568,10 @@ const statusText = computed(() => {
   }
   return checkSquare.value && myTurn.value ? t('battle.check') : t('battle.yourTurn')
 })
-const statusClass = computed(() => (!playing.value ? 'over' : myTurn.value ? 'mine' : 'wait'))
+const statusClass = computed(() => {
+  if (setupActive.value && !ended.value) return local.value || a.value.setup.turn === a.value.playerColor ? 'mine' : 'wait'
+  return !playing.value ? 'over' : myTurn.value ? 'mine' : 'wait'
+})
 const hudSub = (side) => {
   const color = side === 'player' ? a.value.playerColor : botColor.value
   return color === 'w' ? t('common.white') : t('common.black')
@@ -683,6 +710,61 @@ function onFlag(side) {
 }
 
 // ------------------------------------------------------------ флоу
+/** възстановяване на партията + ходове, чийто бой още не е изигран (напр. след презареждане) */
+function buildGame() {
+  game = markRaw(new Chess(a.value.startFen))
+  const pending = []
+  a.value.sans.forEach((san, i) => {
+    const before = game.fen()
+    const mv = game.move(san)
+    if (i >= a.value.log.length) pending.push({ before, mv })
+  })
+  sync()
+  Object.assign(hud.player, a.value.fighters.player)
+  Object.assign(hud.bot, a.value.fighters.bot)
+  if (a.value.clock) Object.assign(clock, { w: a.value.clock.w, b: a.value.clock.b })
+  return pending
+}
+
+// ------------------------------------------------------------ свободна подредба
+const setupActive = computed(() => !!a.value?.setup && a.value.status === 'playing')
+const setupHumans = computed(() => (local.value ? ['w', 'b'] : [a.value?.playerColor || 'w']))
+const botPlacing = ref(false)
+const lastPlaced = ref(null)
+let setupResolve = null
+function onPlace({ side, piece, file }) {
+  if (!setupActive.value || ended.value) return
+  if (!battle.placePiece(side, piece, file)) return
+  lastPlaced.value = squareOf(side, file)
+  sfx.unlock?.()
+  sfx.move?.()
+  if (!a.value?.setup) {
+    // всичко е подредено – партията започва
+    const r = setupResolve
+    setupResolve = null
+    r?.()
+    return
+  }
+  maybeBotPlace()
+}
+async function maybeBotPlace() {
+  const s = a.value?.setup
+  if (!s || local.value || s.turn === a.value.playerColor || botPlacing.value || ended.value) return
+  botPlacing.value = true
+  await sleep(420 + Math.random() * 380)
+  botPlacing.value = false
+  const s2 = a.value?.setup
+  if (!alive || !s2 || ended.value || s2.turn === a.value.playerColor) return
+  const mv = botPlacement(s2, s2.turn)
+  if (mv) onPlace({ side: s2.turn, ...mv })
+}
+function waitSetup() {
+  return new Promise((res) => {
+    setupResolve = res
+    maybeBotPlace()
+  })
+}
+
 async function init() {
   if (!a.value) return router.replace('/')
   ended.value = false
@@ -696,20 +778,16 @@ async function init() {
   hint.value = null
   premove.value = null
   hintsLeft.value = 3
+  lastPlaced.value = null
+  botPlacing.value = false
 
-  // възстановяване на партията + ходове, чийто бой още не е изигран (напр. след презареждане)
-  game = markRaw(new Chess(a.value.startFen))
-  const pending = []
-  a.value.sans.forEach((san, i) => {
-    const before = game.fen()
-    const mv = game.move(san)
-    if (i >= a.value.log.length) pending.push({ before, mv })
-  })
-  sync()
+  const inSetup = !!a.value.setup && a.value.status === 'playing'
+  // часовниците и HUD-ът се показват правилно още по време на подредбата
+  if (a.value.clock) Object.assign(clock, { w: a.value.clock.w, b: a.value.clock.b })
   Object.assign(hud.player, a.value.fighters.player)
   Object.assign(hud.bot, a.value.fighters.bot)
-  if (a.value.clock) Object.assign(clock, { w: a.value.clock.w, b: a.value.clock.b })
-
+  let pending = []
+  if (!inSetup) pending = buildGame()
   await nextTick()
   for (let i = 0; i < 50 && !arena(); i++) await sleep(30)
   const A = arena()
@@ -718,6 +796,15 @@ async function init() {
   const th = BOARD_THEMES[boardCfg.value.theme]
   if (th) A.setFloorColors(th.light, th.dark)
   A.resetPositions()
+
+  // свободна подредба: първо играчите подреждат фигурите (партията започва след това)
+  if (inSetup) {
+    sfx.setTheme(BOT_SOUND[a.value.botId] || {})
+    sfx.startMusic()
+    await waitSetup()
+    if (!alive || !a.value || a.value.setup) return
+    pending = buildGame()
+  }
 
   if (a.value.status === 'finished') {
     ended.value = true

@@ -4,11 +4,13 @@
  *  - 960: Chess960 (Фишер) – случайна подредба на фигурите на първия ред.
  *         Рокадата е изключена (chess.js не поддържа рокадите на 960) – всичко останало е по правилата.
  *  - koth: "Цар на хълма" – печели и този, чийто цар стъпи на d4, e4, d5 или e5.
+ *  - placement: "Свободна подредба" – играчите се редуват и сами подреждат фигурите от първия ред (виж placement.js).
  */
 export const VARIANTS = {
   standard: { icon: 'grid_on', color: '#8b7cff' },
   960: { icon: 'shuffle', color: '#4fe3c1' },
   koth: { icon: 'landscape', color: '#ffd36e' },
+  placement: { icon: 'back_hand', color: '#ff8fb1' },
 }
 export const VARIANT_KEYS = Object.keys(VARIANTS)
 export const HILL = ['d4', 'e4', 'd5', 'e5']

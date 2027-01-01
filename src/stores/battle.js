@@ -11,6 +11,7 @@ import { freshFighterState } from '@/engine/combat'
 import { getFens } from '@/utils/fens'
 import { VARIANTS, random960 } from '@/engine/variants'
 import { openingFor } from '@/engine/openings'
+import { newSetup, place, isDone, finalFen, completeRandom, EMPTY_FEN } from '@/engine/placement'
 
 /** награда за спечелена серия: на противник */
 export const GAUNTLET_PRIZE = 10
@@ -54,7 +55,7 @@ export const useBattleStore = defineStore('battle', () => {
       if (loc && loc.bots.some((id) => profile.isUnlocked(id))) arenaId = loc.arena
     }
     const b = getBot(botId)
-    const startFen960 = variant === '960' ? random960() : null
+    const startFen960 = variant === '960' ? random960() : variant === 'placement' ? EMPTY_FEN : null
     const playerColor = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
     const id = uid()
     const locked = friendly ? 0 : wallet.placeBet(coin, stake, id, 'tx.betVs', { bot: b.name, botId: b.id })
@@ -71,10 +72,12 @@ export const useBattleStore = defineStore('battle', () => {
       stakeUsd: wallet.usd(coin, locked),
       multiplier: b.multiplier,
       startedAt: Date.now(),
-      startFen: variant === '960' ? startFen960 : getFens().start,
+      startFen: startFen960 || getFens().start,
       sans: [],
-      fen: variant === '960' ? startFen960 : getFens().start,
+      fen: startFen960 || getFens().start,
       variant,
+      // свободна подредба: кой какво е поставил (null, когато подредбата е готова)
+      setup: variant === 'placement' ? newSetup() : null,
       gauntlet, // { id, idx, total, bots, wins } – серия срещу няколко противника
       local, // { name, colors, style, flip } – втори играч на същото устройство
       log: [],
@@ -93,6 +96,21 @@ export const useBattleStore = defineStore('battle', () => {
       place: place || null,
     }
     return state.value.active
+  }
+
+  /** Свободна подредба: поставя фигура; когато всичко е поставено, партията започва от получената позиция */
+  function placePiece(side, piece, file) {
+    const a = state.value.active
+    if (!a?.setup || a.status !== 'playing') return false
+    if (!place(a.setup, side, piece, file)) return false
+    if (isDone(a.setup)) finishSetup(a)
+    return true
+  }
+  function finishSetup(a) {
+    if (!a.setup) return
+    if (!isDone(a.setup)) completeRandom(a.setup)
+    a.startFen = a.fen = finalFen(a.setup)
+    a.setup = null
   }
 
   /** Ходът влиза веднага (дъската не чака боя) */
@@ -157,6 +175,8 @@ export const useBattleStore = defineStore('battle', () => {
 
   /** winner: 'player' | 'bot' | 'draw' */
   function finish(winner, reason) {
+    // край по време на подредбата (предаване/изтекло време) – довършваме я, за да има валидна позиция за повторението
+    if (state.value.active?.setup) finishSetup(state.value.active)
     const a = state.value.active
     if (!a || a.status !== 'playing') return a?.result
     const result = winner === 'player' ? 'win' : winner === 'bot' ? 'loss' : 'draw'
@@ -303,7 +323,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   const coinMeta = computed(() => (state.value.active ? COINS[state.value.active.coin] : null))
 
-  return { state, active, bot, isPlaying, coinMeta, newGauntlet, startGauntletBattle, start, pushMove, addExchange, saveClock, setIntroDone, truncate, undo, armCharge, finish, dismiss }
+  return { state, active, bot, isPlaying, coinMeta, newGauntlet, startGauntletBattle, start, placePiece, pushMove, addExchange, saveClock, setIntroDone, truncate, undo, armCharge, finish, dismiss }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useBattleStore, import.meta.hot))

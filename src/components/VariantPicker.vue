@@ -1,5 +1,5 @@
 <script setup>
-/** Избор на шахматен вариант: класически, Chess960, Цар на хълма */
+/** Избор на шахматен вариант: класически, Chess960, Цар на хълма, Свободна подредба */
 import { VARIANTS, VARIANT_KEYS } from '@/engine/variants'
 defineProps({ modelValue: { type: String, default: 'standard' } })
 defineEmits(['update:modelValue'])
@@ -29,7 +29,7 @@ defineEmits(['update:modelValue'])
 <style scoped lang="scss">
 .variants {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 @media (max-width: 600px) {
